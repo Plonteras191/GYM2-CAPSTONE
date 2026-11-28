@@ -1,7 +1,7 @@
 """Count exercise repetitions from pose landmarks.
 
 Each selected exercise is counted from the angle of one joint that bends and
-straightens once per repetition: the knee for squats, the elbow for push-ups
+straightens once per repetition: the knee for squats and lunges, the elbow for push-ups
 and curls, the hip for sit-ups. A repetition is one full bend (angle below
 the "flexed" limit) followed by a straighten (angle above the "extended"
 limit). The gap between the two limits stops a small wobble near one limit
@@ -10,15 +10,14 @@ from counting as extra repetitions.
 Pure numpy, so it can be unit-tested without a camera or MediaPipe.
 """
 
-import math
 import os
 
-import numpy as np
-
-from pose_features import (
+# joint_angle and measured_angle live in pose_features (the posture checks
+# use them too) and are re-exported here.
+from pose_features import (  # noqa: F401
     L_ANKLE, L_ELBOW, L_HIP, L_KNEE, L_SHOULDER, L_WRIST,
     R_ANKLE, R_ELBOW, R_HIP, R_KNEE, R_SHOULDER, R_WRIST,
-    MIN_VISIBILITY,
+    joint_angle, measured_angle,
 )
 
 # Exercises the counter supports: the joint triple (first, middle, last)
@@ -46,43 +45,18 @@ EXERCISE_ANGLES = {
         'flexed': 100.0,    # hip when sitting up
         'extended': 140.0,  # lying back down
     },
+    'LUNGE': {
+        # Both knees bend in a lunge, so whichever side is better seen works.
+        'joints': ((L_HIP, L_KNEE, L_ANKLE), (R_HIP, R_KNEE, R_ANKLE)),
+        'flexed': 115.0,    # knee at the bottom of the lunge
+        'extended': 155.0,  # standing again
+    },
 }
 
 # Two repetitions closer together than this are a landmark glitch, not a rep.
 MIN_REP_SECONDS = 0.4
 # Smoothing of the measured angle (0 = none, 1 = ignore new readings).
 ANGLE_SMOOTHING = 0.4
-
-
-def joint_angle(first, middle, last):
-    """Angle in degrees at `middle` between the lines to `first` and `last`."""
-    a = np.asarray(first, dtype=np.float64) - np.asarray(middle, dtype=np.float64)
-    b = np.asarray(last, dtype=np.float64) - np.asarray(middle, dtype=np.float64)
-    norm = np.linalg.norm(a) * np.linalg.norm(b)
-    if norm < 1e-9:
-        return None
-    cosine = float(np.clip(np.dot(a, b) / norm, -1.0, 1.0))
-    return math.degrees(math.acos(cosine))
-
-
-def measured_angle(points, triples, aspect=1.0):
-    """Angle of the better-seen side, or None if no side is fully visible.
-
-    points: (33, 4) array of x, y, z, visibility with x and y normalized to
-    the frame. aspect = frame width / height, so angles are measured in
-    real proportions rather than the squashed normalized ones.
-    """
-    best = None
-    for triple in triples:
-        visibility = min(float(points[index, 3]) for index in triple)
-        if visibility < MIN_VISIBILITY:
-            continue
-        if best is None or visibility > best[0]:
-            best = (visibility, triple)
-    if best is None:
-        return None
-    first, middle, last = (points[index, :2] * (aspect, 1.0) for index in best[1])
-    return joint_angle(first, middle, last)
 
 
 class RepCounter:

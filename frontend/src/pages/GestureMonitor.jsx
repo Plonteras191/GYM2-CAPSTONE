@@ -17,6 +17,8 @@ export default function GestureMonitor() {
   const [cameraFps, setCameraFps] = useState(null);
   const [cameraStatusError, setCameraStatusError] = useState(false);
   const [engineOnline, setEngineOnline] = useState(null);
+  // False when the engine runs with GESTURE_ENABLED=false (attendance only).
+  const [gestureEnabled, setGestureEnabled] = useState(true);
   const [recentLogs, setRecentLogs] = useState([]);
   
   // --- NEW: Custom Alert Modal ---
@@ -89,6 +91,7 @@ export default function GestureMonitor() {
         if (d.source) setCameraSource(d.source);
         if (Array.isArray(d.available_sources)) setAvailableCameraSources(d.available_sources);
         setCameraFps(Number.isFinite(d.fps) ? d.fps : null);
+        setGestureEnabled(d.gesture_enabled !== false);
         cameraConnectedRef.current = Boolean(d.connected);
         setEngineOnline(true);
         setConnectionState(d.connected ? 'LIVE' : 'DISCONNECTED');
@@ -253,6 +256,11 @@ export default function GestureMonitor() {
                       : 'Camera connecting / unavailable'}
                 </span>
               </div>
+              <p className={`mt-2 text-xs ${gestureEnabled ? 'text-muted' : 'font-semibold text-warn'}`}>
+                {gestureEnabled
+                  ? 'Checks one coach member at a time. Others in view wait for their turn.'
+                  : 'Gesture monitoring is turned off in the engine settings. Attendance still works.'}
+              </p>
             </footer>
           </section>
         </div>

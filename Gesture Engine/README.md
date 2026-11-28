@@ -19,10 +19,12 @@ AI Vision & Gesture Engine/
 ├── config/
 │   └── settings.py          # Centralized configuration (RTSP URLs, API endpoints, paths)
 ├── datasets/
-│   └── custom_workout_dataset.csv  # Pose landmark dataset CSV file (33 3D joints)
+│   ├── real_workout_dataset.csv    # Real people recorded with scripts/collect_data.py (once recorded)
+│   └── custom_workout_dataset.csv  # Older dataset scraped from the exercise GIFs (kept as a backup)
 ├── models/
 │   ├── workout_model.pkl    # Trained Scikit-Learn workout classifier model binary
-│   ├── pose_landmarker_lite.task # MediaPipe multi-person pose model (up to 8 poses)
+│   ├── pose_landmarker_lite.task # MediaPipe pose model (lighter; recommended on a laptop)
+│   ├── pose_landmarker_full.task # MediaPipe pose model (more accurate for distant people)
 │   └── *.onnx               # YuNet + SFace face models (scripts/download_face_models.py; git-ignored)
 ├── scripts/
 │   ├── auto_scraper.py      # Video dataset scraper utility
@@ -57,17 +59,30 @@ python main.py
 python gesture_engine.py
 ```
 
-### 2. Collect Training Dataset Landmarks
-To record landmark feature vectors for new exercises:
+### 2. Record real people for the workout model
+The model learns the 7 camera classes the Training Plan uses (CRUNCH, CURL,
+LUNGE, MOUNTAIN CLIMBER, PUSH UP, SIT UP, SQUAT) plus IDLE (standing,
+walking, resting). Record each label with at least 2 different people, from
+where the gym camera really is, about 300 frames (~30 s) each:
 ```bash
-python scripts/collect_data.py
+python scripts/collect_data.py "PUSH UP" --person john
+python scripts/collect_data.py IDLE --person john
+python scripts/collect_data.py CURL --person ana --camera webcam
 ```
+Frames are processed exactly like the live engine, and only frames where the
+needed joints are visible are kept. Rows go to `datasets/real_workout_dataset.csv`.
 
 ### 3. Train Machine Learning Model
 To train and output `models/workout_model.pkl`:
 ```bash
 python scripts/train_model.py
 ```
+It prints how many frames and people each label has, then the accuracy on
+each person after training on everyone else (an honest score for someone the
+model has never seen). It will not save until every label has at least 200
+frames from 2 people (`--allow-small` trains anyway). The first time, the
+previous model is kept as `models/workout_model_gif.pkl`. Restart the engine
+to load the new model.
 
 ### 4. Test Camera Stream
 To verify camera connection and RTSP streaming latency:
@@ -148,13 +163,33 @@ gym CCTV, while the phone hotspot is suitable as a temporary demo network.
 * **OpenCV YuNet + SFace**: face landmarks and 128-d face encodings for recognition (~30 ms per face on a laptop CPU). Download the models once with `python scripts/download_face_models.py`.
 * **MediaPipe Pose**: 33 3D body landmark joint tracking.
 * **Scikit-Learn**: Random Forest exercise classifier (`workout_model.pkl`).
-* **Repetition counter**: joint-angle state machine for squat, push-up, curl and sit-up (`rep_counter.py`).
+* **Repetition counter**: joint-angle state machine for squat, lunge, push-up, curl and sit-up (`rep_counter.py`).
 * **Flask & Flask-CORS**: Lightweight streaming server & API bridge.
 
-## Multi-Person Gesture Monitoring
+## Gesture Monitoring: one person at a time
 
-The gesture engine uses `models/pose_landmarker_lite.task`, the official MediaPipe
-Pose Landmarker Lite model, configured to detect up to eight poses in a frame.
+Attendance is the main feature; gesture (workout) monitoring is a
+single-person module, because the engine runs on a CPU-only laptop and
+attendance needs most of it.
+
+* **One member is checked at a time** (`monitoring.FocusLock`). The pose model
+  looks for up to `GESTURE_MAX_PEOPLE` bodies (default 3) so it can tell which
+  one is the member. Exercises are checked only for the first recognized
+  With Coach member in view (one with a plan today first, then the closest to
+  the camera). Other coach members in view get a grey "name - one person at a
+  time" tag. The turn passes on once the checked member has been out of view
+  for `GESTURE_FOCUS_RELEASE_SECONDS` (default 3). Repetition counts are kept
+  per member, so a member who waited resumes from their count.
+* **Body position check** (`pose_features.posture_fits`). The model reads one
+  frame at a time, so an exercise only counts when the body position fits:
+  push-ups (straight legs) and mountain climbers need the torso horizontal;
+  curls, squats and lunges need it upright with the hips well above the feet;
+  sit-ups and crunches need the hips on the floor with the knees bent.
+  Otherwise the feed shows "GET INTO POSITION FOR ...".
+* **Off switch.** `GESTURE_ENABLED=false` skips skeleton detection entirely
+  (attendance only); the Gesture Monitor says it is turned off.
+* **Lighter on a laptop.** `POSE_MODEL=lite` uses about half the CPU of `full`.
+
 The Gesture Monitor associates each pose with the nearest tracked face, draws
 the face box and full-body pose box together, and displays the person's name,
 detected exercise, and today's assigned exercise directly above that person rather than
@@ -171,13 +206,14 @@ has multiple
 pending tasks with the same gesture class, the engine displays a coach-verification
 warning instead of asking the API to complete an ambiguous task.
 
-Twelve is the configured maximum, not a guaranteed frame rate or recognition
-accuracy. Results depend on laptop performance, camera resolution, lighting,
-distance, and whether each person's full body is visible. Test with the actual
-demo camera and laptop before presenting.
+Results depend on laptop performance, camera resolution, lighting, distance,
+whether the member's full body is visible, and how much real recording the
+model was trained on. Test with the actual demo camera and laptop before
+presenting.
 
-The pose model is published at:
+The pose models are published at:
 `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task`
+(and `.../pose_landmarker_full/float16/1/pose_landmarker_full.task`).
 
 Each newly captured camera frame is processed at most once by face and pose
 inference workers; if inference falls behind, workers use the latest frame
@@ -195,7 +231,7 @@ A face is named only when all of these hold: its distance to an enrolled photo i
 ## Who is tracked and how repetitions are counted
 
 * **Eligibility.** The Gesture Monitor tracks only members with an active With Coach subscription. A recognized member without one gets a grey "name - no coach plan" tag. Laravel sends the eligible members with today's plans.
-* **Counted exercises.** For the exercises listed in `REP_EXERCISES` (default: SQUAT, PUSH UP, CURL, SIT UP) the engine counts repetitions from the joint angle (knee, elbow or hip) with smoothing and a down/up state change. The count is kept per member, so it continues if the pose track changes.
+* **Counted exercises.** For the exercises listed in `REP_EXERCISES` (default: SQUAT, LUNGE, PUSH UP, CURL, SIT UP) the engine counts repetitions from the joint angle (knee, elbow or hip) with smoothing and a down/up state change. The count is kept per member, so it continues if the pose track changes.
 * **Progress and completion.** While counting, the engine sends `completed = false` with `counted_reps` every few seconds; Laravel keeps the highest value. When the target (sets × reps from the training plan) is reached it sends the final verification (`verified_by = ai`). Exercises that are not counted are verified when recognized, as described above.
-* **Pose model.** `POSE_MODEL=full` (default in `.env.example`) is more accurate for distant people; `lite` is lighter on the CPU.
+* **Pose model.** `POSE_MODEL=lite` (recommended in `.env.example`) is lighter on the CPU; `full` is more accurate for distant people and is the default when unset.
 * **Not a posture checker.** The system counts movement; it does not judge form or safety.

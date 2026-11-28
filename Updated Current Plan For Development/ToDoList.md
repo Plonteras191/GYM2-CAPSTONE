@@ -15,3 +15,6 @@
 
 4. Packages
  - Remove "Choose the walk-in package and the price fills in for you. A name is optional."
+
+
+ tools used in the system must be in the papers

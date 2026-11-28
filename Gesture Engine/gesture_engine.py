@@ -31,12 +31,13 @@ from mediapipe.framework.formats import landmark_pb2
 from camera_tracking import boxes_overlap, head_region, torso_histogram, update_pose_track_identity
 from camera_tracking import clear_identity as clear_pose_identity
 from camera_tracking import duplicate_identity_losers
-from monitoring import EXCLUDED, IDENTIFYING, monitoring_status
+from monitoring import EXCLUDED, IDENTIFYING, MONITORED, WAITING_TURN, FocusLock, monitoring_status
 from pose_features import (
     MotionTracker,
     joints_visible_for,
     landmarks_array,
     load_train_torso,
+    posture_fits,
     scaled_model_input,
     static_exercises_from_env,
 )
@@ -127,6 +128,8 @@ camera_status = {
     "source": camera_mode,
     "available_sources": AVAILABLE_CAMERA_SOURCES,
     "fps": 0.0,
+    # Shown on the Gesture Monitor. Set once GESTURE_ENABLED is read below.
+    "gesture_enabled": True,
 }
 
 def make_placeholder_frame(status_text="Connecting to Camera..."):
@@ -261,12 +264,29 @@ REP_PROGRESS_SECONDS = 3.0
 # frame between sets) resumes from their count instead of zero.
 member_rep_counts = {}
 WORKOUT_CONFIDENCE_THRESHOLD = 0.70
-MAX_POSES = 12
+# Gesture (workout) monitoring is a single-person module: exercises are
+# checked for one member at a time (monitoring.FocusLock), so attendance
+# keeps most of the CPU. GESTURE_ENABLED=false turns it off completely (no
+# skeleton detection at all); attendance is not affected.
+GESTURE_ENABLED = os.getenv('GESTURE_ENABLED', 'true').strip().lower() not in ('0', 'false', 'no', 'off')
+camera_status["gesture_enabled"] = GESTURE_ENABLED
+# Bodies the pose model looks for. More than one, so the engine can tell
+# which body is the member being checked; each extra body costs CPU.
+GESTURE_MAX_PEOPLE = max(1, _env_number('GESTURE_MAX_PEOPLE', '3', int))
+# Seconds the checked member keeps their turn after leaving the view.
+GESTURE_FOCUS_RELEASE_SECONDS = _env_number('GESTURE_FOCUS_RELEASE_SECONDS', '3')
+gesture_focus = FocusLock(GESTURE_FOCUS_RELEASE_SECONDS)
 # Body motion (in torso lengths over ~1.5s) below which a monitored member
 # is shown as "Not moving" and no exercise is checked or logged.
 MOTION_MIN = _env_number('MOTION_MIN', '0.15')
 STATIC_EXERCISES = static_exercises_from_env()
-TRAIN_TORSO = load_train_torso(os.path.join(BASE_DIR, 'datasets', 'custom_workout_dataset.csv'))
+# Real recordings (scripts/collect_data.py) once they exist; until then the
+# older dataset the current model was trained on.
+REAL_WORKOUT_DATASET = os.path.join(BASE_DIR, 'datasets', 'real_workout_dataset.csv')
+TRAIN_TORSO = load_train_torso(
+    REAL_WORKOUT_DATASET if os.path.exists(REAL_WORKOUT_DATASET)
+    else os.path.join(BASE_DIR, 'datasets', 'custom_workout_dataset.csv')
+)
 # Head regions from pose landmarks, published by the gesture worker so the
 # face worker can look for faces too small for whole-frame detection.
 shared_head_regions = []
@@ -311,19 +331,24 @@ POSE_LANDMARKER_MODEL = os.path.join(BASE_DIR, 'models', f'pose_landmarker_{POSE
 if not os.path.exists(POSE_LANDMARKER_MODEL) and POSE_MODEL == 'full':
     print("[WARNING] models/pose_landmarker_full.task is missing; falling back to the lite pose model.")
     POSE_LANDMARKER_MODEL = os.path.join(BASE_DIR, 'models', 'pose_landmarker_lite.task')
-if not os.path.exists(POSE_LANDMARKER_MODEL):
-    raise FileNotFoundError(f"Multi-person pose model is missing: {POSE_LANDMARKER_MODEL}")
-print(f"[POSE] Using {os.path.basename(POSE_LANDMARKER_MODEL)}")
-pose_landmarker = mp_vision.PoseLandmarker.create_from_options(
-    mp_vision.PoseLandmarkerOptions(
-        base_options=mp_python.BaseOptions(model_asset_path=POSE_LANDMARKER_MODEL),
-        running_mode=VisionTaskRunningMode.VIDEO,
-        num_poses=MAX_POSES,
-        min_pose_detection_confidence=0.5,
-        min_pose_presence_confidence=0.5,
-        min_tracking_confidence=0.5,
+pose_landmarker = None
+if GESTURE_ENABLED:
+    if not os.path.exists(POSE_LANDMARKER_MODEL):
+        raise FileNotFoundError(f"Pose model is missing: {POSE_LANDMARKER_MODEL}")
+    print(f"[POSE] Using {os.path.basename(POSE_LANDMARKER_MODEL)}; looking for up to "
+          f"{GESTURE_MAX_PEOPLE} bodies, checking exercises for one member at a time.")
+    pose_landmarker = mp_vision.PoseLandmarker.create_from_options(
+        mp_vision.PoseLandmarkerOptions(
+            base_options=mp_python.BaseOptions(model_asset_path=POSE_LANDMARKER_MODEL),
+            running_mode=VisionTaskRunningMode.VIDEO,
+            num_poses=GESTURE_MAX_PEOPLE,
+            min_pose_detection_confidence=0.5,
+            min_pose_presence_confidence=0.5,
+            min_tracking_confidence=0.5,
+        )
     )
-)
+else:
+    print("[POSE] Gesture monitoring is turned off (GESTURE_ENABLED=false); attendance only.")
 
 mp_face = mp.solutions.face_detection
 face_detector = mp_face.FaceDetection(min_detection_confidence=0.3, model_selection=1)
@@ -1562,6 +1587,20 @@ def gesture_ai_worker():
         athletes = []
         frame_time = time.monotonic()
         aspect = width / height
+
+        # One member at a time: keep (or pick) the member whose exercises
+        # are checked. Other coach members in view wait for their turn.
+        focus_candidates = []
+        for person in poses:
+            if monitoring_status(person['member_id'], person.get('workout_eligible', False)) == MONITORED:
+                top, right, bottom, left = person['box']
+                focus_candidates.append((
+                    person['member_id'],
+                    bool(current_plans.get(str(person['member_id']))),
+                    max(0, right - left) * max(0, bottom - top),
+                ))
+        focus_member_id = gesture_focus.choose(focus_candidates, frame_time)
+
         for person in poses:
             member_id = person['member_id']
             workout_eligible = person.get('workout_eligible', False)
@@ -1584,11 +1623,15 @@ def gesture_ai_worker():
 
             # Only members with an active coach membership are monitored.
             status = monitoring_status(member_id, workout_eligible)
+            if status == MONITORED and member_id != focus_member_id:
+                status = WAITING_TURN
             person['status'] = status
-            if status in (EXCLUDED, IDENTIFYING):
-                # Not monitored: no skeleton, exercise check or workout log.
+            if status in (EXCLUDED, IDENTIFYING, WAITING_TURN):
+                # Not checked: no skeleton, exercise check or workout log.
                 # Only a small tag is drawn, so staff can tell "recognized,
-                # but not on a coach plan" from "not recognized yet".
+                # but not on a coach plan", "waiting for their turn" and
+                # "not recognized yet" apart. Repetition counts are kept per
+                # member, so a member who waited resumes from their count.
                 workout_states.pop(person['actor_id'], None)
                 athletes.append(person)
                 continue
@@ -1626,15 +1669,22 @@ def gesture_ai_worker():
                 state['confidence'] = 0.0
                 state['hint'] = hint
 
-            def classify(sample_points):
+            def in_position(sample_points):
+                # Assigned exercises whose body position fits this frame
+                # (pose_features.posture_fits), e.g. push-ups need the body
+                # horizontal, so a standing curl is never read as one.
+                return {item for item in expected if posture_fits(item, sample_points, aspect)}
+
+            def classify(sample_points, candidates):
                 # Rescale the body to the training data's size so near and
                 # far members look the same to the model, then add one
-                # prediction to the stability buffer.
+                # prediction to the stability buffer. Only `candidates`
+                # (assigned and in position) can be the answer.
                 pose_array = scaled_model_input(sample_points, TRAIN_TORSO)
                 if pose_array is None:
                     return
                 probabilities = ml_model.predict_proba(pose_array)[0]
-                prediction, confidence = select_assigned_prediction(probabilities, ml_classes, expected)
+                prediction, confidence = select_assigned_prediction(probabilities, ml_classes, candidates)
                 state['buffer'].append((prediction, confidence))
                 state['exercise'] = collections.Counter(
                     label for label, _ in state['buffer']
@@ -1657,8 +1707,9 @@ def gesture_ai_worker():
                 state['replay'] = seed
                 try:
                     for _, seed_points in seed[::-3][:SEED_PREDICTIONS][::-1]:
-                        if any(joints_visible_for(exercise, seed_points) for exercise in expected):
-                            classify(seed_points)
+                        fitting = in_position(seed_points)
+                        if fitting and any(joints_visible_for(exercise, seed_points) for exercise in expected):
+                            classify(seed_points, fitting)
                 except (ValueError, RuntimeError) as e:
                     print(f"[ERROR] Could not classify pose history for {person['name']}: {e}")
 
@@ -1671,9 +1722,11 @@ def gesture_ai_worker():
                          f"{' AND '.join(hidden).upper()} NOT VISIBLE - STEP INTO VIEW" if hidden else None)
                 elif not moving_enough:
                     gate('NOT MOVING', f"NOT MOVING - START YOUR {'/'.join(sorted(expected))}")
+                elif not in_position(points):
+                    gate('NOT IN POSITION', f"GET INTO POSITION FOR {'/'.join(sorted(expected))}")
                 else:
                     try:
-                        classify(points)
+                        classify(points, in_position(points))
                     except (ValueError, RuntimeError) as e:
                         print(f"[ERROR] Could not classify pose for {person['name']}: {e}")
                         gate('SCANNING')
@@ -1848,6 +1901,10 @@ def draw_athlete_overlay(frame, athlete):
         # Recognized, but only with-coach members are monitored here.
         draw_status_tag(frame, athlete, f"{athlete['name']} - no coach plan")
         return
+    if athlete.get('status') == WAITING_TURN:
+        # Another member is being checked (one person at a time).
+        draw_status_tag(frame, athlete, f"{athlete['name']} - one person at a time")
+        return
     height, width = frame.shape[:2]
     landmarks = athlete['landmarks']
     landmark_list = landmark_pb2.NormalizedLandmarkList(
@@ -1886,7 +1943,7 @@ def draw_athlete_overlay(frame, athlete):
             exercise_label = "SCANNING TARGET: " + "/".join(athlete['expected'])
         elif athlete['exercise'] == 'WAITING':
             exercise_label = "WAITING FOR: " + "/".join(athlete['expected'])
-        elif athlete['exercise'] in ('NOT MOVING', 'BODY NOT FULLY VISIBLE'):
+        elif athlete['exercise'] in ('NOT MOVING', 'BODY NOT FULLY VISIBLE', 'NOT IN POSITION'):
             # Say exactly why it is not counting (e.g. "LEGS AND FEET NOT
             # VISIBLE - STEP INTO VIEW").
             exercise_label = athlete.get('hint') or f"{athlete['exercise']} ({'/'.join(athlete['expected'])})"
@@ -2004,6 +2061,10 @@ def video_stream_worker():
         if 'gest' in pending:
             # Gesture Monitor: identity and pose overlay per person.
             gest_frame = _stream_frame(raw, scale)
+            if not GESTURE_ENABLED:
+                cv2.rectangle(gest_frame, (0, 0), (gest_frame.shape[1], 44), (24, 25, 33), cv2.FILLED)
+                cv2.putText(gest_frame, "GESTURE MONITORING IS TURNED OFF (GESTURE_ENABLED=false)",
+                            (12, 29), cv2.FONT_HERSHEY_DUPLEX, 0.6, (255, 255, 255), 1)
             for athlete in shared_athletes.copy():
                 draw_athlete_overlay(gest_frame, {
                     **athlete,
@@ -2072,7 +2133,8 @@ def start_background_workers():
     load_registered_faces()
     threading.Thread(target=camera_reader_thread, daemon=True).start()
     threading.Thread(target=face_ai_worker, daemon=True).start()
-    threading.Thread(target=gesture_ai_worker, daemon=True).start()
+    if GESTURE_ENABLED:
+        threading.Thread(target=gesture_ai_worker, daemon=True).start()
     threading.Thread(target=video_stream_worker, daemon=True).start()
     threading.Thread(target=workout_plan_worker, daemon=True).start()
     threading.Thread(target=attendance_retry_worker, daemon=True).start()
