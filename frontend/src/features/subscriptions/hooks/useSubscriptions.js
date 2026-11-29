@@ -261,9 +261,12 @@ export function useSubscriptions() {
   }, [formData.member_id, formData.plan_type, subscriptions, plans]);
 
   const handleOpenAddModal = (defaultDate = null) => {
-    setFormData({ 
-      ...defaultForm, 
-      start_date: defaultDate || new Date().toISOString().split('T')[0],
+    // Buttons pass their click event here (onClick={handleOpenAddModal});
+    // only a 'YYYY-MM-DD' string is a start date. An event in formData made
+    // JSON.stringify throw in the form, so the page went black.
+    setFormData({
+      ...defaultForm,
+      start_date: typeof defaultDate === 'string' && defaultDate ? defaultDate : getLocalDateString(),
       plan_type: ''
     });
     setIsEditing(false);
