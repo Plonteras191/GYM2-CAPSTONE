@@ -84,7 +84,7 @@ flowchart TD
 
     Select --> B1["Module 2: Attendance Monitoring"]
     B1 --> B2["Camera captures<br/>the member's face"]
-    B2 --> B3{"Face<br/>recognized?"}
+    B2 --> B3{"Face recognized?<br/>(and a blink seen, when<br/>the blink check is on)"}
     B3 -- Yes --> B5{"Within 9:00 AM to 9:30 PM<br/>and not yet logged today?"}
     B3 -- No --> B4["Show 'Unknown'<br/>on the live feed"]
     B4 --> B4b["Admin checks the member in manually<br/>(member and reason)"]
@@ -97,11 +97,11 @@ flowchart TD
     Select --> C1["Module 3: Program Monitoring"]
     C1 --> C2["Open the member's Training plan and build<br/>the 7-day plan: exercise, date, sets and reps"]
     C2 --> C2b{"Member has an active<br/>With Coach subscription?"}
-    C2b -- Yes --> C3["Camera captures the member<br/>doing the exercise"]
-    C2b -- No --> C5["Coach verifies<br/>the task manually"]
+    C2b -- Yes --> C3["Camera checks the member doing<br/>the exercise (one member at a time)"]
+    C2b -- No --> C5["Coach verifies the task manually<br/>(member checked in today)"]
     C3 --> C4{"Assigned exercise<br/>recognized?"}
     C4 -- No --> C5
-    C4 -- Yes --> C4b{"Counted exercise?<br/>(squat, push-up, curl, sit-up)"}
+    C4 -- Yes --> C4b{"Counted exercise?<br/>(curl or push-up)"}
     C4b -- No --> C6["Task marked as verified"]
     C4b -- Yes --> C4c["Camera counts repetitions<br/>and saves the progress"]
     C4c --> C4d{"Target sets x reps<br/>reached?"}
@@ -124,7 +124,7 @@ flowchart TD
     R4 --> R5
     D1 --> Q1["Pause a running subscription<br/>(no refunds; the days left are kept)"]
     Q1 --> Q2["Resume: the end date moves later<br/>by the days spent paused"]
-    D1 --> P1["Price list: create, edit<br/>or delete a package"]
+    D1 --> P1["Price list: create, edit or delete a package<br/>(Normal, With Coach or Walk-In)"]
     P1 --> P2{"Deleting a package members<br/>are still subscribed to?"}
     P2 -- Yes --> P3["Delete refused"]
     P2 -- No --> P4["Package saved or deleted"]
@@ -234,7 +234,7 @@ flowchart LR
     P2 ~~~ S24
     S24 -->|"Classes and events this week"| P2
 
-    Admin -->|"Member details, body type, face capture, member status"| P3
+    Admin -->|"Member details, body type, face capture, member status, coach notes"| P3
     P3 -->|"Member list and profiles"| Admin
     S30[("D2 members")]
     P3 <-->|"Member records"| S30
@@ -260,6 +260,8 @@ flowchart LR
     P5 -->|"Task status, counted repetitions, workout history"| Admin
     S50[("D5 workout_logs")]
     P5 <-->|"Assigned tasks, counted repetitions, verified tasks"| S50
+    S52[("D13 workout_plan_items")]
+    P5 <-->|"7-day training plan"| S52
     S51[("D7 memberships")]
     P5 ~~~ S51
     S51 -->|"Active With Coach subscription"| P5
@@ -330,7 +332,6 @@ flowchart LR
 
         Pack(["Manage Packages and Prices"])
         DelPack(["Delete Package<br/>(refused while members are subscribed)"])
-        Cat(["Manage Package Categories"])
         NewSub(["Create Subscription"])
         UpSub(["Upgrade Subscription"])
         RenewSub(["Renew Subscription"])
@@ -344,6 +345,7 @@ flowchart LR
 
         Plan(["Build 7-Day Training Plan"])
         Manual(["Manually Verify Workout Task"])
+        Notes(["Write Coach Notes"])
 
         AttMon(["View Attendance Monitor"])
         ManualIn(["Check In Member Manually"])
@@ -384,7 +386,6 @@ flowchart LR
     Admin --> UpdMem
     Admin --> DelMem
     Admin --> Pack
-    Admin --> Cat
     Admin --> NewSub
     Admin --> UpSub
     Admin --> RenewSub
@@ -394,6 +395,7 @@ flowchart LR
     Admin --> Pay
     Admin --> Plan
     Admin --> Manual
+    Admin --> Notes
     Admin --> AttMon
     Admin --> ManualIn
     Admin --> GesMon
@@ -433,7 +435,7 @@ flowchart LR
         Logged -.->|"«extend» face matched"| Recog
         Reactivated -.->|"«extend» member was Inactive"| Logged
         Exercise -.->|"«include»"| ExRecog
-        Counted -.->|"«extend» squat, push-up, curl or sit-up"| ExRecog
+        Counted -.->|"«extend» curl or push-up"| ExRecog
         Verified -.->|"«extend» assigned exercise confirmed"| ExRecog
     end
 
@@ -463,17 +465,19 @@ flowchart LR
         Match(["Match Face with<br/>Enrolled Members"])
         Att(["Send Attendance<br/>to Laravel API"])
         Retry(["Save and Retry Attendance<br/>when Laravel is Unreachable"])
+        Blink(["Check for a Blink<br/>(when the blink check is on)"])
 
         Pose(["Detect Body Pose"])
-        Link(["Link Pose to<br/>Recognized Member"])
+        Link(["Link Pose to the Recognized<br/>Coach Member (one at a time)"])
         Classify(["Classify Exercise"])
-        Count(["Count Repetitions<br/>(squat, push-up, curl, sit-up)"])
+        Count(["Count Repetitions<br/>(curl, push-up)"])
         Progress(["Send Repetition Progress<br/>to Laravel API"])
         Verify(["Send Workout Verification<br/>to Laravel API"])
 
         Detect -.->|"«include»"| Match
         Att -.->|"«extend» face matched"| Match
         Retry -.->|"«extend» sending failed"| Att
+        Blink -.->|"«extend» blink check on"| Att
         Pose -.->|"«include»"| Link
         Link -.->|"«include»"| Classify
         Count -.->|"«extend» counted exercise confirmed"| Classify
@@ -517,21 +521,18 @@ erDiagram
         number height
         number weight
         text body_type
+        text coach_notes
         text status
         datetime status_updated_at
         text current_plan
         image profile_photo
         image face_photo
     }
-    PACKAGE_CATEGORY {
-        text name
-        text color
-    }
     PLAN {
         text name
         number price
         number duration_days
-        text category
+        text category "Normal, With Coach or Walk-In"
         text color
     }
     MEMBERSHIP {
@@ -573,6 +574,14 @@ erDiagram
         text recorded_by
         text reason
     }
+    WORKOUT_PLAN_ITEM {
+        number weekday
+        text exercise
+        number sets
+        number reps
+        text gesture_class
+        number position
+    }
     WORKOUT_LOG {
         text exercise
         date date
@@ -600,11 +609,11 @@ erDiagram
     ADMIN ||--o{ PASSWORD_RESET_PIN : "resets password with"
     MEMBER ||--o{ MEMBERSHIP : "subscribes to"
     PLAN ||--o{ MEMBERSHIP : "is sold as"
-    PACKAGE_CATEGORY |o--o{ PLAN : "groups"
     MEMBERSHIP ||--o{ TRANSACTION : "is paid by"
     MEMBERSHIP ||--o{ MEMBERSHIP_PAUSE : "is paused in"
     MEMBER |o--o{ TRANSACTION : "pays"
     MEMBER |o--o{ ATTENDANCE : "checks in"
+    MEMBER ||--o{ WORKOUT_PLAN_ITEM : "has a 7-day plan of"
     MEMBER ||--o{ WORKOUT_LOG : "is assigned"
     COACH_EVENT_CATEGORY ||--o{ COACH_EVENT : "classifies"
 ```
@@ -661,14 +670,8 @@ erDiagram
         decimal height "nullable"
         decimal weight "nullable"
         varchar body_type "nullable, Ectomorph/Mesomorph/Endomorph"
+        text coach_notes "nullable"
         text address "nullable"
-        timestamp created_at
-        timestamp updated_at
-    }
-    package_categories {
-        bigint id PK
-        varchar name UK
-        varchar color
         timestamp created_at
         timestamp updated_at
     }
@@ -677,7 +680,7 @@ erDiagram
         varchar name
         decimal price
         int duration_days
-        varchar category
+        varchar category "normal, with_coach or walk_in"
         varchar category_detail "nullable"
         varchar color "nullable"
         timestamp created_at
@@ -689,7 +692,7 @@ erDiagram
         varchar member_name_snapshot "nullable"
         varchar member_email_snapshot "nullable"
         varchar member_profile_pic_snapshot "nullable"
-        bigint plan_id "nullable, no FK"
+        bigint plan_id FK "nullable"
         varchar plan_type
         date start_date
         date end_date
@@ -750,6 +753,18 @@ erDiagram
         timestamp created_at
         timestamp updated_at
     }
+    workout_plan_items {
+        bigint id PK
+        bigint member_id FK
+        tinyint weekday "day of the week"
+        varchar exercise
+        smallint sets
+        smallint reps
+        varchar gesture_class "nullable"
+        smallint position
+        timestamp created_at
+        timestamp updated_at
+    }
     workout_logs {
         bigint id PK
         bigint member_id FK
@@ -788,12 +803,12 @@ erDiagram
     admins ||..o{ personal_access_tokens : "tokenable_id (no FK)"
     admins ||..o{ password_reset_pins : "email (no FK)"
     members |o--o{ memberships : "member_id"
-    plans |o..o{ memberships : "plan_id (no FK)"
-    package_categories |o..o{ plans : "category_detail = name (no FK)"
+    plans |o--o{ memberships : "plan_id"
     members |o--o{ transactions : "member_id"
     memberships |o--o{ transactions : "membership_id"
     memberships ||--o{ membership_pauses : "membership_id"
     members |o--o{ attendances : "member_id"
+    members ||--o{ workout_plan_items : "member_id"
     members ||--o{ workout_logs : "member_id"
     coach_event_categories ||--o{ coach_events : "category_id"
 ```
@@ -802,10 +817,14 @@ Decimal sizes: `members.height` and `members.weight` are DECIMAL(5,2), `plans.pr
 
 Unique rule: `attendances` allows one row per (`member_id`, `date`), so a member has at most one check-in per day.
 
-On delete: `workout_logs` and `membership_pauses` cascade; `attendances.member_id`, `memberships.member_id`, `transactions.member_id` and `transactions.membership_id` are set to null; `coach_events.category_id` is restricted.
+On delete: `workout_logs`, `workout_plan_items` and `membership_pauses` cascade; `attendances.member_id`, `memberships.member_id`, `memberships.plan_id`, `transactions.member_id` and `transactions.membership_id` are set to null; `coach_events.category_id` is restricted.
 
 Refunds are not offered: a subscription is paused instead (`memberships.status` = Paused, `memberships.paused_at`), and each pause is kept in `membership_pauses`; on resume the paused days are added to `end_date`.
 
-`memberships.plan_id` has **no** foreign key in the database (checked on November 17, 2026); only `memberships.member_id` has one. The link to `plans` is kept by the application, which is why a package is not deleted while members are subscribed to it, and why an ended subscription keeps the package name in `plan_type`.
+`memberships.plan_id` has a foreign key to `plans` with ON DELETE SET NULL (checked on November 29, 2026). The application still refuses to delete a package while members are subscribed to it, and an ended subscription keeps the package name in `plan_type`.
+
+Package categories are fixed (Normal, With Coach and Walk-In) and stored in `plans.category`; the old `package_categories` table was removed.
+
+`workout_plan_items` holds each member's 7-day training plan; every day the scheduler (or loading a plan) turns it into the coming week's `workout_logs` tasks.
 
 Not drawn because the application does not use them: `face_encodings`, `payments`, `exercise_sessions`, `gesture_logs`, `exercises`, `auth_verification_codes` (the old login PIN, removed), `users`, and Laravel's own tables (`sessions`, `cache`, `jobs` and similar). The column `members.biometric_consent_at` is also left out: it is still in the database, but face enrollment no longer asks for or records consent, so it is always empty.
