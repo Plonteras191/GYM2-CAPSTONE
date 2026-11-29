@@ -148,6 +148,7 @@ class MembershipController extends Controller
             'status' => 'Complete',
             'reference_number' => $request->reference_number
         ]);
+        $this->attendance()->refreshTodaysSubscription($membership->member_id);
 
         return response()->json(['message' => 'Subscription and Transaction created', 'membership' => $membership], 201);
     }
@@ -241,6 +242,7 @@ class MembershipController extends Controller
                     'status' => 'Complete',
                     'reference_number' => $request->reference_number,
                 ]);
+                $this->attendance()->refreshTodaysSubscription($membership->member_id);
                 return response()->json([
                     'message' => 'Subscription upgraded. Only the remaining balance was charged.',
                     'amount_charged' => $difference,
@@ -256,6 +258,7 @@ class MembershipController extends Controller
                 ->where('status', 'Active')
                 ->update(['status' => 'Expired']);
         }
+        $this->attendance()->refreshTodaysSubscription($membership->member_id);
         return response()->json(['message' => 'Subscription updated successfully', 'membership' => $membership->load('plan')]);
     }
 
@@ -368,6 +371,7 @@ class MembershipController extends Controller
                 'status' => 'Complete',
                 'reference_number' => $validated['reference_number'] ?? null,
             ]);
+            $this->attendance()->refreshTodaysSubscription($member->id);
 
             return response()->json([
                 'message' => $isActive
@@ -459,6 +463,7 @@ class MembershipController extends Controller
             if ($member) {
                 $member->forceFill(['status' => 'Active', 'status_updated_at' => Carbon::now()])->save();
             }
+            $this->attendance()->refreshTodaysSubscription($membership->member_id);
 
             return response()->json([
                 'message' => $days > 0
@@ -469,6 +474,12 @@ class MembershipController extends Controller
                 'membership' => $membership->fresh()->load('plan'),
             ]);
         });
+    }
+
+    /** Updates today's check-in when the member subscribes after checking in. */
+    private function attendance(): \App\Services\AttendanceService
+    {
+        return app(\App\Services\AttendanceService::class);
     }
 
     /** A member with a paused subscription must resume it before buying or renewing another. */

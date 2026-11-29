@@ -96,6 +96,34 @@ class AttendanceService
         return ['status' => self::LOGGED, 'reactivated' => $wasInactive, 'attendance' => $attendance];
     }
 
+    /**
+     * A member often checks in at the camera first and subscribes, renews,
+     * resumes or upgrades at the desk a moment later. Today's check-in then
+     * shows the subscription they now have instead of "No Sub" or "Expired".
+     * Only today's record changes, and only to an active subscription, so
+     * earlier days keep what was true then.
+     */
+    public function refreshTodaysSubscription(int|string|null $memberId): void
+    {
+        if (!$memberId) {
+            return;
+        }
+        $today = Carbon::today()->toDateString();
+        $attendance = Attendance::where('member_id', $memberId)->where('date', $today)->first();
+        $member = $attendance ? Member::find($memberId) : null;
+        if (!$member) {
+            return;
+        }
+
+        [$status, $planName] = $this->subscriptionOn($member, $today);
+        if ($status !== 'active') {
+            return;
+        }
+        if ($attendance->subscription_status !== 'active' || $attendance->plan_snapshot !== $planName) {
+            $attendance->update(['subscription_status' => 'active', 'plan_snapshot' => $planName]);
+        }
+    }
+
     public function isWithinOperatingHours(Carbon $at): bool
     {
         $open = $at->copy()->setTimeFromTimeString(config('gym.open_time', '09:00'));
