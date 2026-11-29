@@ -20,16 +20,24 @@ APPEARANCE_MAX_DISTANCE = 0.55
 # Stricter limit right after the body overlapped another person.
 APPEARANCE_MAX_DISTANCE_AFTER_OVERLAP = 0.35
 APPEARANCE_CHECK_INTERVAL = 1.0
+# Torso tilt from vertical (degrees) above which the shirt is not measured.
+# Lying or horizontal (push-ups, mountain climbers, sit-ups), the area
+# between shoulders and hips is a thin strip of side, arm and floor that
+# looks nothing like the shirt seen standing, so the clothing check dropped
+# the member's name on every push-up (2026-11-29).
+CLOTHING_MAX_TILT = 45.0
 
 _TORSO = (11, 12, 24, 23)  # shoulders and hips (MediaPipe indices)
 _MIN_VISIBILITY = 0.5
 
 
 def torso_histogram(frame_bgr, landmarks):
-    """Hue/saturation histogram of the shirt area, or None if not visible.
+    """Hue/saturation histogram of the shirt area, or None if not usable.
 
-    Brightness is ignored so moving between lit and darker parts of the gym
-    changes the signature less.
+    None when the torso is hidden or the body is lying or horizontal (see
+    CLOTHING_MAX_TILT); the clothing check is then skipped and the name is
+    kept. Brightness is ignored so moving between lit and darker parts of
+    the gym changes the signature less.
     """
     height, width = frame_bgr.shape[:2]
     points = []
@@ -41,6 +49,12 @@ def torso_histogram(frame_bgr, landmarks):
         if point.x is None or point.y is None:
             return None
         points.append((point.x * width, point.y * height))
+
+    shoulders = np.mean(points[:2], axis=0)
+    hips = np.mean(points[2:], axis=0)
+    dx, dy = np.abs(shoulders - hips)
+    if np.degrees(np.arctan2(dx, dy)) > CLOTHING_MAX_TILT:
+        return None
 
     xs, ys = zip(*points)
     left, right = int(max(0, min(xs))), int(min(width, max(xs)))
@@ -62,7 +76,11 @@ def appearance_distance(first, second):
     return float(cv2.compareHist(first, second, cv2.HISTCMP_BHATTACHARYYA))
 
 
-def _clear_identity(track):
+def _clear_identity(track, reason=None):
+    if reason and track.get('member_id') is not None:
+        # In the engine log, so a member going back to "Identifying..." can
+        # be explained.
+        print(f"[GESTURE] {track.get('name')}: name dropped from body {track.get('id')} ({reason}).")
     track['member_id'] = None
     track['name'] = 'Unknown'
     track['workout_eligible'] = False
@@ -118,12 +136,12 @@ def update_pose_track_identity(track, face, now, appearance=None, overlapped=Fal
             track['overlapped'] = True
 
         if now - track.get('identity_seen', float('-inf')) > IDENTITY_MAX_UNCONFIRMED:
-            _clear_identity(track)
+            _clear_identity(track, f"face not seen for {IDENTITY_MAX_UNCONFIRMED:.0f} s")
         elif track.get('overlapped') and (appearance is None or track.get('appearance_ref') is None):
             # Bodies crossed and we cannot tell them apart by clothing:
             # safer to wait for the face than to risk a swapped name.
             if not overlapped:
-                _clear_identity(track)
+                _clear_identity(track, "crossed another person; clothing could not be checked")
         elif (
             appearance is not None
             and track.get('appearance_ref') is not None
@@ -132,8 +150,9 @@ def update_pose_track_identity(track, face, now, appearance=None, overlapped=Fal
         ):
             limit = APPEARANCE_MAX_DISTANCE_AFTER_OVERLAP if track.get('overlapped') else APPEARANCE_MAX_DISTANCE
             track['appearance_checked'] = now
-            if appearance_distance(track['appearance_ref'], appearance) > limit:
-                _clear_identity(track)
+            distance = appearance_distance(track['appearance_ref'], appearance)
+            if distance > limit:
+                _clear_identity(track, f"clothing looks different, {distance:.2f} > {limit}")
             else:
                 track['overlapped'] = False
 

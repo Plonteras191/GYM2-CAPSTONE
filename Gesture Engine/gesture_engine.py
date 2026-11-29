@@ -1515,7 +1515,7 @@ def associate_poses_with_people(pose_landmarks, faces, frame_width, frame_height
     ])
     for track in all_tracks:
         if track['id'] in losers:
-            clear_pose_identity(track)
+            clear_pose_identity(track, "the member's face is on another body")
     for track, result in zip(updated_tracks, results):
         if track['id'] in losers:
             result.update({'name': 'Unknown', 'member_id': None, 'workout_eligible': False})
