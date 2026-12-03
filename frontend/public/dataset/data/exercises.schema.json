@@ -61,6 +61,20 @@
           "description": "Full exercise name (e.g. \"3/4 sit-up\").",
           "minLength": 1
         },
+        "source_name": {
+          "type": "string",
+          "description": "Name of this exercise in the original 1,324-record dataset.",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string",
+          "description": "Data label: one unique upper-case label per exercise, as saved in workout logs.",
+          "pattern": "^[A-Z ]+$"
+        },
+        "gesture_class": {
+          "type": ["string", "null"],
+          "description": "Gesture Engine class that checks this exercise; null when the coach confirms it by hand."
+        },
         "category": {
           "type": "string",
           "description": "Body part category. Mirrors body_part.",
@@ -139,6 +153,9 @@
       "required": [
         "id",
         "name",
+        "source_name",
+        "label",
+        "gesture_class",
         "category",
         "body_part",
         "equipment",

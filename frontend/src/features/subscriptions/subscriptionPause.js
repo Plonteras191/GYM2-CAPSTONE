@@ -1,3 +1,5 @@
+import { parseDay } from '../../utils/dateFormat';
+
 /**
  * Pausing a subscription (Muscle Bros.ph does not refund).
  * While paused the days left are frozen; on resume the end date moves later
@@ -7,24 +9,12 @@
 
 const DAY_MS = 86400000;
 
-const parseDay = (value) => {
-  const [y, m, d] = String(value || '').slice(0, 10).split('-').map(Number);
-  return y && m && d ? new Date(y, m - 1, d) : null;
-};
-
 const today = () => {
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth(), now.getDate());
 };
 
 const daysBetween = (from, to) => Math.round((to - from) / DAY_MS);
-
-/** Running today: active, already started and not yet ended. Only these can be paused. */
-export const isRunningSubscription = (sub) => {
-  const start = parseDay(sub?.start_date);
-  const end = parseDay(sub?.end_date);
-  return sub?.status === 'Active' && Boolean(end) && end >= today() && (!start || start <= today());
-};
 
 /** Days left of a running subscription, counted from today. */
 export const daysLeftToday = (sub) => {

@@ -5,11 +5,13 @@
 export function normalizeTransactions(data) {
   const responseTransactions = Array.isArray(data) ? data : (data?.data || []);
   return responseTransactions.map(transaction => {
+    // Very old payments for a walk-in package were saved as a subscription
+    // payment. The package kind saved with the payment decides; only payments
+    // saved without one are judged by the name.
     const dailyPlanPayment = transaction.type === 'Subscription Payment'
-      && (
-        (transaction.membership?.plan_type || '').toLowerCase().includes('daily')
-        || (transaction.description || '').toLowerCase().includes('daily')
-      );
+      && (transaction.package_category_snapshot
+        ? transaction.package_category_snapshot === 'walk_in'
+        : /daily/i.test(`${transaction.membership?.plan_type || ''} ${transaction.description || ''}`));
     return dailyPlanPayment
       ? { ...transaction, type: 'Walk-in Guest', description: 'Walk-in Guest' }
       : transaction;

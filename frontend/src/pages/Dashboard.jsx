@@ -9,7 +9,8 @@ import { StatStrip, StatCell } from '../components/ui/StatStrip';
 import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
 import Avatar from '../components/ui/Avatar';
-import { tintStyle } from '../components/ui/ColorTile';
+import { tintStyle } from '../utils/tintStyle';
+import { getLocalDateString } from '../utils/dateFormat';
 import ManualCheckInModal from '../components/ui/ManualCheckInModal';
 import api from '../api';
 import { formatNumber } from '../utils/numberFormat';
@@ -19,6 +20,7 @@ import { useSubscriptions } from '../features/subscriptions/hooks/useSubscriptio
 import CoachEventModal from '../features/subscriptions/components/CoachEventModal';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import AlertDialog from '../components/ui/AlertDialog';
+import LoadErrorBanner from '../components/ui/LoadErrorBanner';
 import bandPhoto from '../assets/overview-band.jpg';
 
 import { AreaChart, Area, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
@@ -87,7 +89,7 @@ const relativeTime = (from, now) => {
   return from.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 };
 
-const dateKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const dateKey = getLocalDateString;
 
 const parseDateKey = (value) => {
   const [y, m, d] = String(value || '').slice(0, 10).split('-').map(Number);
@@ -199,6 +201,8 @@ export default function Dashboard() {
   const [recentMembers, setRecentMembers] = useState(cachedDash?.recentMembers || []);
   const [recentTxns, setRecentTxns] = useState(cachedDash?.recentTxns || []);
   const [expiringSoon, setExpiringSoon] = useState(cachedDash?.expiringSoon || []);
+  // True when the last load failed (the page shows a message and Retry).
+  const [loadFailed, setLoadFailed] = useState(false);
   const fetchDashboardData = useCallback(async (showSpinner = true) => {
     if (showSpinner) setIsLoading(true);
     try {
@@ -212,8 +216,10 @@ export default function Dashboard() {
       setRecentTxns(next.recentTxns);
       setExpiringSoon(next.expiringSoon);
       setCache('dashboard', next);
+      setLoadFailed(false);
     } catch (error) {
       console.error("Failed to load dashboard data:", error);
+      setLoadFailed(true);
     } finally {
       setIsLoading(false);
     }
@@ -308,6 +314,7 @@ export default function Dashboard() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-5 p-6 lg:space-y-6">
+      <LoadErrorBanner show={loadFailed} hasOldData={Boolean(cachedDash)} onRetry={() => fetchDashboardData(true)} isRetrying={isLoading} />
 
       {/* ── Welcome band: who, what today looks like, what to do next ── */}
       <section aria-label="Today at a glance" className="rise relative isolate overflow-hidden rounded-2xl bg-brand-dark text-white" style={{ '--i': 0 }}>
@@ -353,7 +360,7 @@ export default function Dashboard() {
           </div>
 
           <div className="rise grid grid-cols-1 gap-2.5 min-[520px]:grid-cols-2 xl:flex xl:flex-wrap" style={{ '--i': 3 }}>
-            <Button size="lg" icon={<FiUserCheck size={18} />} onClick={() => setIsCheckInOpen(true)} title="Use when the camera does not recognise a member">
+            <Button size="lg" icon={<FiUserCheck size={18} />} onClick={() => setIsCheckInOpen(true)} title="Use when the camera does not recognize a member">
               Check In Member
             </Button>
             <BandLink to="/members" state={{ openRegister: true }} icon={FiUserPlus} hint="Opens the registration form">Register Member</BandLink>
@@ -368,7 +375,7 @@ export default function Dashboard() {
 
       {/* ── Key figures, each with a plain-language caption ── */}
       <StatStrip index={1} columns="xl:grid-cols-4">
-        <StatCell label="Total revenue" hint="All payments, all time" tone="gold" to="/transactions" isLoading={isLoading} value={stats.revenue} format={peso} />
+        <StatCell label="Total income" hint="All payments, all time" tone="gold" to="/transactions" isLoading={isLoading} value={stats.revenue} format={peso} />
         <StatCell label="Members" hint="Registered in total" tone="red" to="/members" isLoading={isLoading} value={stats.members} format={(v) => formatNumber(v)} />
         <StatCell label="Active subscriptions" hint="Running right now" tone="orange" to="/subscriptions" isLoading={isLoading} value={stats.activeSubs} format={(v) => formatNumber(v)} />
         <StatCell label="Transactions" hint="Recorded all time" tone="slate" to="/transactions" isLoading={isLoading} value={stats.reports} format={(v) => formatNumber(v)} />
@@ -413,7 +420,7 @@ export default function Dashboard() {
                   icon={FiClock}
                   title="No check-ins yet today"
                 >
-                  Members appear here as the camera recognises them.
+                  Members appear here as the camera recognizes them.
                 </EmptyState>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">

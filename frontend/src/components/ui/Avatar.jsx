@@ -5,7 +5,7 @@ const SIZES = {
   xl: 'h-20 w-20 text-xl',
 };
 
-export const initialsOf = (name = '') =>
+const initialsOf = (name = '') =>
   String(name).trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
 
 /** Photo when there is one, otherwise initials on a neutral disc. */

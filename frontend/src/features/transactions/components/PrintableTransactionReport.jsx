@@ -47,7 +47,7 @@ export default function PrintableTransactionReport({
         <table className="mb-5 w-full border-collapse border border-black text-center">
           <thead>
             <tr className="border-b border-black bg-neutral-100">
-              <th className="border-r border-black py-1.5 text-xs font-bold uppercase">Total Revenue</th>
+              <th className="border-r border-black py-1.5 text-xs font-bold uppercase">Total Income</th>
               <th className="border-r border-black py-1.5 text-xs font-bold uppercase">Payments</th>
             </tr>
           </thead>

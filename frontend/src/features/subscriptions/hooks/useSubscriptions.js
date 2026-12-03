@@ -2,13 +2,14 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import api from '../../../api';
 import { useDataCache } from '../../../context/DataCacheContext';
 import { isValidPackagePrice } from '../../../utils/priceInput';
-import { getPackageColor } from '../packageCategories';
+import { getPackageColor, getSubscriptionPlan } from '../packageCategories';
 import { getPaymentMethodLabel } from '../../../utils/paymentMethod';
 import { getLocalDateString } from '../../../utils/dateFormat';
 import { formatNumber } from '../../../utils/numberFormat';
-import { getLoyaltyPrice, countRunningSubscriptions, isSubscriptionOfPackage } from '../pricing';
+import { addDaysToDateString, countSubscriptionsInUse, daysBetweenDateStrings, getLoyaltyPrice, isSubscriptionOfPackage, loyaltyCountOf } from '../pricing';
 import { CALENDAR_SHADES, toBrandColor } from '../../../utils/brandColor';
 import { daysLeftToday, daysPausedSoFar, endDateIfResumedToday } from '../subscriptionPause';
+import { isRunningSubscription } from '../subscriptionStatus';
 
 export function useSubscriptions() {
   const { getCache, setCache, invalidateCache, invalidateCachePrefix } = useDataCache();
@@ -57,8 +58,8 @@ export function useSubscriptions() {
 
   const defaultEventForm = { 
     title: '', 
-    start_date: new Date().toISOString().split('T')[0], 
-    end_date: new Date().toISOString().split('T')[0], 
+    start_date: getLocalDateString(),
+    end_date: getLocalDateString(),
     start_time: '18:00', 
     end_time: '19:00', 
     location: 'Main Gym Floor', 
@@ -104,7 +105,7 @@ export function useSubscriptions() {
         legacyEventMigrationRef.current = true;
         const legacyEvents = JSON.parse(legacyEventsJson);
         if (!Array.isArray(legacyEvents)) {
-          throw new Error('Saved coach events must be a list.');
+          throw new Error('Saved classes and events must be a list.');
         }
 
         for (const event of legacyEvents) {
@@ -116,7 +117,7 @@ export function useSubscriptions() {
             return !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === value;
           };
           if (!validDate(startDate)) {
-            throw new Error(`Saved coach event "${event.title || 'Untitled'}" has an invalid start date and was not migrated.`);
+            throw new Error(`Saved class or event "${event.title || 'Untitled'}" has an invalid start date and was not migrated.`);
           }
           const endDate = validDate(requestedEndDate) && requestedEndDate >= startDate
             ? requestedEndDate
@@ -151,7 +152,7 @@ export function useSubscriptions() {
       setAlertDialog({
         isOpen: true,
         title: 'Calendar Error',
-        message: error.response?.data?.message || error.message || 'Failed to load coach events.',
+        message: error.response?.data?.message || error.message || 'Failed to load classes and events.',
         type: 'error'
       });
       return [];
@@ -177,7 +178,7 @@ export function useSubscriptions() {
 
   // Cleaned default form fields
   const defaultForm = {
-    id: '', member_id: '', plan_type: '', start_date: new Date().toISOString().split('T')[0], 
+    id: '', member_id: '', plan_type: '', start_date: getLocalDateString(),
     end_date: '', payment_method: '', reference_number: ''
   };
   const [formData, setFormData] = useState(defaultForm);
@@ -189,6 +190,8 @@ export function useSubscriptions() {
     color: '#0891B2',
   });
 
+  // True when the last load failed (the page shows a message and Retry).
+  const [loadFailed, setLoadFailed] = useState(false);
   const fetchData = useCallback(async (showSpinner = true) => {
     if (showSpinner) setIsLoading(true);
     try {
@@ -204,8 +207,10 @@ export function useSubscriptions() {
       setMembersList(newMembers);
       setPlans(newPlans);
       setCache('subscriptions_data', { subscriptions: newSubs, membersList: newMembers, plans: newPlans });
+      setLoadFailed(false);
     } catch (error) {
       console.error("Failed to load data:", error);
+      setLoadFailed(true);
     } finally {
       setIsLoading(false);
     }
@@ -216,17 +221,31 @@ export function useSubscriptions() {
     fetchData(!hasCached);
   }, [fetchData, getCache]);
 
-  // Safely auto-calculate end_date using integer conversion to prevent date string concatenation errors
+  // Works out the end date shown in the form.
   useEffect(() => {
     if (!formData.start_date || !formData.plan_type) return;
-    const start = new Date(formData.start_date);
     const selectedPlan = plans.find(p => p.name === formData.plan_type);
-    if (selectedPlan) {
-      let expiry = new Date(start);
-      expiry.setDate(start.getDate() + parseInt(selectedPlan.duration_days || 0, 10));
-      setFormData(prev => ({ ...prev, end_date: expiry.toISOString().split('T')[0] }));
+    const edited = isEditing
+      ? subscriptions.find(item => String(item.id) === String(formData.id))
+      : null;
+    // A new sale for a member whose subscription is running is an upgrade of it.
+    const runningForSale = isEditing ? null : subscriptions.find(item =>
+      String(item.member_id) === String(formData.member_id) && isRunningSubscription(item)
+    );
+    const upgradeOf = edited || runningForSale;
+
+    let endDate;
+    if (edited && (getSubscriptionPlan(edited, plans)?.name || edited.plan_type) === formData.plan_type) {
+      // Same package: keep every day the member has, including days added by a
+      // renewal or a pause. Moving the start date moves the end date with it.
+      endDate = addDaysToDateString(edited.end_date, daysBetweenDateStrings(edited.start_date, formData.start_date));
+    } else if (selectedPlan) {
+      // A new sale runs from its start date; an upgrade starts over today
+      // (the server does the same, whatever start date the form has).
+      endDate = addDaysToDateString(upgradeOf ? getLocalDateString() : formData.start_date, selectedPlan.duration_days);
     }
-  }, [formData.plan_type, formData.start_date, plans]);
+    if (endDate) setFormData(prev => (prev.end_date === endDate ? prev : { ...prev, end_date: endDate }));
+  }, [formData.id, formData.member_id, formData.plan_type, formData.start_date, isEditing, plans, subscriptions]);
 
   // Auto calculate loyalty discount safely
   const [loyalDiscount, setLoyalDiscount] = useState(0);
@@ -238,26 +257,19 @@ export function useSubscriptions() {
     if (!selectedPlan) return;
 
     const activeMembership = subscriptions.find(subscription =>
-      String(subscription.member_id) === String(formData.member_id)
-      && subscription.status === 'Active'
-      && (!subscription.start_date || subscription.start_date <= getLocalDateString())
-      && (!subscription.end_date || subscription.end_date >= getLocalDateString())
+      String(subscription.member_id) === String(formData.member_id) && isRunningSubscription(subscription)
     );
     if (activeMembership && String(activeMembership.plan_id) !== String(selectedPlan.id)) {
-      setLoyalDiscount(0);
-      setCalculatedPrice(Math.max(0, Number(selectedPlan.price || 0) - Number(activeMembership.amount_paid || 0)));
+      // An upgrade: the new package at this member's price, minus what this period paid.
+      const { price, discount } = getLoyaltyPrice(selectedPlan, loyaltyCountOf(subscriptions, formData.member_id, { beforePeriod: true }));
+      setLoyalDiscount(discount);
+      setCalculatedPrice(Math.max(0, price - Number(activeMembership.amount_paid || 0)));
       return;
     }
 
-    let finalPrice = Number(selectedPlan.price);
-    let discount = 0;
-
-    if (!activeMembership) {
-      const pastSubs = subscriptions.filter(s => s.member_id === parseInt(formData.member_id, 10)).length;
-      ({ price: finalPrice, discount } = getLoyaltyPrice(selectedPlan, pastSubs));
-    }
+    const { price, discount } = getLoyaltyPrice(selectedPlan, loyaltyCountOf(subscriptions, formData.member_id));
     setLoyalDiscount(discount);
-    setCalculatedPrice(finalPrice);
+    setCalculatedPrice(price);
   }, [formData.member_id, formData.plan_type, subscriptions, plans]);
 
   const handleOpenAddModal = (defaultDate = null) => {
@@ -275,7 +287,7 @@ export function useSubscriptions() {
 
   const handleOpenEditModal = (sub) => {
     setFormData({
-      id: sub.id, member_id: sub.member?.id ?? sub.member_id ?? '', plan_type: sub.plan_type, start_date: sub.start_date,
+      id: sub.id, member_id: sub.member?.id ?? sub.member_id ?? '', plan_type: getSubscriptionPlan(sub, plans)?.name || sub.plan_type, start_date: sub.start_date,
       end_date: sub.end_date, payment_method: getPaymentMethodLabel(sub.payment_method), reference_number: sub.reference_number || ''
     });
     setIsEditing(true);
@@ -286,20 +298,35 @@ export function useSubscriptions() {
     setConfirmDialog({
       isOpen: true,
       title: 'Delete Subscription',
-      message: 'Are you sure you want to permanently delete this subscription? This action cannot be undone.',
+      message: (subscriptions.find(sub => sub.id === id)?.periods || []).length > 0
+        ? 'Delete the latest period of this subscription? Use this only if the sale was recorded by mistake. The subscription goes back to its previous period. Its payment stays in Transactions, marked Voided, and no longer counts as income. This is not a refund, and it cannot be undone.'
+        : 'Delete this subscription? Use this only if the sale was recorded by mistake. Its payment stays in Transactions, marked Voided, and no longer counts as income. This is not a refund, and it cannot be undone.',
       onConfirm: async () => {
         setConfirmDialog(prev => ({ ...prev, isOpen: false })); 
         setDeletingId(id);
         try {
           await api.delete(`/memberships/${id}`);
-        } catch (error) {
-          console.warn("API threw an error, catching silently to prevent stuck popup.", error);
-        } finally {
           setSubscriptions(prev => prev.filter(s => s.id !== id));
-          setDeletingId(null);
           invalidateCache('subscriptions_data');
+          invalidateCache('transactions_data');
+          invalidateCache('members');
           invalidateCache('dashboard');
-          fetchData(false); 
+          invalidateCachePrefix('reports_');
+          setAlertDialog({ isOpen: true, title: 'Subscription deleted', message: 'The subscription was deleted. Its payment record is kept.', type: 'success' });
+        } catch (error) {
+          // It was not deleted, so it stays in the list.
+          console.error('Failed to delete subscription:', error);
+          setAlertDialog({
+            isOpen: true,
+            title: 'Could not delete',
+            message: error.response?.status === 404
+              ? 'This subscription no longer exists. The list has been refreshed.'
+              : `The subscription was not deleted. ${error.response?.data?.message || 'Check your connection and try again.'}`,
+            type: 'error',
+          });
+        } finally {
+          setDeletingId(null);
+          fetchData(false);
         }
       }
     });
@@ -313,9 +340,7 @@ export function useSubscriptions() {
     setIsSaving(true);
     try {
       
-      // STRICT PAYLOAD FILTERING: 
-      // Emptry strings ("") are actively intercepted and converted into standard SQL "null" values 
-      // to completely bypass database Unique Constraint duplication errors that trigger 500 crashes.
+      // Empty fields are saved as "nothing" (null), not as empty text.
       const cleanRef = formData.reference_number?.trim() || null;
       const cleanNotes = formData.notes?.trim() || null;
       const memberId = formData.member_id ? parseInt(formData.member_id, 10) : null;
@@ -330,10 +355,7 @@ export function useSubscriptions() {
         return;
       }
       const activeMembership = subscriptions.find(subscription =>
-        String(subscription.member_id) === String(memberId)
-        && subscription.status === 'Active'
-        && (!subscription.start_date || subscription.start_date <= getLocalDateString())
-        && (!subscription.end_date || subscription.end_date >= getLocalDateString())
+        String(subscription.member_id) === String(memberId) && isRunningSubscription(subscription)
       );
       const membershipToUpdate = isEditing
         ? subscriptions.find(subscription => String(subscription.id) === String(formData.id))
@@ -350,7 +372,7 @@ export function useSubscriptions() {
         return;
       }
       const amountDue = isUpgrade
-        ? Math.max(0, Number(selectedPlan.price || 0) - Number(membershipToUpdate.amount_paid || 0))
+        ? Math.max(0, getLoyaltyPrice(selectedPlan, Number(membershipToUpdate.loyalty_count_before_period) || 0).price - Number(membershipToUpdate.amount_paid || 0))
         : amt;
 
       const payload = { 
@@ -363,7 +385,8 @@ export function useSubscriptions() {
         reference_number: cleanRef,
         amount: amountDue,
         color: getPackageColor(selectedPlan),
-        status: 'Active',
+        // Editing never changes the status: Pause, Resume and Renew do.
+        ...(isEditing ? {} : { status: 'Active' }),
         auto_renew: 0,
         notes: cleanNotes
       };
@@ -379,7 +402,7 @@ export function useSubscriptions() {
       }
 
       invalidateCache('transactions_data');
-      invalidateCachePrefix('reports_v2_');
+      invalidateCachePrefix('reports_');
       
       invalidateCache('subscriptions_data');
       invalidateCache('members');
@@ -416,8 +439,7 @@ export function useSubscriptions() {
         amount,
       });
       invalidateCache('transactions_data');
-      invalidateCachePrefix('reports_v2_');
-      invalidateCachePrefix('reports_v3_');
+      invalidateCachePrefix('reports_');
       invalidateCache('subscriptions_data');
       invalidateCache('members');
       invalidateCache('dashboard');
@@ -449,8 +471,7 @@ export function useSubscriptions() {
     invalidateCache('subscriptions_data');
     invalidateCache('members');
     invalidateCache('dashboard');
-    invalidateCachePrefix('reports_v2_');
-    invalidateCachePrefix('reports_v3_');
+    invalidateCachePrefix('reports_');
     await fetchData(false);
   };
 
@@ -519,11 +540,16 @@ export function useSubscriptions() {
 
   const handleSaveCoachEvent = async (e) => {
     e.preventDefault();
-    if (eventForm.end_date < eventForm.start_date) {
+    // A one-day event must end after it starts (as the server checks).
+    const endsTooEarly = eventForm.end_date === eventForm.start_date
+      && String(eventForm.end_time).slice(0, 5) <= String(eventForm.start_time).slice(0, 5);
+    if (eventForm.end_date < eventForm.start_date || endsTooEarly) {
       setAlertDialog({
         isOpen: true,
-        title: 'Invalid Event Dates',
-        message: 'End date must be on or after the start date.',
+        title: 'Check the event times',
+        message: endsTooEarly
+          ? 'The event must end after it starts. For an event that runs past midnight, set the end date to the next day.'
+          : 'End date must be on or after the start date.',
         type: 'error'
       });
       return;
@@ -549,13 +575,13 @@ export function useSubscriptions() {
       await refreshCoachCalendar();
       saveRecentColor(eventForm.color);
       setIsEventModalOpen(false);
-      setAlertDialog({ isOpen: true, title: 'Success', message: `Coach event ${eventForm.id ? 'updated' : 'saved'} successfully.`, type: 'success' });
+      setAlertDialog({ isOpen: true, title: 'Success', message: `Class or event ${eventForm.id ? 'updated' : 'saved'} successfully.`, type: 'success' });
     } catch (error) {
       console.error('Failed to save coach event:', error);
       setAlertDialog({
         isOpen: true,
         title: 'Error',
-        message: error.response?.data?.message || 'Failed to save coach event. Check the event details and try again.',
+        message: error.response?.data?.message || 'Failed to save the class or event. Check the details and try again.',
         type: 'error'
       });
     } finally {
@@ -582,21 +608,21 @@ export function useSubscriptions() {
   const handleDeleteCoachEvent = (id) => {
     setConfirmDialog({
       isOpen: true,
-      title: 'Delete Coach Event',
-      message: 'Are you sure you want to permanently delete this scheduled coaching event?',
+      title: 'Delete class or event',
+      message: 'Are you sure you want to permanently delete this class or event?',
       onConfirm: async () => {
         setConfirmDialog(prev => ({ ...prev, isOpen: false }));
         setDeletingEventId(id);
         try {
           await api.delete(`/coach-events/${id}`);
           await refreshCoachCalendar();
-          setAlertDialog({ isOpen: true, title: 'Success', message: 'Coach event deleted successfully.', type: 'success' });
+          setAlertDialog({ isOpen: true, title: 'Success', message: 'Class or event deleted successfully.', type: 'success' });
         } catch (error) {
           console.error('Failed to delete coach event:', error);
           setAlertDialog({
             isOpen: true,
             title: 'Error',
-            message: error.response?.data?.message || 'Failed to delete coach event. Please try again.',
+            message: error.response?.data?.message || 'Failed to delete the class or event. Please try again.',
             type: 'error'
           });
         } finally {
@@ -616,7 +642,7 @@ export function useSubscriptions() {
           name === category.name ? updates.name : name
         ));
       }
-      setAlertDialog({ isOpen: true, title: 'Success', message: 'Coach event category updated successfully.', type: 'success' });
+      setAlertDialog({ isOpen: true, title: 'Success', message: 'Category updated successfully.', type: 'success' });
       return true;
     } catch (error) {
       console.error('Failed to update coach event category:', error);
@@ -635,8 +661,8 @@ export function useSubscriptions() {
   const handleDeleteCoachEventCategory = (category) => {
     setConfirmDialog({
       isOpen: true,
-      title: 'Delete Coach Event Category',
-      message: `Delete "${category.name}" and all coach events inside it? This cannot be undone.`,
+      title: 'Delete category',
+      message: `Delete "${category.name}" and all classes and events inside it? This cannot be undone.`,
       onConfirm: async () => {
         setConfirmDialog(prev => ({ ...prev, isOpen: false }));
         setIsSavingCategory(true);
@@ -647,7 +673,7 @@ export function useSubscriptions() {
             const remainingCategories = selectedCoachCategories.filter(name => name !== category.name);
             setSelectedCoachCategories(remainingCategories.length ? remainingCategories : null);
           }
-          setAlertDialog({ isOpen: true, title: 'Success', message: 'Coach event category deleted successfully.', type: 'success' });
+          setAlertDialog({ isOpen: true, title: 'Success', message: 'Category deleted successfully.', type: 'success' });
         } catch (error) {
           console.error('Failed to delete coach event category:', error);
           setAlertDialog({
@@ -681,7 +707,7 @@ export function useSubscriptions() {
     if (!plan.name?.trim()) return 'Enter a name for the package.';
     if (!plan.category) return 'Choose a category for the package.';
     if (!Number(plan.duration_days) || Number(plan.duration_days) < 1) return 'Enter how many days the package lasts.';
-    if (!isValidPackagePrice(plan.price)) return 'Enter a price using digits with up to two decimal places, from ₱0 to ₱9,999,999.99.';
+    if (!isValidPackagePrice(plan.price)) return 'Enter a price using digits with up to two decimal places, from ₱1 to ₱9,999,999.99.';
     return '';
   };
 
@@ -736,7 +762,7 @@ export function useSubscriptions() {
   };
 
   const handleDeletePlan = (plan) => {
-    const running = countRunningSubscriptions(plan, subscriptions);
+    const running = countSubscriptionsInUse(plan, subscriptions);
     if (running > 0) {
       // The server refuses too; saying so here avoids a pointless confirm step.
       setAlertDialog({
@@ -809,6 +835,7 @@ export function useSubscriptions() {
     loyalDiscount,
     calculatedPrice,
     fetchData,
+    loadFailed,
     handleOpenAddModal,
     handleOpenEditModal,
     handleDelete,

@@ -5,15 +5,13 @@ import Badge from './Badge';
 import IconButton from './IconButton';
 import ColorTile from './ColorTile';
 import { toBrandColor } from '../../utils/brandColor';
+import { formatDateRange, typeOf } from '../../utils/calendarEvents';
 
 const GROUPS = [
   { type: 'coach', label: 'Classes & events', icon: FiAward },
   { type: 'sub', label: 'Memberships', icon: FiUser },
   { type: 'attendance', label: 'Check-ins', icon: FiCheckCircle },
 ];
-
-const typeOf = (event) => event.type
-  || (event.detail?.toLowerCase().includes('attendance') ? 'attendance' : event.detail?.toLowerCase().includes('coach') ? 'coach' : 'sub');
 
 /** Everything on one calendar day. A bottom sheet on phones, a dialog on larger screens. */
 export default function MobileCalendarDaySheet({
@@ -148,7 +146,7 @@ export default function MobileCalendarDaySheet({
                       {(event.time || event.location || (group.type === 'sub' && event.startDate && event.endDate)) && (
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-ink-2">
                           {group.type === 'sub' && event.startDate && event.endDate && (
-                            <span className="inline-flex items-center gap-1.5"><FiCalendar size={13} className="text-muted" />{formatDateRange(event.startDate, event.endDate)}</span>
+                            <span className="inline-flex items-center gap-1.5"><FiCalendar size={13} className="text-muted" />{formatDateRange(event.startDate, event.endDate, { withYear: true })}</span>
                           )}
                           {event.time && (
                             <span className="inline-flex items-center gap-1.5"><FiClock size={13} className="text-muted" /><span className="font-mono text-[12.5px] tracking-tight">{event.time}</span></span>
@@ -173,13 +171,4 @@ export default function MobileCalendarDaySheet({
       </section>
     </div>
   );
-}
-
-function formatDateRange(startDate, endDate) {
-  const formatDate = value => new Date(`${String(value).slice(0, 10)}T12:00:00`).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-  return `${formatDate(startDate)} – ${formatDate(endDate)}`;
 }

@@ -22,7 +22,7 @@ const getPageTitle = (path) => {
       case '/security': return 'Attendance Monitor';
       case '/gesture': return 'Gesture Monitor';
       case '/profile': return 'Admin Profile';
-      default: return 'Admin Dashboard';
+      default: return 'Page Not Found';
     }
 };
 
@@ -50,7 +50,7 @@ export default function Layout() {
     }
   });
 
-  // --- NEW: Custom Confirm Dialog for Logout ---
+  // Asks before signing out.
   const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, title: '', message: '', onConfirm: null });
 
   useEffect(() => {
@@ -89,10 +89,10 @@ export default function Layout() {
             combinedAlerts.push({
               id: `event_${event.id}_${event.start_date}`,
               type: 'event',
-              member_name: event.title || 'Special Event',
+              member_name: event.title || 'Class or event',
               message: daysLeft === 0
-                ? 'Special Gym Event is scheduled for TODAY!'
-                : `Upcoming special event in ${daysLeft} day${daysLeft === 1 ? '' : 's'} (${event.start_date}).`,
+                ? 'Class or event scheduled for TODAY!'
+                : `Class or event in ${daysLeft} day${daysLeft === 1 ? '' : 's'} (${event.start_date}).`,
               days_left: daysLeft,
               link: '/subscriptions'
             });
@@ -257,8 +257,8 @@ export default function Layout() {
   const handleLogout = () => {
     setConfirmDialog({
       isOpen: true,
-      title: 'Confirm Logout',
-      message: 'Are you sure you want to securely end your session and log out of the system?',
+      title: 'Sign Out',
+      message: 'Are you sure you want to sign out of the system?',
       onConfirm: async () => {
         try {
           await api.post('/auth/logout');
@@ -563,7 +563,7 @@ export default function Layout() {
                   {adminName}
                 </span>
                 <span className="mt-1 text-xs font-medium leading-none text-muted">
-                  System Admin
+                  System Administrator
                 </span>
               </div>
               <FiChevronDown className="ml-0.5 hidden text-muted transition-transform group-hover:translate-y-0.5 group-hover:text-ink md:block" size={16} strokeWidth={2.4} />

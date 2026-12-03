@@ -63,23 +63,6 @@ export function TableLoading({ colSpan, rows = 5 }) {
   );
 }
 
-export function TableEmpty({ colSpan, icon: Icon, children }) {
-  return (
-    <tr>
-      <td colSpan={colSpan} className="px-6 py-16 text-center">
-        <div className="flex flex-col items-center gap-3">
-          {Icon && (
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-hover text-muted">
-              <Icon size={20} aria-hidden="true" />
-            </span>
-          )}
-          <p className="text-sm font-medium text-muted">{children}</p>
-        </div>
-      </td>
-    </tr>
-  );
-}
-
 /** Skeleton cards for the mobile list. */
 export function CardListLoading({ rows = 3 }) {
   return (
@@ -97,10 +80,6 @@ export function CardListLoading({ rows = 3 }) {
       ))}
     </div>
   );
-}
-
-export function CardListEmpty({ children }) {
-  return <p className="py-10 text-center text-sm font-medium text-muted">{children}</p>;
 }
 
 /** One card in the mobile list. */

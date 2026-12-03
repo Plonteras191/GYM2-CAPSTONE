@@ -6,7 +6,8 @@ import api from '../../../api';
 import { aiEngineFetch } from '../../../utils/aiEngine';
 import { checkFacePhoto, findLookAlikes } from '../faceQuality';
 import useUnsavedChangesGuard from '../../../components/ui/useUnsavedChangesGuard.jsx';
-import { formatNumber } from '../../../utils/numberFormat';
+import { getBmiInfo } from '../../../utils/bmi';
+import { getLocalDateString } from '../../../utils/dateFormat';
 import Button from '../../../components/ui/Button';
 import { fieldClass, labelClass } from '../../../components/ui/field';
 
@@ -44,18 +45,10 @@ const cameraErrorMessage = (error) => {
   }
 };
 
-const getBmiInfo = (height, weight) => {
-  if (!height || !weight) return { value: 'N/A', label: 'Need Data', color: 'bg-hover text-ink-2 border-line-strong' };
-  const bmi = formatNumber(weight / Math.pow(height / 100, 2), { maximumFractionDigits: 1 });
-  const n = parseFloat(bmi);
-  if (n < 16) return { value: bmi, label: 'Severe Thinness', color: 'bg-negative-soft text-negative border-negative/40' };
-  if (n < 17) return { value: bmi, label: 'Moderate Thin', color: 'bg-warn-soft text-warn border-warn/40 dark:bg-warn-soft dark:text-warn dark:border-warn/40' };
-  if (n < 18.5) return { value: bmi, label: 'Mild Thinness', color: 'bg-warn-soft text-warn border-warn/40' };
-  if (n < 25) return { value: bmi, label: 'Normal', color: 'bg-positive-soft text-positive border-positive/40' };
-  if (n < 30) return { value: bmi, label: 'Overweight', color: 'bg-warn-soft text-warn border-warn/40' };
-  if (n < 35) return { value: bmi, label: 'Obese Class I', color: 'bg-warn-soft text-warn border-warn/40 dark:bg-warn-soft dark:text-warn dark:border-warn/40' };
-  if (n < 40) return { value: bmi, label: 'Obese Class II', color: 'bg-negative-soft text-negative border-negative/40' };
-  return { value: bmi, label: 'Obese Class III', color: 'bg-negative-soft text-negative border-negative/40' };
+/** The date this many years before today, for the date of birth limits. */
+const yearsAgo = (years) => {
+  const now = new Date();
+  return getLocalDateString(new Date(now.getFullYear() - years, now.getMonth(), now.getDate()));
 };
 
 const defaultForm = {
@@ -568,8 +561,8 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
                     <span className="text-[13px] font-medium capitalize text-ink-2">Phone number<Required /></span>
                     <span className={`text-xs tabular-nums ${phoneLength === 11 ? 'text-positive' : 'text-muted'}`}>{phoneLength} of 11 digits</span>
                   </span>
-                  <input name="phone" type="tel" inputMode="numeric" pattern="[0-9]{11}" minLength={11} maxLength={11} required value={formData.phone || ''} onChange={e => { handlePhoneChange(e); trackFieldValidity('phone', e.currentTarget); }} aria-invalid={Boolean(invalidFields.phone)} className={`${getInputClass('phone')} tabular-nums`} placeholder="09123456789" />
-                  {invalidFields.phone && <FieldError>Enter all 11 digits of the phone number.</FieldError>}
+                  <input name="phone" type="tel" inputMode="numeric" pattern="09[0-9]{9}" maxLength={11} required value={formData.phone || ''} onChange={e => { handlePhoneChange(e); trackFieldValidity('phone', e.currentTarget); }} aria-invalid={Boolean(invalidFields.phone)} className={`${getInputClass('phone')} tabular-nums`} placeholder="09123456789" />
+                  {invalidFields.phone && <FieldError>Enter an 11-digit mobile number that starts with 09.</FieldError>}
                 </label>
                 {isEditing && (
                   <label className="block">
@@ -595,13 +588,13 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
               <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 lg:grid-cols-5">
                 <label className="block">
                   <span className={labelClass}>Date of birth<Required /></span>
-                  <input name="dob" type="date" required max={new Date().toISOString().slice(0, 10)} value={formData.dob || ''} onChange={e => { setFormData({...formData, dob: e.target.value}); trackFieldValidity('dob', e.currentTarget); }} aria-invalid={Boolean(invalidFields.dob)} className={getInputClass('dob')} />
-                  {invalidFields.dob && <FieldError>Enter a valid date of birth.</FieldError>}
+                  <input name="dob" type="date" required min={yearsAgo(100)} max={yearsAgo(10)} value={formData.dob || ''} onChange={e => { setFormData({...formData, dob: e.target.value}); trackFieldValidity('dob', e.currentTarget); }} aria-invalid={Boolean(invalidFields.dob)} className={getInputClass('dob')} />
+                  {invalidFields.dob && <FieldError>Check the date of birth. A member must be at least 10 years old.</FieldError>}
                 </label>
                 <label className="block">
                   <span className={labelClass}>Height (cm)<Required /></span>
-                  <input name="height" type="number" min="1" required value={formData.height || ''} onChange={e => { setFormData({...formData, height: e.target.value}); trackFieldValidity('height', e.currentTarget); }} aria-invalid={Boolean(invalidFields.height)} className={`${getInputClass('height')} tabular-nums`} placeholder="170" />
-                  {invalidFields.height && <FieldError>Enter the height in cm.</FieldError>}
+                  <input name="height" type="number" min="50" max="250" step="any" required value={formData.height || ''} onChange={e => { setFormData({...formData, height: e.target.value}); trackFieldValidity('height', e.currentTarget); }} aria-invalid={Boolean(invalidFields.height)} className={`${getInputClass('height')} tabular-nums`} placeholder="170" />
+                  {invalidFields.height && <FieldError>Enter the height in cm, from 50 to 250.</FieldError>}
                   {Number(formData.height) > 0 && (
                     <span className="mt-1.5 block text-xs text-muted">
                       About {Math.floor(Math.round(Number(formData.height) / 2.54) / 12)} ft {Math.round(Number(formData.height) / 2.54) % 12} in
@@ -610,8 +603,8 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
                 </label>
                 <label className="block">
                   <span className={labelClass}>Weight (kg)<Required /></span>
-                  <input name="weight" type="number" min="1" step="any" required value={formData.weight || ''} onChange={e => { setFormData({...formData, weight: e.target.value}); trackFieldValidity('weight', e.currentTarget); }} aria-invalid={Boolean(invalidFields.weight)} className={`${getInputClass('weight')} tabular-nums`} placeholder="65" />
-                  {invalidFields.weight && <FieldError>Enter the weight in kg.</FieldError>}
+                  <input name="weight" type="number" min="20" max="300" step="any" required value={formData.weight || ''} onChange={e => { setFormData({...formData, weight: e.target.value}); trackFieldValidity('weight', e.currentTarget); }} aria-invalid={Boolean(invalidFields.weight)} className={`${getInputClass('weight')} tabular-nums`} placeholder="65" />
+                  {invalidFields.weight && <FieldError>Enter the weight in kg, from 20 to 300.</FieldError>}
                 </label>
                 <label className="block">
                   <span className={labelClass}>Body type<Required /></span>

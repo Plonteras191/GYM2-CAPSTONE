@@ -51,7 +51,7 @@ function NoResults({ searchTerm, onClear, onAdd }) {
       </div>
       {filtered
         ? <Button size="sm" variant="outline" icon={<FiX size={14} />} onClick={onClear}>Clear search</Button>
-        : <Button size="sm" icon={<FiPlus size={14} />} onClick={onAdd}>Record a walk-in</Button>}
+        : <Button size="sm" icon={<FiPlus size={14} />} onClick={onAdd}>Record walk-in</Button>}
     </div>
   );
 }
@@ -102,7 +102,7 @@ export default function WalkInsView({ transactions, isLoading, onAdd }) {
           containerClassName="relative w-full min-w-0 lg:flex-1"
         />
         <Button onClick={onAdd} icon={<FiPlus size={18} strokeWidth={2.5} />} className="w-full shrink-0 whitespace-nowrap lg:w-auto">
-          Record a walk-in
+          Record walk-in
         </Button>
       </Toolbar>
 

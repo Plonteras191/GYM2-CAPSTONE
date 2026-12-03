@@ -39,9 +39,7 @@ export default function Login() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || 'Recovery email could not be sent.');
       setRecoveryStep('verify');
-      setRecoveryMessage(data.verification_pin
-        ? `${data.message} Enter PIN: ${data.verification_pin}`
-        : data.message);
+      setRecoveryMessage(data.message);
     } catch (error) {
       setRecoveryMessage(error.message);
     } finally {

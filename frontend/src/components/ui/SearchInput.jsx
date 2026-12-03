@@ -17,7 +17,7 @@ export default function SearchInput({
         value={value}
         onChange={onChange}
         placeholder={placeholder}
-        className={`w-full pl-10 pr-10 py-2.5 bg-field border border-line rounded-xl focus:outline-none focus:border-focus focus:ring-2 focus:ring-focus/25 text-ink placeholder:text-muted font-medium transition-[border-color,box-shadow,background-color] duration-200 hover:bg-hover ${className}`}
+        className={`w-full pl-10 ${value && onClear ? 'pr-10' : 'pr-3'} py-2.5 bg-field border border-line rounded-xl focus:outline-none focus:border-focus focus:ring-2 focus:ring-focus/25 text-ink placeholder:text-muted font-medium transition-[border-color,box-shadow,background-color] duration-200 hover:bg-hover ${className}`}
       />
       {value && onClear && (
         <button

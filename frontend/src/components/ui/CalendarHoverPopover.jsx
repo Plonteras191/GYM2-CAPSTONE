@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { FiArrowRight, FiUser, FiAward, FiCheckCircle } from 'react-icons/fi';
 import { toBrandColor } from '../../utils/brandColor';
+import { formatDateRange, typeOf } from '../../utils/calendarEvents';
 
 const POPOVER_WIDTH = 320;
 const ESTIMATED_HEIGHT = 260;
@@ -11,9 +12,6 @@ const GROUPS = [
   { type: 'coach', label: 'Classes & events', icon: FiAward },
   { type: 'attendance', label: 'Check-ins', icon: FiCheckCircle },
 ];
-
-const typeOf = (event) => event.type
-  || (event.detail?.toLowerCase().includes('attendance') ? 'attendance' : event.detail?.toLowerCase().includes('coach') ? 'coach' : 'sub');
 
 const relativeDay = (date) => {
   const today = new Date();
@@ -144,12 +142,4 @@ export default function CalendarHoverPopover({ data, onClick, onMouseEnter, onMo
       </div>
     </div>
   );
-}
-
-function formatDateRange(startDate, endDate) {
-  const formatDate = value => new Date(`${String(value).slice(0, 10)}T12:00:00`).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-  });
-  return `${formatDate(startDate)} – ${formatDate(endDate)}`;
 }
