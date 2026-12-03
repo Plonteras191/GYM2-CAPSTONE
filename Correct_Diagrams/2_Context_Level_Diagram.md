@@ -1,6 +1,6 @@
 # 2. Context Level Diagram
 
-[Back to the list of diagrams](../Correct_Diagrams.md)
+[Back to the list of diagrams](README.md)
 
 > **Updated November 17, 2026** to match the system as built. The diagram is the same one as in `Updated Current Plan For Development/Chapter4_Diagrams (2).md`.
 

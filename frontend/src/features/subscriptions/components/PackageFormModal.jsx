@@ -27,6 +27,7 @@ export default function PackageFormModal({
   onUseColor,
   onSave,
   onClose,
+  inUseCount = 0, // subscriptions that still use this package (edit only)
 }) {
   const [priceFocused, setPriceFocused] = React.useState(false);
   const initialRef = React.useRef('');
@@ -92,24 +93,30 @@ export default function PackageFormModal({
                 />
               </label>
 
-              <label className="block">
-                <span className={labelClass}>Category</span>
-                <StyledSelect
-                  required
-                  value={plan.category || ''}
-                  onChange={event => setPlan({ ...plan, category: event.target.value })}
-                  aria-label="Package category"
-                  className={`${fieldClass} ${plan.category ? '' : '!text-muted'}`}
-                >
-                  <option value="" disabled>Choose a category</option>
-                  <option value="normal">Normal Subscription</option>
-                  <option value="with_coach">With Coach Subscription</option>
-                  <option value="walk_in">Walk-In</option>
-                </StyledSelect>
-                {CATEGORY_HELP[plan.category] && <span className="mt-1.5 block text-xs text-muted">{CATEGORY_HELP[plan.category]}</span>}
-              </label>
-
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label className="block">
+                  <span className={labelClass}>Category</span>
+                  <StyledSelect
+                    required
+                    value={plan.category || ''}
+                    // The kind decides what members get, so it is fixed while any member uses the package.
+                    disabled={mode === 'edit' && inUseCount > 0}
+                    onChange={event => setPlan({ ...plan, category: event.target.value })}
+                    aria-label="Package category"
+                    className={`${fieldClass} ${plan.category ? '' : '!text-muted'}`}
+                  >
+                    <option value="" disabled>Choose a category</option>
+                    <option value="normal">Normal Subscription</option>
+                    <option value="with_coach">With Coach Subscription</option>
+                    <option value="walk_in">Walk-In</option>
+                  </StyledSelect>
+                </label>
+                {/* Right under Category on phones; under the whole row on wider screens. */}
+                {mode === 'edit' && inUseCount > 0 ? (
+                  <p className="-mt-2.5 text-xs text-muted sm:order-last sm:col-span-2">
+                    {inUseCount === 1 ? '1 member uses' : `${inUseCount} members use`} this package, so its category cannot change. To sell another kind, add a new package.
+                  </p>
+                ) : CATEGORY_HELP[plan.category] && <p className="-mt-2.5 text-xs text-muted sm:order-last sm:col-span-2">{CATEGORY_HELP[plan.category]}</p>}
                 <label className="block">
                   <span className={labelClass}>How long it lasts (days)</span>
                   <input
@@ -123,6 +130,9 @@ export default function PackageFormModal({
                     placeholder="30"
                   />
                 </label>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <label className="block">
                   <span className={labelClass}>Price (₱)</span>
                   <input
@@ -138,18 +148,15 @@ export default function PackageFormModal({
                     placeholder="0.00"
                   />
                 </label>
-              </div>
-
-              <div className="rounded-xl border border-line bg-field p-3">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-[13px] font-medium text-ink-2">Shade shown on the calendar</span>
-                </div>
-                <div className="mt-2">
-                  <ShadePicker
-                    label="Package shade"
-                    value={color}
-                    onChange={shade => { setPlan({ ...plan, color: shade }); onUseColor?.(shade); }}
-                  />
+                <div className="min-w-0">
+                  <span className={labelClass}>Shade on the calendar</span>
+                  <div className="flex min-h-11 items-center rounded-xl border border-line-strong bg-field px-2 py-1.5">
+                    <ShadePicker
+                      label="Package shade"
+                      value={color}
+                      onChange={shade => { setPlan({ ...plan, color: shade }); onUseColor?.(shade); }}
+                    />
+                  </div>
                 </div>
               </div>
             </div>

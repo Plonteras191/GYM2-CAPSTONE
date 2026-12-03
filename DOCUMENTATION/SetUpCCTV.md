@@ -2,7 +2,7 @@ Requirements for CCTV
     a. Power Adapter
     b. Wifi
     c. Ethernet Cable (T568B/White Orange, Orange combination)
-        NOTE: Use app version because it has complete information of the CCTV, you also need to enable RTSP which can only be found inside the APP Mobile version, doesnt contain some inside the desktop site and desktop app.
+        NOTE: Use app version because it has complete information of the CCTV, you also need to enable RTSP which can only be found inside the APP Mobile version, doesn't contain some inside the desktop site and desktop app.
 Instruction
 1. Plug the Ethernet Cable in both wifi and CCTV
 2. Plug the Power Adapter to the CCTV and the outlet
@@ -66,7 +66,7 @@ Instruction
     - Keep this single engine window running. Do not start a separate Gesture Engine for attendance monitoring; both monitors use the same engine.
     - Start the GYM2 backend and frontend as usual if they are not already running.
 16. Open Gesture Monitoring or Attendance Monitoring in GYM2.
-    - Open the camera/source selector and choose **CCTV 2**.
+    - Open the camera/source selector and choose **Reolink CCTV** (the name set by `CCTV_2_LABEL` in "Gesture Engine/.env").
     - Wait for the feed to connect. The engine can use one selected camera source at a time; switching sources changes the feed used by both monitors.
 17. Check image quality and performance.
     - Start with `Preview_01_main` for the clearer stream.
@@ -74,7 +74,7 @@ Instruction
     - A 4K stream needs more decoding bandwidth and processing power; a clear image does not guarantee faster detection or more reliable gesture recognition.
 
 Troubleshooting:
-- **CCTV 2 is missing:** restart the Gesture Engine after setting `CAMERA_SOURCE` and `CCTV_2_URL`, then reload the monitor page.
+- **Reolink CCTV is missing from the list:** only cameras with a URL in "Gesture Engine/.env" are listed. Set `CCTV_2_URL` (and `CCTV_2_LABEL=Reolink CCTV`), restart the Gesture Engine, then reload the monitor page.
 - **CCTV 2 is listed but will not connect:** verify the IP, RTSP setting/port, credentials, and stream path. Check VLC first.
 - **VLC works but GYM2 does not:** ensure the engine was launched from the same PowerShell window where `CCTV_2_URL` was set.
 - **The feed connects but is slow:** try `Preview_01_sub` or improve the wired network connection.

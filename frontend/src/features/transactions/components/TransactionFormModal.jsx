@@ -32,7 +32,8 @@ export default function TransactionFormModal({
   const initialSnapshotRef = React.useRef('');
   React.useEffect(() => {
     if (isOpen) initialSnapshotRef.current = JSON.stringify(formData);
-  }, [isOpen]);
+    // The snapshot is taken once, when the form opens.
+  }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   const unsavedChangesGuard = useUnsavedChangesGuard(
     isOpen && JSON.stringify(formData) !== initialSnapshotRef.current
   );

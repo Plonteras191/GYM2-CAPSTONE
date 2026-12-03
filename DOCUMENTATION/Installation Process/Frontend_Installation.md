@@ -25,7 +25,7 @@ Before installing the frontend application, ensure the host environment has the 
 ### Step 1: Open Terminal & Navigate to Frontend Directory
 Open PowerShell or Terminal and change directory to the frontend folder:
 ```bash
-cd c:\CLIENT\GYM\GYM2-CAPSTONE\frontend
+cd C:\gym2\frontend
 ```
 
 ---

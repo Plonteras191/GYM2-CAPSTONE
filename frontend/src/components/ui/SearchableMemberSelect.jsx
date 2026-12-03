@@ -9,6 +9,9 @@ export default function SearchableMemberSelect({
   required = false,
   fallbackMember = null,
   selectedLabel = '',
+  // Optional: a short tag beside a name, e.g. "Until Dec 20".
+  describeMember = null,
+  disabled = false,
 }) {
   const [query, setQuery] = React.useState('');
   const [isOpen, setIsOpen] = React.useState(false);
@@ -42,9 +45,23 @@ export default function SearchableMemberSelect({
     lastValueRef.current = value;
   }, [memberOptions, selectedLabel, value]);
 
+  const fullName = member => `${member.first_name} ${member.last_name}`.trim();
+  // A name, or a member ID ("12" or "#12").
+  const normalizedQuery = query.trim().toLowerCase();
+  const idQuery = normalizedQuery.replace(/^#/, '');
   const matchingMembers = memberOptions
-    .filter(member => `${member.first_name} ${member.last_name}`.toLowerCase().includes(query.trim().toLowerCase()))
+    .filter(member => fullName(member).toLowerCase().includes(normalizedQuery)
+      || (/^\d+$/.test(idQuery) && String(member.id) === idQuery))
     .slice(0, 8);
+  // Names that more than one member has: staff must pick by ID.
+  const sharedNames = React.useMemo(() => {
+    const seen = new Map();
+    memberOptions.forEach(member => {
+      const key = fullName(member).toLowerCase();
+      seen.set(key, (seen.get(key) || 0) + 1);
+    });
+    return new Set([...seen].filter(([, count]) => count > 1).map(([key]) => key));
+  }, [memberOptions]);
 
   const chooseMember = member => {
     skipSyncRef.current = true;
@@ -59,11 +76,12 @@ export default function SearchableMemberSelect({
     setQuery(nextQuery);
     setActiveIndex(0);
     setIsOpen(true);
-    const exactMatch = memberOptions.find(member =>
+    // Typing a full name picks that member only when no one else has it.
+    const exactMatches = memberOptions.filter(member =>
       `${member.first_name} ${member.last_name}`.trim().toLowerCase() === nextQuery.trim().toLowerCase()
     );
-    if (exactMatch) {
-      chooseMember(exactMatch);
+    if (exactMatches.length === 1) {
+      chooseMember(exactMatches[0]);
     } else {
       skipSyncRef.current = true;
       lastValueRef.current = '';
@@ -98,17 +116,18 @@ export default function SearchableMemberSelect({
           aria-controls={listboxId}
           autoComplete="off"
           required={required}
+          disabled={disabled}
           value={query}
           onFocus={() => setIsOpen(true)}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
           onBlur={() => window.setTimeout(() => setIsOpen(false), 120)}
           placeholder={placeholder}
-          className="w-full rounded-xl border border-line bg-panel py-2.5 pl-4 pr-10 font-medium text-ink shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-focus/25 focus:border-focus dark:border-line dark:bg-field dark:text-ink"
+          className="w-full rounded-xl border border-line bg-panel py-2.5 pl-4 pr-10 font-medium text-ink shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-focus/25 focus:border-focus disabled:cursor-not-allowed disabled:bg-hover disabled:text-ink-2 dark:border-line dark:bg-field dark:text-ink"
         />
         <FiChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted" size={16} />
       </div>
-      {isOpen && (
+      {isOpen && !disabled && (
         <div
           id={listboxId}
           role="listbox"
@@ -116,6 +135,8 @@ export default function SearchableMemberSelect({
         >
           {matchingMembers.length ? matchingMembers.map((member, index) => {
             const name = `${member.first_name} ${member.last_name}`.trim();
+            const tag = describeMember?.(member);
+            const isShared = sharedNames.has(name.toLowerCase());
             return (
               <button
                 key={member.id}
@@ -133,7 +154,14 @@ export default function SearchableMemberSelect({
                       : 'font-medium text-ink-2 hover:bg-hover dark:text-ink-2 dark:hover:bg-hover'
                 }`}
                 >
-                  <span className="min-w-0 flex-1 truncate">{name}</span>
+                  <span className="min-w-0 flex-1 truncate">
+                    {name}
+                    <span className={`ml-2 font-mono text-xs ${isShared ? 'font-semibold text-ink' : 'text-muted'}`}>#{member.id}</span>
+                    {isShared && <span className="ml-1.5 text-xs font-normal normal-case text-muted">same name, check the ID</span>}
+                  </span>
+                  {tag && (
+                    <span className="shrink-0 rounded-full bg-panel px-2 py-0.5 text-xs font-medium text-muted dark:bg-hover">{tag}</span>
+                  )}
                   {String(member.id) === String(value) && (
                     <FiCheck aria-hidden="true" size={16} className="shrink-0 text-ink dark:text-muted" />
                   )}

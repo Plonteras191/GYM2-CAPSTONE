@@ -9,5 +9,6 @@ export const sanitizePackagePrice = (value) => {
 export const isValidPackagePrice = (value) => {
   if (value === '' || value === '.' || !/^\d+(?:\.\d{1,2})?$/.test(String(value))) return false;
   const price = Number(value);
-  return Number.isFinite(price) && price >= 0 && price <= MAX_PACKAGE_PRICE;
+  // At least ₱1, as the server requires (a package or a walk-in is never free).
+  return Number.isFinite(price) && price >= 1 && price <= MAX_PACKAGE_PRICE;
 };

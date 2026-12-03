@@ -12,6 +12,7 @@ const Reports = lazy(() => import('./pages/Reports'));
 const SecurityMonitor = lazy(() => import('./pages/SecurityMonitor'));
 const GestureMonitor = lazy(() => import('./pages/GestureMonitor'));
 const AdminProfile = lazy(() => import('./pages/AdminProfile'));
+const NotFound = lazy(() => import('./pages/NotFound'));
 
 function PageLoading() {
   return (
@@ -50,6 +51,7 @@ function App() {
         <Route path="security" element={lazyPage(SecurityMonitor)} />
         <Route path="gesture" element={lazyPage(GestureMonitor)} />
         <Route path="profile" element={lazyPage(AdminProfile)} />
+        <Route path="*" element={lazyPage(NotFound)} />
       </Route>
     </Routes>
   );

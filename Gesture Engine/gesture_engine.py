@@ -31,18 +31,22 @@ from mediapipe.framework.formats import landmark_pb2
 from camera_tracking import boxes_overlap, head_region, torso_histogram, update_pose_track_identity
 from camera_tracking import clear_identity as clear_pose_identity
 from camera_tracking import duplicate_identity_losers
-from monitoring import EXCLUDED, IDENTIFYING, MONITORED, WAITING_TURN, FocusLock, monitoring_status
+from monitoring import EXCLUDED, IDENTIFYING, MONITORED, WAITING_TURN, FocusLock, monitoring_status, subscription_tag
 from pose_features import (
+    FRAME_INPUTS,
+    MOVEMENT_SECONDS,
     MotionTracker,
+    body_view,
     joints_visible_for,
     landmarks_array,
     load_train_torso,
+    model_input,
     posture_fits,
-    scaled_model_input,
     static_exercises_from_env,
 )
 from workout_prediction import select_assigned_prediction
-from rep_counter import RepCounter, countable_exercises_from_env
+from rep_counter import countable_exercises_from_env, uncounted_view_note
+from exercise_session import RepSession, possible_exercises
 from face_matching import IdentityVote, align_box, best_member_match, face_distances, still_matches, views_agree
 from face_matching import box_size as face_box_size
 from enrollment_quality import assess_view
@@ -70,6 +74,8 @@ from face_enrollment import (
 from face_encoder_pool import FaceEncoderPool
 from liveness import BlinkDetector, FaceMeshEyes, liveness_required_from_env
 from attendance_queue import SENT, AttendanceSender
+from worker_supervisor import health_snapshot, start_supervised
+import camera_sources
 
 app = Flask(__name__)
 CORS(app)
@@ -84,49 +90,27 @@ if not AI_ENGINE_TOKEN:
 LARAVEL_HEADERS = {"X-AI-Engine-Token": AI_ENGINE_TOKEN, "Accept": "application/json"}
 BACKEND_DIR = os.path.abspath(os.path.join(BASE_DIR, '..', 'backend'))
 
-# Main Stream 720p H.264 (Channel 101) — reverted from 102 sub-stream which caused more lag on this camera
 # Camera URLs contain passwords, so they come only from the environment or
-# the git-ignored "Gesture Engine/.env" (see .env.example).
-CCTV_URL = os.getenv('CCTV_URL', '')
-
-# Optional second CCTV (for example, the Reolink P330).
-CCTV_2_URL = os.getenv('CCTV_2_URL', '').strip()
-
-# Samsung A06 phone-camera stream on the FTTx_39DC_5G network.
-# Override PHONE_CAMERA_URL when the phone's network address changes.
-PHONE_CAMERA_URL = os.getenv(
-    'PHONE_CAMERA_URL',
-    'rtsp://192.168.1.55:8554/live',
-).strip()
-CCTV_STREAM_URLS = {
-    'cctv': CCTV_URL.strip(),
-    'cctv_2': CCTV_2_URL,
-    'cctv_3': os.getenv('CCTV_3_URL', '').strip(),
-}
-AVAILABLE_CAMERA_SOURCES = [
-    source for source, url in CCTV_STREAM_URLS.items()
-    if url or source == 'cctv_2'
-] + (
-    ['webcam']
-    + (['phone'] if PHONE_CAMERA_URL else [])
-)
-CONFIGURED_CAMERA_SOURCES = (
-    [source for source, url in CCTV_STREAM_URLS.items() if url]
-    + ['webcam']
-    + (['phone'] if PHONE_CAMERA_URL else [])
-)
-CAMERA_SOURCE = os.getenv('CAMERA_SOURCE', 'phone').lower()
+# the git-ignored "Gesture Engine/.env" (see .env.example). Only the cameras
+# set up there are offered, each with the name set there (camera_sources.py),
+# so the camera list never shows one that cannot work.
+CCTV_STREAM_URLS = camera_sources.cctv_urls(os.environ)
+PHONE_CAMERA_URL = camera_sources.phone_url(os.environ)
+AVAILABLE_CAMERA_SOURCES = camera_sources.available_sources(os.environ)
+CONFIGURED_CAMERA_SOURCES = AVAILABLE_CAMERA_SOURCES
+CAMERA_SOURCE_LABELS = camera_sources.source_labels(os.environ, AVAILABLE_CAMERA_SOURCES)
+CAMERA_SOURCE = camera_sources.starting_source(os.environ, AVAILABLE_CAMERA_SOURCES)
 WEBCAM_INDEX = int(os.getenv('WEBCAM_INDEX', '0'))
 WEBCAM_WIDTH = int(os.getenv('WEBCAM_WIDTH', '1280'))
 WEBCAM_HEIGHT = int(os.getenv('WEBCAM_HEIGHT', '720'))
-if CAMERA_SOURCE not in CONFIGURED_CAMERA_SOURCES:
-    CAMERA_SOURCE = CONFIGURED_CAMERA_SOURCES[0]
 
 camera_mode = CAMERA_SOURCE
 camera_status = {
     "connected": False,
     "source": camera_mode,
     "available_sources": AVAILABLE_CAMERA_SOURCES,
+    # The name of each camera, as set in .env ("Reolink CCTV", "Laptop Webcam").
+    "source_labels": CAMERA_SOURCE_LABELS,
     "fps": 0.0,
     # Shown on the Gesture Monitor. Set once GESTURE_ENABLED is read below.
     "gesture_enabled": True,
@@ -137,7 +121,7 @@ def make_placeholder_frame(status_text="Connecting to Camera..."):
     ph = np.zeros((360, 640, 3), dtype=np.uint8)
     ph[:] = (24, 25, 33) # sleek dark brand slate bg (#211918)
     cv2.putText(ph, "MUSCLE BROS.PH FITNESS GYM - AI ENGINE", (40, 130), cv2.FONT_HERSHEY_DUPLEX, 0.6, (255, 255, 255), 2)
-    cv2.putText(ph, f"SOURCE: {camera_mode.upper()}", (40, 170), cv2.FONT_HERSHEY_DUPLEX, 0.6, (0, 200, 255), 1)
+    cv2.putText(ph, f"SOURCE: {CAMERA_SOURCE_LABELS.get(camera_mode, camera_mode).upper()}", (40, 170), cv2.FONT_HERSHEY_DUPLEX, 0.6, (0, 200, 255), 1)
     cv2.putText(ph, f"STATUS: {status_text}", (40, 210), cv2.FONT_HERSHEY_DUPLEX, 0.55, (100, 220, 100) if "LIVE" in status_text else (80, 130, 255), 1)
     cv2.putText(ph, time.strftime("%Y-%m-%d %H:%M:%S"), (40, 260), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (160, 160, 160), 1)
     return ph
@@ -155,8 +139,8 @@ def _env_number(name, default, cast=float):
 # (encodings array, member ids, names, workout eligibility), one row per view.
 face_db = (np.empty((0, 128)), [], [], [])
 face_db_reload_lock = threading.Lock()
-# member id -> 'active' | 'expired' | 'none', refreshed every minute so the
-# Security Monitor can flag members whose subscription has expired.
+# member id -> 'active' | 'paused' | 'expired' | 'none', refreshed every minute
+# so the Security Monitor can flag an expired or paused subscription.
 member_subscriptions = {}
 SUBSCRIPTION_REFRESH_SECONDS = 60
 # What the loaded faces were built from. When Laravel's list no longer
@@ -238,7 +222,7 @@ workout_states = {}
 # Per tracked body, from the moment it appears (even while its face is still
 # being identified): landmark smoothing (One Euro filter), movement history,
 # and the last few seconds of smoothed landmarks. When the member is
-# recognised, that history is replayed into the exercise checks, so they do
+# recognized, that history is replayed into the exercise checks, so they do
 # not start from zero.
 actor_pose_state = {}
 PRE_ID_HISTORY_SECONDS = 3.0
@@ -263,6 +247,9 @@ REP_PROGRESS_SECONDS = 3.0
 # not per tracked body, so a member who steps out of view (or rests out of
 # frame between sets) resumes from their count instead of zero.
 member_rep_counts = {}
+# (member id, exercise) -> time of the last frame counted, so frames replayed
+# after a short track loss are never counted twice.
+member_rep_fed_until = {}
 WORKOUT_CONFIDENCE_THRESHOLD = 0.70
 # Gesture (workout) monitoring is a single-person module: exercises are
 # checked for one member at a time (monitoring.FocusLock), so attendance
@@ -280,13 +267,9 @@ gesture_focus = FocusLock(GESTURE_FOCUS_RELEASE_SECONDS)
 # is shown as "Not moving" and no exercise is checked or logged.
 MOTION_MIN = _env_number('MOTION_MIN', '0.15')
 STATIC_EXERCISES = static_exercises_from_env()
-# Real recordings (scripts/collect_data.py) once they exist; until then the
-# older dataset the current model was trained on.
-REAL_WORKOUT_DATASET = os.path.join(BASE_DIR, 'datasets', 'real_workout_dataset.csv')
-TRAIN_TORSO = load_train_torso(
-    REAL_WORKOUT_DATASET if os.path.exists(REAL_WORKOUT_DATASET)
-    else os.path.join(BASE_DIR, 'datasets', 'custom_workout_dataset.csv')
-)
+# Body size of the recordings (scripts/collect_data.py); a built-in value
+# until they exist.
+TRAIN_TORSO = load_train_torso(os.path.join(BASE_DIR, 'datasets', 'real_workout_dataset.csv'))
 # Head regions from pose landmarks, published by the gesture worker so the
 # face worker can look for faces too small for whole-frame detection.
 shared_head_regions = []
@@ -388,9 +371,13 @@ STREAM_MAX_WIDTH = 1280
 
 # FIX #3: Pre-build ML column list once at startup (kept for reference; numpy path is used in worker)
 ml_classes = None
+# Inputs the model expects: FRAME_INPUTS for a model trained on single frames,
+# more when it was trained with the last 1.5 s of movement (pose_features.model_input).
+ml_inputs = FRAME_INPUTS
 if ml_model is not None:
     try:
         ml_classes = ml_model.classes_
+        ml_inputs = int(getattr(ml_model, 'n_features_in_', FRAME_INPUTS))
     except Exception:
         pass
 
@@ -602,7 +589,7 @@ def open_camera():
         cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         return cap
     elif camera_mode in CCTV_STREAM_URLS:
-        print(f"Initializing low-latency {camera_mode.upper()} stream...")
+        print(f"Connecting to {CAMERA_SOURCE_LABELS.get(camera_mode, camera_mode)} ({camera_mode})...")
         cap = cv2.VideoCapture(CCTV_STREAM_URLS[camera_mode], cv2.CAP_FFMPEG)
         cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         return cap
@@ -1252,7 +1239,7 @@ def _face_ai_loop():
                     (" - BLINK" if face_box_size(t['aligned_box']) >= FACE_NEAR_SIZE else " - COME CLOSER")
                     if t.get('awaiting_blink') else ""
                 )
-                + (" - RENEW" if t.get('needs_renewal') else ""),
+                + subscription_tag(member_subscriptions.get(t.get('member_id'))),
                 'member_id': t.get('member_id'),
                 'workout_eligible': t.get('workout_eligible', False),
                 'color': t['color'],
@@ -1325,8 +1312,13 @@ def refresh_member_subscriptions():
             member_subscriptions = {
                 member['id']: member.get('subscription_status') for member in members
             }
-            if loaded_faces_signature is not None and faces_signature(members) != loaded_faces_signature:
-                print("[SYNC] Member list changed in Laravel; reloading faces...")
+            # Faces never loaded (Laravel was not running when the engine
+            # started), or Laravel's list changed: load them now. Not while a
+            # load is already running.
+            needs_faces = loaded_faces_signature is None or faces_signature(members) != loaded_faces_signature
+            if needs_faces and not face_db_reload_lock.locked():
+                print("[SYNC] Loading faces from Laravel..." if loaded_faces_signature is None
+                      else "[SYNC] Member list changed in Laravel; reloading faces...")
                 threading.Thread(target=load_registered_faces, daemon=True).start()
     except (requests.RequestException, ValueError, KeyError, TypeError):
         pass  # keep the last known statuses; retried on the next cycle
@@ -1618,7 +1610,7 @@ def gesture_ai_worker():
             pose_state['motion'].add(points, frame_time)
             history = pose_state['history']
             history.append((frame_time, points))
-            while history and frame_time - history[0][0] > PRE_ID_HISTORY_SECONDS:
+            while history and frame_time - history[0][0] > REPLAY_MAX_SECONDS:
                 history.popleft()
 
             # Only members with an active coach membership are monitored.
@@ -1640,13 +1632,14 @@ def gesture_ai_worker():
             ambiguous = current_ambiguities.get(str(member_id), set())
             if person['actor_id'] not in workout_states:
                 # Just identified: start from what the body did while the
-                # face was being recognised instead of from nothing.
+                # face was being recognized instead of from nothing.
                 workout_states[person['actor_id']] = {
                     'buffer': collections.deque(maxlen=7),
                     'exercise': 'SCANNING',
                     'confidence': 0.0,
                     'motion': pose_state['motion'],
-                    'seed': list(history)[:-1],
+                    'seed': True,
+                    'session': RepSession(),
                 }
             state = workout_states[person['actor_id']]
             state['last_seen'] = time.monotonic()
@@ -1658,8 +1651,8 @@ def gesture_ai_worker():
                 state['target_signature'] = target_signature
                 # The plan changed (a task was verified or reassigned):
                 # start any repetition count afresh for the new task.
-                for key in ('counting_for', 'counter', 'counter_active', 'reps_done'):
-                    state.pop(key, None)
+                state['session'] = RepSession()
+                state.pop('counting_for', None)
 
             def gate(label, hint=None):
                 # Not checkable right now: show why, and require fresh
@@ -1669,22 +1662,26 @@ def gesture_ai_worker():
                 state['confidence'] = 0.0
                 state['hint'] = hint
 
-            def in_position(sample_points):
-                # Assigned exercises whose body position fits this frame
-                # (pose_features.posture_fits), e.g. push-ups need the body
-                # horizontal, so a standing curl is never read as one.
-                return {item for item in expected if posture_fits(item, sample_points, aspect)}
+            def movement_window(entries):
+                # The body over the last MOVEMENT_SECONDS up to the newest
+                # entry: the model judges how it moved, not one still frame.
+                end = entries[-1][0]
+                return [entry_points for entry_time, entry_points in entries if end - entry_time <= MOVEMENT_SECONDS]
 
-            def classify(sample_points, candidates):
+            def classify(window, candidates):
                 # Rescale the body to the training data's size so near and
-                # far members look the same to the model, then add one
-                # prediction to the stability buffer. Only `candidates`
-                # (assigned and in position) can be the answer.
-                pose_array = scaled_model_input(sample_points, TRAIN_TORSO)
+                # far members look the same to the model, add how it moved
+                # in the last 1.5 s, then add one prediction to the stability
+                # buffer. Only `candidates` (see
+                # exercise_session.possible_exercises) can be the answer; the
+                # pending exercises the body cannot be doing are ruled out.
+                pose_array = model_input(window, TRAIN_TORSO, ml_inputs)
                 if pose_array is None:
                     return
                 probabilities = ml_model.predict_proba(pose_array)[0]
-                prediction, confidence = select_assigned_prediction(probabilities, ml_classes, candidates)
+                prediction, confidence = select_assigned_prediction(
+                    probabilities, ml_classes, candidates, ruled_out=expected - candidates,
+                )
                 state['buffer'].append((prediction, confidence))
                 state['exercise'] = collections.Counter(
                     label for label, _ in state['buffer']
@@ -1702,14 +1699,19 @@ def gesture_ai_worker():
             # First frame after identification: classify the recent history
             # (every 3rd frame, like the live loop), so a member who was
             # already exercising can be verified at once.
+            # Every pending exercise is a candidate, in any order.
+            samples = list(history)
             seed = state.pop('seed', None)
             if seed and expected and ml_model is not None and moving_enough:
-                state['replay'] = seed
                 try:
-                    for _, seed_points in seed[::-3][:SEED_PREDICTIONS][::-1]:
-                        fitting = in_position(seed_points)
-                        if fitting and any(joints_visible_for(exercise, seed_points) for exercise in expected):
-                            classify(seed_points, fitting)
+                    earlier = [
+                        index for index in range(len(samples) - 2, -1, -3)
+                        if frame_time - samples[index][0] <= PRE_ID_HISTORY_SECONDS
+                    ][:SEED_PREDICTIONS]
+                    for index in reversed(earlier):
+                        fitting = possible_exercises(expected, samples[:index + 1], aspect)
+                        if fitting:
+                            classify(movement_window(samples[:index + 1]), fitting)
                 except (ValueError, RuntimeError) as e:
                     print(f"[ERROR] Could not classify pose history for {person['name']}: {e}")
 
@@ -1721,12 +1723,16 @@ def gesture_ai_worker():
                     gate('BODY NOT FULLY VISIBLE',
                          f"{' AND '.join(hidden).upper()} NOT VISIBLE - STEP INTO VIEW" if hidden else None)
                 elif not moving_enough:
-                    gate('NOT MOVING', f"NOT MOVING - START YOUR {'/'.join(sorted(expected))}")
-                elif not in_position(points):
-                    gate('NOT IN POSITION', f"GET INTO POSITION FOR {'/'.join(sorted(expected))}")
+                    gate('NOT MOVING', f"NOT MOVING - START YOUR {' OR '.join(sorted(expected))}")
+                elif not any(posture_fits(item, points, aspect) for item in expected):
+                    gate('NOT IN POSITION', f"GET INTO POSITION FOR {' OR '.join(sorted(expected))}")
                 else:
                     try:
-                        classify(points, in_position(points))
+                        candidates = possible_exercises(expected, samples, aspect)
+                        if candidates:
+                            classify(movement_window(samples), candidates)
+                        else:
+                            gate('WAITING')  # moving, but not like any pending task
                     except (ValueError, RuntimeError) as e:
                         print(f"[ERROR] Could not classify pose for {person['name']}: {e}")
                         gate('SCANNING')
@@ -1772,42 +1778,32 @@ def gesture_ai_worker():
             )
             if counting:
                 rep_key = (member_id, exercise)
-                if state.get('counting_for') != exercise:
-                    saved = int(target.get('counted') or 0)  # already saved in Laravel
-                    state['counting_for'] = exercise
-                    state['counter'] = RepCounter(exercise, start=max(saved, member_rep_counts.get(rep_key, 0)))
-                    # A member already confirmed on this exercise today (count
-                    # in memory or saved) resumes at once; a new one must first
-                    # be recognized doing the exercise.
-                    state['counter_active'] = rep_key in member_rep_counts or saved > 0
-                    state['reps_reported'] = saved
-                    state['reps_reported_at'] = 0.0
-                    state['reps_done'] = state['counter'].count >= target_total
-                    state['rep_target'] = (target_total, int(target['sets']), int(target['reps']))
-                if not state['counter_active']:
-                    # Until the exercise is confirmed, keep the recent frames
-                    # (including those from before identification), so the
-                    # repetitions already done are counted once it is.
-                    pending = state.setdefault('replay', [])
-                    pending.append((frame_time, points))
-                    while pending and frame_time - pending[0][0] > REPLAY_MAX_SECONDS:
-                        pending.pop(0)
-                if target_match and not state['counter_active']:
-                    state['counter_active'] = True
-                    if not state['reps_done']:
-                        for replay_time, replay_points in state.pop('replay', []):
-                            state['counter'].update(replay_points, replay_time, aspect=aspect)
-                elif state['counter_active'] and not state['reps_done']:
-                    state['counter'].update(points, frame_time, aspect=aspect)
-                if state['counter_active']:
-                    state.pop('replay', None)
-
-                counted = state['counter'].count
-                member_rep_counts[rep_key] = counted
+                saved = int(target.get('counted') or 0)  # already saved in Laravel
+                session = state['session']
+                entry = session.step(
+                    exercise, target_match, samples, target_total,
+                    saved=max(saved, member_rep_counts.get(rep_key, 0)),
+                    # With one task left, a member already counted on it
+                    # resumes at once. With several, the camera must first
+                    # recognize which one they are doing now.
+                    resume=len(expected) == 1 and (rep_key in member_rep_counts or saved > 0),
+                    aspect=aspect,
+                    lead_in=PRE_ID_HISTORY_SECONDS,
+                    longest_replay=REPLAY_MAX_SECONDS,
+                    not_before=member_rep_fed_until.get(rep_key),
+                )
+                state['counting_for'] = exercise
+                state['rep_target'] = (target_total, int(target['sets']), int(target['reps']))
+                counted = entry['counter'].count
+                if session.confirmed == exercise and not entry['done']:
+                    # Only a confirmed, unfinished exercise is remembered.
+                    member_rep_counts[rep_key] = counted
+                    if entry['fed_until'] is not None:
+                        member_rep_fed_until[rep_key] = entry['fed_until']
                 now_monotonic = time.monotonic()
-                if counted >= target_total and not state['reps_done']:
-                    state['reps_done'] = True
-                    state['reps_reported'] = counted
+                if counted >= target_total and not entry['done']:
+                    entry['done'] = True
+                    entry['reported'] = counted
                     member_rep_counts.pop(rep_key, None)
                     cooldown_key = f"{person['member_id']}_{exercise}"
                     with workout_cooldowns_lock:
@@ -1821,11 +1817,11 @@ def gesture_ai_worker():
                             daemon=True,
                         ).start()
                 elif (
-                    counted > state['reps_reported']
-                    and now_monotonic - state['reps_reported_at'] >= REP_PROGRESS_SECONDS
+                    counted > entry['reported']
+                    and now_monotonic - entry['reported_at'] >= REP_PROGRESS_SECONDS
                 ):
-                    state['reps_reported'] = counted
-                    state['reps_reported_at'] = now_monotonic
+                    entry['reported'] = counted
+                    entry['reported_at'] = now_monotonic
                     threading.Thread(
                         target=log_workout_to_laravel,
                         args=(person['member_id'], person['name'], exercise, counted, False),
@@ -1846,15 +1842,17 @@ def gesture_ai_worker():
 
             # Keep showing the count while the label flickers (e.g. "NOT
             # MOVING" between sets), as long as the task is still assigned.
-            if state.get('counter') is not None and state.get('counting_for') in expected:
+            shown = state['session'].entries.get(state.get('counting_for'))
+            if shown is not None and state['counting_for'] in expected:
                 total, sets_target, reps_per_set = state['rep_target']
                 person.update({
-                    'reps': state['counter'].count,
+                    'reps': shown['counter'].count,
                     'reps_target': total,
                     'sets_target': sets_target,
                     'reps_per_set': reps_per_set,
-                    'reps_done': state.get('reps_done', False),
+                    'reps_done': shown['done'],
                     'counting_exercise': state['counting_for'],
+                    'view_note': uncounted_view_note(state['counting_for'], body_view(points)),
                 })
             athletes.append(person)
 
@@ -1940,13 +1938,13 @@ def draw_athlete_overlay(frame, athlete):
         if athlete['requires_confirmation']:
             exercise_label = "COACH VERIFY: " + athlete['exercise']
         elif athlete['exercise'] == 'SCANNING':
-            exercise_label = "SCANNING TARGET: " + "/".join(athlete['expected'])
+            exercise_label = "SCANNING TARGET: " + " OR ".join(athlete['expected'])
         elif athlete['exercise'] == 'WAITING':
-            exercise_label = "WAITING FOR: " + "/".join(athlete['expected'])
+            exercise_label = "WAITING FOR: " + " OR ".join(athlete['expected'])
         elif athlete['exercise'] in ('NOT MOVING', 'BODY NOT FULLY VISIBLE', 'NOT IN POSITION'):
             # Say exactly why it is not counting (e.g. "LEGS AND FEET NOT
             # VISIBLE - STEP INTO VIEW").
-            exercise_label = athlete.get('hint') or f"{athlete['exercise']} ({'/'.join(athlete['expected'])})"
+            exercise_label = athlete.get('hint') or f"{athlete['exercise']} ({' OR '.join(athlete['expected'])})"
         elif athlete['target_match']:
             exercise_label = f"MATCH: {athlete['exercise']} ({int(athlete['confidence'] * 100)}%)"
         else:
@@ -1976,6 +1974,9 @@ def draw_athlete_overlay(frame, athlete):
                 f"{athlete['counting_exercise']} REPS: {reps} / {total}  (SET {current_set} OF {athlete['sets_target']})"
             )
             line_colors.append((0, 215, 255))
+            if athlete.get('view_note'):
+                caption_lines.append(athlete['view_note'])
+                line_colors.append((80, 80, 255))
     caption_font = cv2.FONT_HERSHEY_DUPLEX
     caption_scale = 0.45
     caption_thickness = 1
@@ -2130,14 +2131,22 @@ def start_background_workers():
             print("[FACE ENCODER] Encoding inside the engine instead (video may stutter).")
 
     warm_up_face_model()
+    # If Laravel is not up yet, this loads nothing; workout_plan_worker tries
+    # again every minute until the faces are loaded.
     load_registered_faces()
-    threading.Thread(target=camera_reader_thread, daemon=True).start()
-    threading.Thread(target=face_ai_worker, daemon=True).start()
+
+    # Each worker is restarted after an unexpected error (worker_supervisor.py).
+    # While the camera or the video worker restarts, the status says so.
+    def camera_down(_error):
+        camera_status["connected"] = False
+
+    start_supervised('camera', camera_reader_thread, on_crash=camera_down)
+    start_supervised('faces', face_ai_worker)
     if GESTURE_ENABLED:
-        threading.Thread(target=gesture_ai_worker, daemon=True).start()
-    threading.Thread(target=video_stream_worker, daemon=True).start()
-    threading.Thread(target=workout_plan_worker, daemon=True).start()
-    threading.Thread(target=attendance_retry_worker, daemon=True).start()
+        start_supervised('exercises', gesture_ai_worker)
+    start_supervised('video', video_stream_worker, on_crash=camera_down)
+    start_supervised('plans', workout_plan_worker)
+    start_supervised('attendance', attendance_retry_worker)
 
 
 # Listen only on this computer by default. Set AI_ENGINE_HOST=0.0.0.0 in
@@ -2357,7 +2366,8 @@ def check_enrollment_view():
 
 @app.route('/camera_status', methods=['GET'])
 def get_camera_status():
-    return jsonify(camera_status)
+    # The workers' health too: a worker that is restarting is not shown as fine.
+    return jsonify({**camera_status, "workers": health_snapshot()})
 
 @app.route('/switch_camera', methods=['POST'])
 @require_admin
@@ -2388,7 +2398,7 @@ def switch_camera():
 
     camera_mode = target_mode
     camera_status["source"] = camera_mode
-    print(f"Camera source switched to: {camera_mode.upper()}")
+    print(f"Camera source switched to: {CAMERA_SOURCE_LABELS.get(camera_mode, camera_mode)}")
     return jsonify({"status": "success", "mode": camera_mode})
 
 if __name__ == '__main__':

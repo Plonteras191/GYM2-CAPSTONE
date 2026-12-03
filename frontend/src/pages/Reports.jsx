@@ -7,7 +7,8 @@ import Avatar from '../components/ui/Avatar';
 import SearchInput from '../components/ui/SearchInput';
 import TableShell, { Toolbar, MobileCard } from '../components/ui/TableShell';
 import { StatStrip, StatCell } from '../components/ui/StatStrip';
-import { fieldClass, labelClass, thClass, tdClass } from '../components/ui/field';
+import StyledSelect from '../components/ui/StyledSelect';
+import { fieldClass, thClass, tdClass } from '../components/ui/field';
 import { useLocation } from 'react-router-dom';
 import { useDataCache } from '../context/DataCacheContext';
 import Pagination from '../components/ui/Pagination';
@@ -16,6 +17,7 @@ import { getMediaUrl } from '../utils/mediaUrl';
 import { getPaymentMethodLabel } from '../utils/paymentMethod';
 import { useNavigate } from 'react-router-dom';
 import { formatNumber } from '../utils/numberFormat';
+import { getLocalDateString } from '../utils/dateFormat';
 
 const reportTypeOptions = [
   { value: 'Payments', label: 'Payments', title: 'Payment transactions', icon: FiCreditCard },
@@ -24,10 +26,33 @@ const reportTypeOptions = [
   { value: 'Workouts', label: 'Program Monitoring', title: 'Program monitoring', icon: FiTarget },
 ];
 
+/** What each figure covers, shown under it. Keys are the labels sent by the API. */
+const KPI_HINTS = {
+  'Total Income': 'Completed payments',
+  'Subscription Income': 'New, renewed and upgraded',
+  'Walk-in Income': 'One-time visits',
+  'Payments': 'Completed in this period',
+  'New Signups': 'Joined in this period',
+  'Total Active': 'Right now',
+  'Total Paused': 'Right now',
+  'Total Expired': 'Right now',
+  'Total Check-ins': 'In this period',
+  'Unique Members': 'Checked in at least once',
+  'Avg. Daily Visits': 'Check-ins per day',
+  'Busiest Hour': 'Most check-ins',
+  'Assigned Tasks': 'In this period',
+  'Verified by Camera': 'Counted by the AI camera',
+  'Verified by Coach': 'Confirmed by the coach',
+  'Completion Rate': 'Verified out of tasks due',
+};
+
+/** One card per figure, in a single full row on wide screens. */
+const KPI_COLUMNS = { 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-5' };
+
 /* ── Display-only helpers ── */
 // Labels arrive from the API in Title Case ("Total Income"); show them like the rest of the app.
 const sentenceCase = (text = '') => text.charAt(0) + text.slice(1).toLowerCase();
-const toDateKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const toDateKey = getLocalDateString;
 const formatDateKey = (value, withYear = false) => {
   const [y, m, d] = String(value || '').split('-').map(Number);
   if (!y || !m || !d) return value;
@@ -46,6 +71,8 @@ export default function Reports() {
 
   const [startDate, setStartDate] = useState(currentMonthStart);
   const [endDate, setEndDate] = useState(today);
+  // The chosen date preset, or 'custom' for staff's own dates.
+  const [range, setRange] = useState('thisMonth');
   const isTodaySelected = startDate === today && endDate === today;
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -62,6 +89,12 @@ export default function Reports() {
   const [reportData, setReportData] = useState(() => getCache(cacheKey));
 
   const fetchReports = useCallback(async () => {
+    // A date box that was just cleared: wait for the new date.
+    if (!startDate || !endDate) {
+      setLoadError('Choose both a start and an end date.');
+      setIsLoading(false);
+      return;
+    }
     const currentRequestId = ++requestId.current;
     setIsLoading(true);
     setLoadError('');
@@ -74,7 +107,8 @@ export default function Reports() {
     } catch (error) {
       console.error("Failed to load reports:", error);
       if (currentRequestId === requestId.current) {
-        setLoadError('Reports could not be loaded. Check your connection and try again.');
+        const dateProblem = error.response?.status === 422 && Object.values(error.response.data?.errors || {}).flat()[0];
+        setLoadError(dateProblem || 'Reports could not be loaded. Check your connection and try again.');
       }
     } finally {
       if (currentRequestId === requestId.current) setIsLoading(false);
@@ -83,11 +117,8 @@ export default function Reports() {
 
   useEffect(() => {
     const cached = getCache(cacheKey);
-    if (cached) {
-      setReportData(cached);
-    } else {
-      setReportData(null);
-    }
+    // Without new data yet, the last report stays on screen (marked as updating).
+    if (cached) setReportData(cached);
     fetchReports();
     return () => {
       requestId.current += 1;
@@ -217,13 +248,28 @@ export default function Reports() {
 
   const shiftDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return toDateKey(d); };
   const datePresets = [
-    { label: 'Today', start: today, end: today },
-    { label: 'Last 7 days', start: shiftDays(-6), end: today },
-    { label: 'This month', start: currentMonthStart, end: today },
+    { value: 'today', label: 'Today', start: today, end: today },
+    { value: 'last7', label: 'Last 7 days', start: shiftDays(-6), end: today },
+    { value: 'thisMonth', label: 'This month', start: currentMonthStart, end: today },
+    {
+      value: 'lastMonth',
+      label: 'Last month',
+      start: toDateKey(new Date(now.getFullYear(), now.getMonth() - 1, 1)),
+      end: toDateKey(new Date(now.getFullYear(), now.getMonth(), 0)),
+    },
   ];
+  const chooseRange = (value) => {
+    const preset = datePresets.find(option => option.value === value);
+    setRange(value);
+    if (preset) {
+      setStartDate(preset.start);
+      setEndDate(preset.end);
+    }
+  };
   const rangeLabel = isTodaySelected
     ? `Today, ${formatDateKey(today, true)}`
     : startDate === endDate ? formatDateKey(startDate, true) : `${formatDateKey(startDate)} – ${formatDateKey(endDate, true)}`;
+  const reportLabel = (reportTypeOptions.find(option => option.value === reportType)?.label || reportType).toLowerCase();
   const reportTitle = reportTypeOptions.find(option => option.value === reportType)?.title || reportType;
   const emptyState = (
     <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
@@ -241,13 +287,16 @@ export default function Reports() {
       {searchTerm.trim()
         ? <Button size="sm" variant="outline" icon={<FiX size={14} />} onClick={() => setSearchTerm('')}>Clear search</Button>
         : !(startDate === currentMonthStart && endDate === today) && (
-          <Button size="sm" variant="outline" icon={<FiCalendar size={14} />} onClick={() => { setStartDate(currentMonthStart); setEndDate(today); }}>Show this month</Button>
+          <Button size="sm" variant="outline" icon={<FiCalendar size={14} />} onClick={() => chooseRange('thisMonth')}>Show this month</Button>
         )}
     </div>
   );
 
   const kpiTone = (label) => {
     const key = label.toLowerCase();
+    if (key === 'payments') return 'slate';
+    if (key.includes('subscription')) return 'orange';
+    if (key.includes('walk-in')) return 'crimson';
     if (key.includes('expire') || key.includes('missed')) return 'crimson';
     if (key.includes('transaction') || key.includes('signup') || key.includes('visits') || key.includes('camera')) return 'orange';
     if (key.includes('time') || key.includes('pending') || key.includes('paused')) return 'slate';
@@ -383,92 +432,87 @@ export default function Reports() {
             </div>
           )}
 
-          {/* Choose what and when, then read the totals and the rows. */}
-          <Toolbar index={0} className="gap-4">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <div role="tablist" aria-label="Report type" className="grid w-full grid-cols-2 gap-1 rounded-xl border border-line bg-field p-1 sm:grid-cols-4 lg:inline-flex lg:w-auto">
-                {reportTypeOptions.map(({ value, label, icon: Icon }) => {
-                  const active = reportType === value;
-                  return (
-                    <button
-                      key={value}
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setReportType(value)}
-                      className={`press flex min-h-10 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-2 text-[13px] font-semibold sm:px-4 sm:text-sm lg:flex-none ${active ? 'bg-panel text-ink shadow-[0_1px_2px_rgb(13_13_13/0.08),0_0_0_1px_var(--ui-line)]' : 'text-muted hover:text-ink'}`}
-                    >
-                      <Icon size={15} aria-hidden="true" className={`hidden shrink-0 sm:block ${active ? 'text-accent' : ''}`} />
-                      <span className="truncate">{label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="grid grid-cols-2 gap-2 lg:flex">
-                <Button variant="outline" onClick={handleExportCSV} disabled={isExporting || !reportData} isLoading={isExporting} icon={<FiDownload size={16} />} className="whitespace-nowrap">
-                  {isExporting ? 'Exporting…' : 'Export CSV'}
-                </Button>
-                <Button onClick={handlePrint} icon={<FiPrinter size={16} />} className="whitespace-nowrap">
-                  Print report
-                </Button>
-              </div>
+          {/* Which report: changes the totals, the rows and the printout. */}
+          <div className="rise flex w-full justify-end" style={{ '--i': 0 }}>
+            <div role="tablist" aria-label="Report type" className="grid w-full grid-cols-2 gap-1 rounded-xl border border-line-strong bg-field p-1 sm:inline-flex sm:w-auto sm:gap-0">
+              {reportTypeOptions.map(({ value, label, icon: Icon }) => {
+                const active = reportType === value;
+                return (
+                  <button
+                    key={value}
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setReportType(value)}
+                    className={`press flex min-h-9 min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-2 text-[13px] font-semibold sm:px-3 sm:text-sm md:px-4 ${active ? 'bg-panel text-ink shadow-[0_1px_2px_rgb(13_13_13/0.08)]' : 'text-muted hover:text-ink'}`}
+                  >
+                    <Icon size={15} aria-hidden="true" className={`hidden shrink-0 md:block ${active ? 'text-accent' : ''}`} /> {label}
+                  </button>
+                );
+              })}
             </div>
+          </div>
 
-            <div className="flex flex-col gap-3 border-t border-line pt-4 md:flex-row md:flex-wrap md:items-end">
-              <div className="grid grid-cols-2 gap-3 md:w-[22rem]">
-                <label className="block min-w-0">
-                  <span className={labelClass}>From</span>
-                  <input type="date" value={startDate} max={endDate || undefined} onChange={(e) => setStartDate(e.target.value)} className={fieldClass} />
-                </label>
-                <label className="block min-w-0">
-                  <span className={labelClass}>To</span>
-                  <input type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)} className={fieldClass} />
-                </label>
-              </div>
-              <div role="group" aria-label="Quick date ranges" className="flex flex-wrap gap-2">
-                {datePresets.map(preset => {
-                  const active = startDate === preset.start && endDate === preset.end;
-                  return (
-                    <button
-                      key={preset.label}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => { setStartDate(preset.start); setEndDate(preset.end); }}
-                      className={`press min-h-11 rounded-xl border px-3.5 text-sm font-semibold ${active ? 'border-brand-gold bg-warn-soft text-ink' : 'border-line bg-panel text-ink-2 hover:border-line-strong hover:bg-field hover:text-ink'}`}
-                    >
-                      {preset.label}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="flex min-h-11 items-center gap-2 text-[13px] text-muted md:ml-auto" aria-live="polite">
-                {isLoading
-                  ? <><FiRefreshCw size={13} className="animate-spin" aria-hidden="true" /> Updating…</>
-                  : <><FiCalendar size={13} aria-hidden="true" /> {rangeLabel}</>}
-              </p>
-            </div>
-            {exportError && <p role="alert" className="text-sm font-medium text-negative">{exportError}</p>}
-          </Toolbar>
-
-          <StatStrip index={1} columns={currentData.kpis.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}>
+          <StatStrip index={1} columns={KPI_COLUMNS[currentData.kpis.length] || 'lg:grid-cols-4'}>
             {currentData.kpis.map((kpi, index) => (
-              <StatCell key={index} label={sentenceCase(kpi.label)} value={typeof kpi.value === 'string' ? kpi.value.replace('₱ ', '₱ ') : kpi.value} tone={kpiTone(kpi.label)} />
+              <StatCell key={index} label={sentenceCase(kpi.label)} hint={KPI_HINTS[kpi.label]} value={typeof kpi.value === 'string' ? kpi.value.replace('₱ ', '₱ ') : kpi.value} tone={kpiTone(kpi.label)} />
             ))}
           </StatStrip>
 
-          <TableShell
-            index={2}
-            title={reportTitle}
-            icon={FiFileText}
-            count={filteredRows.length}
-            action={
+          {/* Find and choose the dates, then take the report out. */}
+          <Toolbar index={2}>
+            <div className="flex flex-wrap items-center gap-3">
               <SearchInput
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 onClear={() => setSearchTerm('')}
-                placeholder={`Search ${reportType}…`}
-                containerClassName="relative w-full sm:w-64"
-                className="min-h-10 py-2 text-sm"
+                placeholder={`Search ${reportLabel}…`}
+                containerClassName="relative w-full min-w-0 lg:w-auto lg:min-w-60 lg:flex-1"
+                className="min-h-11 text-sm"
               />
+              <div className="flex w-full flex-wrap items-center justify-end gap-3 lg:w-auto">
+                <div className="w-full min-w-0 sm:w-40 sm:flex-auto lg:flex-none">
+                  <StyledSelect value={range} onChange={(e) => chooseRange(e.target.value)} aria-label="Report dates" className={fieldClass}>
+                    {datePresets.map(preset => <option key={preset.value} value={preset.value}>{preset.label}</option>)}
+                    <option value="custom">Custom range</option>
+                  </StyledSelect>
+                </div>
+                <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+                  <Button variant="outline" onClick={handleExportCSV} disabled={isExporting || !reportData} isLoading={isExporting} icon={<FiDownload size={16} />} className="min-w-0 whitespace-nowrap">
+                    {isExporting ? 'Exporting…' : 'Export CSV'}
+                  </Button>
+                  <Button onClick={handlePrint} icon={<FiPrinter size={16} />} className="min-w-0 whitespace-nowrap">
+                    Print report
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            {range === 'custom' && (
+              <div className="grid grid-cols-1 gap-3 border-t border-line pt-3 min-[400px]:grid-cols-2 sm:flex sm:justify-end">
+                <label className="flex min-w-0 items-center gap-2.5 text-[13px] font-medium text-ink-2">
+                  <span className="w-9 shrink-0 sm:w-auto">From</span>
+                  <input type="date" value={startDate} max={endDate || undefined} onChange={(e) => setStartDate(e.target.value)} className={`${fieldClass} min-w-0 sm:w-44`} />
+                </label>
+                <label className="flex min-w-0 items-center gap-2.5 text-[13px] font-medium text-ink-2">
+                  <span className="w-9 shrink-0 sm:w-auto">To</span>
+                  <input type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)} className={`${fieldClass} min-w-0 sm:w-44`} />
+                </label>
+              </div>
+            )}
+            {exportError && <p role="alert" className="text-sm font-medium text-negative">{exportError}</p>}
+          </Toolbar>
+
+          <TableShell
+            index={3}
+            title={reportTitle}
+            icon={FiFileText}
+            count={filteredRows.length}
+            action={
+              <p className="flex items-center gap-2 text-[13px] text-muted" aria-live="polite">
+                {isLoading
+                  ? <><FiRefreshCw size={13} className="animate-spin" aria-hidden="true" /> Updating…</>
+                  : <><FiCalendar size={13} aria-hidden="true" /> {rangeLabel}</>}
+              </p>
             }
           >
             <div className="hidden overflow-hidden xl:block">

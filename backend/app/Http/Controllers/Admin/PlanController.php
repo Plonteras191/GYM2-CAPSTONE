@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Gym\Plan;
+use App\Models\Member\Member;
 use App\Models\Member\Membership;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 
 class PlanController extends Controller
@@ -18,14 +20,15 @@ class PlanController extends Controller
     // 2. Add a brand new plan
     public function store(Request $request)
     {
+        $request->merge(['name' => trim((string) $request->input('name'))]);
         $validated = $request->validate([
-            'name' => 'required|string',
-            'price' => ['required', 'numeric', 'min:0', 'max:9999999.99', 'regex:/^\d+(?:\.\d{1,2})?$/'],
+            'name' => ['required', 'string', 'max:255', $this->nameIsFree()],
+            'price' => ['required', 'numeric', 'min:1', 'max:9999999.99', 'regex:/^\d+(?:\.\d{1,2})?$/'],
             'duration_days' => 'required|integer|min:1|max:3650',
             // The three package kinds the gym sells.
             'category' => 'required|in:normal,with_coach,walk_in',
             'color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
-        ]);
+        ], self::MESSAGES);
 
         $validated['category_detail'] = null;
 
@@ -44,17 +47,7 @@ class PlanController extends Controller
     {
         $plan = Plan::findOrFail($id);
 
-        $running = Membership::query()
-            ->where(function ($query) use ($plan) {
-                $query->where('plan_id', $plan->id)
-                    ->orWhere(function ($legacy) use ($plan) {
-                        $legacy->whereNull('plan_id')->where('plan_type', $plan->name);
-                    });
-            })
-            ->where(fn ($query) => $query
-                ->where('status', Membership::PAUSED)
-                ->orWhere(fn ($active) => $active->where('status', 'Active')->whereDate('end_date', '>=', today())))
-            ->count();
+        $running = $this->subscriptionsInUse($plan)->count();
 
         if ($running > 0) {
             return response()->json([
@@ -69,43 +62,81 @@ class PlanController extends Controller
         return response()->json(['message' => 'Plan deleted!']);
     }
 
+    private const MESSAGES = [
+        'price.min' => 'The price must be at least ₱1.',
+    ];
+
+    /** Subscriptions that still need this package: paused, running or about to start. */
+    private function subscriptionsInUse(Plan $plan)
+    {
+        return Membership::query()
+            ->where(function ($query) use ($plan) {
+                $query->where('plan_id', $plan->id)
+                    ->orWhere(function ($legacy) use ($plan) {
+                        $legacy->whereNull('plan_id')->where('plan_type', $plan->name);
+                    });
+            })
+            ->where(fn ($query) => $query
+                ->where('status', Membership::PAUSED)
+                ->orWhere(fn ($active) => $active->where('status', 'Active')->whereDate('end_date', '>=', today())));
+    }
+
+    /** Each package name is used only once ("monthly" and "Monthly" are the same name). */
+    private function nameIsFree(int|string|null $exceptId = null): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) use ($exceptId) {
+            $taken = Plan::whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower(trim((string) $value))])
+                ->when($exceptId, fn ($query) => $query->whereKeyNot($exceptId))
+                ->exists();
+            if ($taken) {
+                $fail('There is already a package with this name.');
+            }
+        };
+    }
+
     public function update(Request $request, $id)
     {
+        $request->merge(['name' => trim((string) $request->input('name'))]);
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'price' => ['required', 'numeric', 'min:0', 'max:9999999.99', 'regex:/^\d+(?:\.\d{1,2})?$/'],
+            'name' => ['required', 'string', 'max:255', $this->nameIsFree($id)],
+            'price' => ['required', 'numeric', 'min:1', 'max:9999999.99', 'regex:/^\d+(?:\.\d{1,2})?$/'],
             'duration_days' => 'required|integer|min:1|max:3650',
             // The three package kinds the gym sells.
             'category' => 'required|in:normal,with_coach,walk_in',
             'color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
-        ]);
+        ], self::MESSAGES);
 
         $validated['category_detail'] = null;
 
         $plan = Plan::findOrFail($id);
-        $plan->update($validated);
+
+        // The kind decides what a member gets (a coach and training tracking, or
+        // a one-time visit), so it cannot change while members use the package.
+        $inUse = $this->subscriptionsInUse($plan)->count();
+        if ($validated['category'] !== $plan->category && $inUse > 0) {
+            return response()->json([
+                'message' => "The kind of “{$plan->name}” cannot change while "
+                    . ($inUse === 1 ? '1 member uses it' : "{$inUse} members use it")
+                    . '. Make a new package of the other kind instead.',
+                'errors' => ['category' => ['The kind cannot change while members use this package.']],
+            ], 422);
+        }
+
+        DB::transaction(function () use ($plan, $validated) {
+            $oldName = $plan->name;
+            $inUseIds = $this->subscriptionsInUse($plan)->pluck('id');
+            $plan->update($validated);
+
+            // A new name shows on the subscriptions that use the package now.
+            // Ended periods and payments keep the name they had.
+            if ($oldName !== $plan->name && $inUseIds->isNotEmpty()) {
+                Membership::whereIn('id', $inUseIds)->update(['plan_id' => $plan->id, 'plan_type' => $plan->name]);
+                Member::whereIn('id', Membership::whereIn('id', $inUseIds)->whereNotNull('member_id')->pluck('member_id'))
+                    ->update(['plan' => $plan->name]);
+            }
+        });
 
         return response()->json(['message' => 'Plan updated successfully!', 'plan' => $plan]);
     }
 
-
-    // 4. Bulk update all prices from the Modal
-    public function bulkUpdate(Request $request)
-    {
-        $request->validate([
-            'plans' => 'required|array',
-            'plans.*.id' => 'required|exists:plans,id',
-            'plans.*.price' => ['required', 'numeric', 'min:0', 'max:9999999.99', 'regex:/^\d+(?:\.\d{1,2})?$/'],
-            'plans.*.color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/']
-        ]);
-
-        foreach ($request->plans as $planData) {
-            Plan::where('id', $planData['id'])->update([
-                'price' => $planData['price'],
-                'color' => $planData['color'] ?? null,
-            ]);
-        }
-
-        return response()->json(['message' => 'Plan prices updated successfully!']);
-    }
 }

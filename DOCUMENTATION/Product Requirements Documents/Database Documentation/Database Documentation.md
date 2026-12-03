@@ -262,7 +262,7 @@ erDiagram
 
 Notes: decimal sizes are `members.height` and `weight` DECIMAL(5,2), `plans.price` DECIMAL(9,2), `transactions.amount` DECIMAL(10,2), `attendances.match_distance` DECIMAL(5,4). On delete: `workout_logs` are deleted with the member and `membership_pauses` with their subscription; `attendances.member_id`, `memberships.member_id`, `transactions.member_id` and `transactions.membership_id` become empty; a category with events cannot be deleted. `memberships.plan_id` has no foreign key.
 
-Tables in the database that the application does not use (not drawn): `face_encodings`, `payments`, `exercise_sessions`, `gesture_logs`, `exercises`, `auth_verification_codes`, `users` and Laravel's own tables.
+Tables in the database that the application does not use (not drawn): `exercises`, `users` and Laravel's own tables.
 
 ---
 
@@ -442,7 +442,7 @@ Training-plan tasks and camera detections. A task is pending while its exercise 
 | `updated_at` | `TIMESTAMP` | - | Yes | When the record was last changed |
 | `sets` | `SMALLINT(5) UNSIGNED` | - | Yes | Target number of sets |
 | `reps` | `SMALLINT(5) UNSIGNED` | - | Yes | Target repetitions per set |
-| `counted_reps` | `SMALLINT(5) UNSIGNED` | - | Yes | Total repetitions counted by the camera (squat, push-up, curl, sit-up) |
+| `counted_reps` | `SMALLINT(5) UNSIGNED` | - | Yes | Total repetitions counted by the camera (Training Plan exercises) |
 | `gesture_class` | `VARCHAR(255)` | - | Yes | The camera exercise class this task is checked as (empty = coach verifies) |
 | `verified_by` | `VARCHAR(10)` | - | Yes | ai (camera) or coach |
 | `verified_at` | `TIMESTAMP` | - | Yes | When the task was verified |

@@ -1,6 +1,6 @@
 # 3. Data Flow Diagram Level 1 — Processes 6.0 to 10.0
 
-[Back to the list of diagrams](../Correct_Diagrams.md)
+[Back to the list of diagrams](README.md)
 
 The Level 1 DFD is drawn as one small figure per process so each one stays readable. Data store numbers (D1 to D14) are the same in every figure.
 

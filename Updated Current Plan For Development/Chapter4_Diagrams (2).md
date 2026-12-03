@@ -101,7 +101,7 @@ flowchart TD
     C2b -- No --> C5["Coach verifies the task manually<br/>(member checked in today)"]
     C3 --> C4{"Assigned exercise<br/>recognized?"}
     C4 -- No --> C5
-    C4 -- Yes --> C4b{"Counted exercise?<br/>(curl or push-up)"}
+    C4 -- Yes --> C4b{"Counted exercise?"}
     C4b -- No --> C6["Task marked as verified"]
     C4b -- Yes --> C4c["Camera counts repetitions<br/>and saves the progress"]
     C4c --> C4d{"Target sets x reps<br/>reached?"}
@@ -435,7 +435,7 @@ flowchart LR
         Logged -.->|"«extend» face matched"| Recog
         Reactivated -.->|"«extend» member was Inactive"| Logged
         Exercise -.->|"«include»"| ExRecog
-        Counted -.->|"«extend» curl or push-up"| ExRecog
+        Counted -.->|"«extend» counted exercise"| ExRecog
         Verified -.->|"«extend» assigned exercise confirmed"| ExRecog
     end
 
@@ -470,7 +470,7 @@ flowchart LR
         Pose(["Detect Body Pose"])
         Link(["Link Pose to the Recognized<br/>Coach Member (one at a time)"])
         Classify(["Classify Exercise"])
-        Count(["Count Repetitions<br/>(curl, push-up)"])
+        Count(["Count Repetitions"])
         Progress(["Send Repetition Progress<br/>to Laravel API"])
         Verify(["Send Workout Verification<br/>to Laravel API"])
 

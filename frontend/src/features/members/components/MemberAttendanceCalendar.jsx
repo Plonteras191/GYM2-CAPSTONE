@@ -6,15 +6,7 @@ import listPlugin from '@fullcalendar/list';
 import interactionPlugin from '@fullcalendar/interaction';
 import MobileCalendarDaySheet from '../../../components/ui/MobileCalendarDaySheet';
 import CalendarHoverPopover from '../../../components/ui/CalendarHoverPopover';
-
-const formatTime12h = (time24) => {
-  if (!time24) return '';
-  const [hourStr, minStr] = time24.split(':');
-  let h = parseInt(hourStr, 10);
-  const ampm = h >= 12 ? 'PM' : 'AM';
-  h = h % 12 || 12;
-  return `${h}:${minStr} ${ampm}`;
-};
+import { formatTime12h } from '../../../utils/dateFormat';
 
 /**
  * A member's attendance month calendar: each check-in day shows its time-in,

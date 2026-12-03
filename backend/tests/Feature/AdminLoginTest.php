@@ -35,7 +35,6 @@ class AdminLoginTest extends TestCase
         $this->assertArrayNotHasKey('verification_pin', $response->json());
         $this->assertArrayNotHasKey('password', $response->json('admin'));
         Mail::assertNothingSent();
-        $this->assertSame(0, DB::table('auth_verification_codes')->count());
     }
 
     public function test_the_returned_token_opens_the_admin_area(): void
@@ -70,13 +69,40 @@ class AdminLoginTest extends TestCase
 
     public function test_the_password_reset_pin_is_still_available(): void
     {
-        Mail::fake();
         config(['mail.default' => 'array', 'auth.verification_mode' => 'display_pin']);
         $this->app['env'] = 'local';
 
-        $this->postJson('/api/auth/password-reset/request', ['email' => self::EMAIL])
-            ->assertOk()
-            ->assertJsonStructure(['message', 'verification_pin']);
+        // Sent by email only: whoever asks never sees it, not even on a development computer.
+        $response = $this->postJson('/api/auth/password-reset/request', ['email' => self::EMAIL])->assertOk();
+        $this->assertSame(['message'], array_keys($response->json()));
         $this->assertSame(1, DB::table('password_reset_pins')->count());
+
+        $sent = app('mailer')->getSymfonyTransport()->messages();
+        $this->assertCount(1, $sent);
+        $this->assertSame(self::EMAIL, $sent[0]->getEnvelope()->getRecipients()[0]->getAddress());
+        $this->assertMatchesRegularExpression('/PIN is \d{6}/', $sent[0]->getOriginalMessage()->getTextBody());
+    }
+
+    public function test_no_pin_is_made_when_email_is_not_set_up(): void
+    {
+        foreach ([['mail.default' => 'log'], ['mail.default' => 'smtp', 'mail.mailers.smtp.password' => null]] as $settings) {
+            config($settings);
+            $this->postJson('/api/auth/password-reset/request', ['email' => self::EMAIL])->assertStatus(503);
+        }
+        $this->assertSame(0, DB::table('password_reset_pins')->count());
+    }
+
+    public function test_the_password_can_be_changed_on_the_computer_itself(): void
+    {
+        $this->artisan('admin:password')
+            ->expectsQuestion('New password (at least 8 characters)', 'a-new-password')
+            ->expectsQuestion('Type it again', 'a-new-password')
+            ->assertSuccessful();
+        $this->postJson('/api/auth/login', ['email' => self::EMAIL, 'password' => 'a-new-password'])->assertOk();
+
+        $this->artisan('admin:password')
+            ->expectsQuestion('New password (at least 8 characters)', 'short')
+            ->expectsQuestion('Type it again', 'short')
+            ->assertFailed();
     }
 }

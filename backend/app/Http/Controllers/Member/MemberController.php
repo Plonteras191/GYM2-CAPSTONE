@@ -51,24 +51,44 @@ class MemberController extends Controller
         return response()->json($members);
     }
 
+    /** Limits that catch typing mistakes; anyone real fits inside them. */
+    private static function detailRules(): array
+    {
+        return [
+            'phone' => ['required', 'string', 'regex:/^09\d{9}$/'],
+            'dob' => [
+                'required', 'date',
+                'before_or_equal:' . Carbon::today()->subYears(10)->toDateString(),
+                'after_or_equal:' . Carbon::today()->subYears(100)->toDateString(),
+            ],
+            'height' => ['required', 'numeric', 'between:50,250'],
+            'weight' => ['required', 'numeric', 'between:20,300'],
+        ];
+    }
+
+    private const DETAIL_MESSAGES = [
+        'phone.regex' => 'Enter an 11-digit mobile number that starts with 09.',
+        'dob.before_or_equal' => 'Check the date of birth: a member must be at least 10 years old.',
+        'dob.after_or_equal' => 'Check the date of birth: it is more than 100 years ago.',
+        'height.between' => 'Enter the height in centimeters, from 50 to 250.',
+        'weight.between' => 'Enter the weight in kilograms, from 20 to 300.',
+    ];
+
     public function store(Request $request)
     {
         $validatedData = $request->validate([
+            ...self::detailRules(),
             'first_name' => 'required|string|max:255',
             'last_name' => 'required|string|max:255',
             'email' => 'required|email|unique:members,email',
-            'phone' => 'required|string|max:15',
             'plan' => 'required|string',
             'status' => ['required', Rule::in(MemberStatusService::STATUSES)],
             'profile_pic' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:5120',
             'enrolled_face_id' => ['nullable', 'string', 'regex:' . MemberMediaStorage::FACE_DATA_URI_REGEX],
             // Registering a member needs the full record: personal, anthropometric and body type.
-            'dob' => 'required|date|before_or_equal:today',
-            'height' => 'required|numeric|min:1',
-            'weight' => 'required|numeric|min:1',
             'body_type' => ['required', Rule::in(Member::BODY_TYPES)],
             'address' => 'required|string|max:255'
-        ]);
+        ], self::DETAIL_MESSAGES);
 
         // Only server-generated paths are ever saved for photos.
         unset($validatedData['profile_pic'], $validatedData['enrolled_face_id']);
@@ -91,22 +111,27 @@ class MemberController extends Controller
     {
         $member = Member::findOrFail($id);
 
+        // A detail saved before these limits can stay until it is changed, so
+        // the rest of the profile can still be updated.
+        $detailRules = collect(self::detailRules())
+            ->map(fn (array $rules, string $field) => (string) $request->input($field) !== '' && (string) $request->input($field) === $this->savedDetail($member, $field)
+                ? ['sometimes']
+                : ['sometimes', ...$rules])
+            ->all();
+
         $validatedData = $request->validate([
+            ...$detailRules,
             'first_name' => 'sometimes|required|string|max:255',
             'last_name' => 'sometimes|required|string|max:255',
             'email' => 'sometimes|required|email|unique:members,email,' . $member->id,
-            'phone' => 'sometimes|required|string|max:15',
             'plan' => 'sometimes|required|string',
             'status' => ['sometimes', 'required', Rule::in(MemberStatusService::STATUSES)],
             'profile_pic' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:5120',
             'enrolled_face_id' => ['nullable', 'string', 'regex:' . MemberMediaStorage::FACE_DATA_URI_REGEX],
             // Same rules as registration: a field that is sent cannot be blank.
-            'dob' => 'sometimes|required|date|before_or_equal:today',
-            'height' => 'sometimes|required|numeric|min:1',
-            'weight' => 'sometimes|required|numeric|min:1',
             'body_type' => ['sometimes', 'required', Rule::in(Member::BODY_TYPES)],
             'address' => 'sometimes|required|string|max:255'
-        ]);
+        ], self::DETAIL_MESSAGES);
 
         // Only server-generated paths are ever saved for photos.
         unset($validatedData['profile_pic'], $validatedData['enrolled_face_id']);
@@ -142,6 +167,14 @@ class MemberController extends Controller
         $member->save();
 
         return response()->json(['message' => 'Member updated successfully', 'member' => $member]);
+    }
+
+    /** A saved detail as the form sends it back. */
+    private function savedDetail(Member $member, string $field): string
+    {
+        $value = (string) $member->{$field};
+
+        return $field === 'dob' ? substr($value, 0, 10) : $value;
     }
 
     /** The coach's private notes about a member (shown in the member profile). */
@@ -203,14 +236,7 @@ class MemberController extends Controller
                         ]);
                 }
 
-                foreach ([
-                    'workout_logs',
-                    'workout_plan_items',
-                    'gesture_logs',
-                    'exercise_sessions',
-                    'face_encodings',
-                    'payments',
-                ] as $table) {
+                foreach (['workout_logs', 'workout_plan_items'] as $table) {
                     if (DB::getSchemaBuilder()->hasTable($table)) {
                         DB::table($table)->where('member_id', $member->id)->delete();
                     }
@@ -221,7 +247,7 @@ class MemberController extends Controller
                 $member->delete();
             });
 
-            return response()->json(['message' => 'Member deleted. Financial, subscription and attendance history was preserved.']);
+            return response()->json(['message' => 'Member deleted. Payments, subscriptions and attendance were kept.']);
 
         } catch (\Illuminate\Database\QueryException $e) {
             return response()->json(['message' => 'A database error occurred while trying to delete.'], 500);

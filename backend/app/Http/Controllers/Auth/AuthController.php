@@ -62,14 +62,10 @@ class AuthController extends Controller
         if (!$admin) {
             return response()->json(['message' => 'This email does not match the administrator email saved in Admin Profile.'], 422);
         }
-        if (!$this->usesLocalPin() && config('mail.default') === 'log') {
+        // The PIN only ever goes to the admin's email, never back to whoever asked.
+        if (config('mail.default') === 'log' || (config('mail.default') === 'smtp' && !config('mail.mailers.smtp.password'))) {
             return response()->json([
-                'message' => 'Email delivery is disabled because MAIL_MAILER=log. Configure SMTP in backend/.env or enable local PIN verification.',
-            ], 503);
-        }
-        if (!$this->usesLocalPin() && !config('mail.mailers.smtp.password')) {
-            return response()->json([
-                'message' => 'SMTP is missing MAIL_PASSWORD. Configure an SMTP password in backend/.env, then restart Laravel.',
+                'message' => 'Password reset by email is not set up yet. Ask whoever manages the computer to set the email settings, or to run "php artisan admin:password".',
             ], 503);
         }
 
@@ -83,30 +79,22 @@ class AuthController extends Controller
             'updated_at' => now(),
         ]);
 
-        if (!$this->usesLocalPin()) {
-            try {
-                Mail::raw("Your Muscle Bros.ph Fitness Gym password reset PIN is {$pin}. It expires in 10 minutes.", function ($message) use ($admin) {
-                    $message->to($admin->email)
-                        ->subject('Muscle Bros.ph Fitness Gym password reset PIN');
-                });
-            } catch (Throwable $exception) {
-                report($exception);
-                return response()->json([
-                    'message' => 'The PIN was generated, but the email could not be sent. Check the SMTP settings in backend/.env.',
-                ], 503);
-            }
+        try {
+            Mail::raw("Your Muscle Bros.ph Fitness Gym password reset PIN is {$pin}. It expires in 10 minutes.", function ($message) use ($admin) {
+                $message->to($admin->email)
+                    ->subject('Muscle Bros.ph Fitness Gym password reset PIN');
+            });
+        } catch (Throwable $exception) {
+            report($exception);
+            // Nobody received it, so it must not stay usable.
+            DB::table('password_reset_pins')->where('email', $admin->email)->delete();
+
+            return response()->json([
+                'message' => 'The email could not be sent. Check the SMTP settings in backend/.env.',
+            ], 503);
         }
 
-        $response = [
-            'message' => $this->usesLocalPin()
-                ? 'A local recovery PIN was generated.'
-                : 'A recovery PIN was sent to the administrator email saved in Admin Profile.',
-        ];
-        if ($this->usesLocalPin()) {
-            $response['verification_pin'] = $pin;
-        }
-
-        return response()->json($response);
+        return response()->json(['message' => 'A recovery PIN was sent to the administrator email saved in Admin Profile.']);
     }
 
     public function verifyPasswordResetPin(Request $request)
@@ -143,6 +131,8 @@ class AuthController extends Controller
         }
         $admin = Admin::whereRaw('LOWER(email) = ?', [strtolower($validated['email'])])->firstOrFail();
         $admin->update(['password' => $validated['password']]);
+        // Whoever was signed in with the old password is signed out.
+        $admin->tokens()->delete();
         DB::table('password_reset_pins')->where('id', $reset->id)->delete();
         return response()->json(['message' => 'Password reset successfully.']);
     }
@@ -163,10 +153,5 @@ class AuthController extends Controller
         }
 
         return $reset;
-    }
-
-    private function usesLocalPin(): bool
-    {
-        return app()->environment('local') && config('auth.verification_mode') === 'display_pin';
     }
 }

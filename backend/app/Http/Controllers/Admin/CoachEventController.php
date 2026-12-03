@@ -47,7 +47,7 @@ class CoachEventController extends Controller
             $category->delete();
         });
 
-        return response()->json(['message' => 'Coach event category and its coach events were deleted successfully.']);
+        return response()->json(['message' => 'The category and its classes and events were deleted successfully.']);
     }
 
     public function store(Request $request)
@@ -83,14 +83,14 @@ class CoachEventController extends Controller
     {
         CoachEvent::findOrFail($id)->delete();
 
-        return response()->json(['message' => 'Coach event deleted successfully.']);
+        return response()->json(['message' => 'Class or event deleted successfully.']);
     }
 
     private function validateEvent(Request $request): array
     {
         $request->merge(['category' => trim((string) $request->input('category'))]);
 
-        return $request->validate([
+        $validated = $request->validate([
             'title' => 'required|string|max:255',
             'description' => 'nullable|string|max:5000',
             'category' => 'required|string|max:80',
@@ -101,6 +101,15 @@ class CoachEventController extends Controller
             'end_time' => 'required|date_format:H:i',
             'location' => 'required|string|max:255',
         ]);
+
+        // On a one-day event the end time must come after the start time.
+        if ($validated['start_date'] === $validated['end_date'] && $validated['end_time'] <= $validated['start_time']) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'end_time' => ['The event must end after it starts. For an event that runs past midnight, set the end date to the next day.'],
+            ]);
+        }
+
+        return $validated;
     }
 
     private function saveCategory(string $name, string $color): CoachEventCategory

@@ -1,6 +1,6 @@
 # 6. Physical Entity-Relationship Diagram
 
-[Back to the list of diagrams](../Correct_Diagrams.md)
+[Back to the list of diagrams](README.md)
 
 > **Updated November 17, 2026** to match the system as built. The diagram is the same one as in `Updated Current Plan For Development/Chapter4_Diagrams (2).md`.
 
@@ -200,4 +200,4 @@ Refunds are not offered: a subscription is paused instead (`memberships.status` 
 
 `memberships.plan_id` has no foreign key in the database (checked with `SHOW CREATE TABLE memberships;`). The application refuses to delete a package while a running subscription uses it, and an ended subscription keeps its package name in `plan_type`.
 
-Not drawn because the application does not use them: `face_encodings`, `payments`, `exercise_sessions`, `gesture_logs`, `exercises`, `auth_verification_codes` (the login PIN was removed), `users`, and Laravel's own tables (`sessions`, `cache`, `jobs` and similar).
+Not drawn because the application does not use them: `exercises`, `users`, and Laravel's own tables (`sessions`, `cache`, `jobs` and similar).

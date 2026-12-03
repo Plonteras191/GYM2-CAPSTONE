@@ -1,21 +1,9 @@
+import { formatTime12h, getLocalDateString, parseDay } from '../../utils/dateFormat';
+
 /** Date and time wording shared by the Attendance page and its side panel. */
 
-export const dateKey = (date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-
-export const parseDay = (value) => {
-  const [y, m, d] = String(value || '').slice(0, 10).split('-').map(Number);
-  return y && m && d ? new Date(y, m - 1, d) : null;
-};
-
-/** "07:42:00" -> "7:42 AM" */
-export const formatTime12h = (time) => {
-  if (!time) return '';
-  const [hours, minutes] = String(time).split(':');
-  const h = Number(hours);
-  if (Number.isNaN(h)) return String(time);
-  return `${h % 12 || 12}:${minutes} ${h >= 12 ? 'PM' : 'AM'}`;
-};
+export { formatTime12h, parseDay };
+export const dateKey = getLocalDateString;
 
 export const formatShortDay = (value) =>
   parseDay(value)?.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) || '—';

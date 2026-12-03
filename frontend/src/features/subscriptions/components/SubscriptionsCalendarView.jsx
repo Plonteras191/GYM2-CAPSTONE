@@ -9,13 +9,13 @@ import MobileCalendarToolbar from '../../../components/ui/MobileCalendarToolbar'
 import MobileCalendarDaySheet from '../../../components/ui/MobileCalendarDaySheet';
 import CalendarHoverPopover from '../../../components/ui/CalendarHoverPopover';
 import CalendarCategoryFilters from './CalendarCategoryFilters';
+import CalendarShowSwitch from './CalendarShowSwitch';
 import { getActivePackageCategoryOptions, getCoachEventCategoryOptions, getPackageColor } from '../packageCategories';
 import { getLocalDateString } from '../../../utils/dateFormat';
 import Panel from '../../../components/ui/Panel';
 import Button from '../../../components/ui/Button';
 import IconButton from '../../../components/ui/IconButton';
-import SegmentedFilter from '../../../components/ui/SegmentedFilter';
-import { tintStyle } from '../../../components/ui/ColorTile';
+import { tintStyle } from '../../../utils/tintStyle';
 import { toBrandColor } from '../../../utils/brandColor';
 
 export default function SubscriptionsCalendarView({
@@ -56,8 +56,8 @@ export default function SubscriptionsCalendarView({
   subscriptions.forEach(sub => {
     if ((sub.status !== 'Active' && sub.status !== 'Paused') || !sub.member) return;
     const plan = sub.plan || plans.find(item => item.name === sub.plan_type);
-    const normalizedPlanName = (sub.plan_type || '').toLowerCase();
-    if (plan?.category === 'walk_in' || normalizedPlanName.includes('walk') || normalizedPlanName.includes('daily')) return;
+    // The kind decides; only a very old record whose package is gone is judged by its name.
+    if (plan ? plan.category === 'walk_in' : /walk|daily/i.test(sub.plan_type || '')) return;
     const packageName = plan?.name || sub.plan_type;
     if (!categoryIsVisible(packageName, selectedSubscriptionCategories)) return;
     const existing = activeSubsMap.get(sub.member_id);
@@ -69,9 +69,8 @@ export default function SubscriptionsCalendarView({
 
   if (showSubscriptions) {
     uniqueLatestActiveSubs.forEach(sub => {
-      const planName = (sub.plan_type || '').toLowerCase();
       const plan = sub.plan || plans.find(item => item.name === sub.plan_type);
-      if (plan?.category === 'walk_in' || planName.includes('walk') || planName.includes('daily') || planName === 'none') return;
+      if (plan ? plan.category === 'walk_in' : /walk|daily|^none$/i.test(sub.plan_type || '')) return;
       const color = getPackageColor(plan);
       // A paused subscription's end date moves later when it is resumed.
       const pausedNote = sub.status === 'Paused' ? ' (Paused)' : '';
@@ -143,7 +142,7 @@ export default function SubscriptionsCalendarView({
       time: details.time || formatTime(details.start_time),
       location: details.location,
       type: details.type,
-      detail: details.detail || (details.type === 'sub' ? `${details.plan_type} subscription` : details.type === 'coach' ? 'Coach event' : ''),
+      detail: details.detail || (details.type === 'sub' ? `${details.plan_type} subscription` : details.type === 'coach' ? 'Class or event' : ''),
       category,
       description: details.description || '',
       startDate: details.start_date || details.startDate,
@@ -213,25 +212,8 @@ export default function SubscriptionsCalendarView({
         className={`cal-theme mobile-calendar-grid relative flex h-auto min-w-0 flex-col sm:min-h-[clamp(28rem,75svh,46rem)] xl:col-start-1 xl:row-start-1 ${calendarOnly ? '' : 'rise rounded-2xl border border-edge bg-panel p-3 sm:p-5'}`}
         style={calendarOnly ? undefined : { '--i': 2 }}
       >
-        {!calendarOnly && (
-          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <SegmentedFilter
-              label="Show on the calendar"
-              value={showSubscriptions && showCoachEvents ? 'both' : showSubscriptions ? 'subscriptions' : showCoachEvents ? 'events' : ''}
-              onChange={choice => {
-                setShowSubscriptions(choice !== 'events');
-                setShowCoachEvents(choice !== 'subscriptions');
-              }}
-              options={[
-                { value: 'both', label: 'Everything' },
-                { value: 'subscriptions', label: 'Subscriptions' },
-                { value: 'events', label: 'Classes & events' },
-              ]}
-            />
-            {!readOnly && (
-              <p className="text-[13px] text-muted">Click an empty day to add a class or event. Click an event to see its details.</p>
-            )}
-          </div>
+        {!calendarOnly && !readOnly && (
+          <p className="mb-3 text-[13px] text-muted">Click an empty day to add a class or event. Click an event to see its details.</p>
         )}
 
         <MobileCalendarToolbar
@@ -284,7 +266,19 @@ export default function SubscriptionsCalendarView({
 
       {!calendarOnly && (
         <div className="grid min-w-0 grid-cols-1 items-start gap-5 lg:gap-6 xl:col-start-2 xl:row-start-1">
-          <div className="hidden xl:block">
+          <div className="hidden space-y-4 xl:block">
+            <div className="rise" style={{ '--i': 3 }}>
+              <CalendarShowSwitch
+                showSubscriptions={showSubscriptions}
+                setShowSubscriptions={setShowSubscriptions}
+                showCoachEvents={showCoachEvents}
+                setShowCoachEvents={setShowCoachEvents}
+                selectedSubscriptionCategories={selectedSubscriptionCategories}
+                setSelectedSubscriptionCategories={setSelectedSubscriptionCategories}
+                selectedCoachCategories={selectedCoachCategories}
+                setSelectedCoachCategories={setSelectedCoachCategories}
+              />
+            </div>
             <Panel index={3} title="Show on calendar" icon={FiFilter} bodyClassName="space-y-3">
               <CalendarCategoryFilters
                 title="Client subscriptions"

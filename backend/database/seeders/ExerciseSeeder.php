@@ -2,48 +2,62 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\Gym\Exercise;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 
+/**
+ * Makes the exercises table match the Training Plan library the frontend uses
+ * (frontend/public/dataset/data/exercises.json). Safe to run again.
+ */
 class ExerciseSeeder extends Seeder
 {
     public function run()
     {
-        // Points directly to your frontend dataset!
         $jsonPath = base_path('../frontend/public/dataset/data/exercises.json');
 
         if (!File::exists($jsonPath)) {
-            $this->command->error("JSON file not found at: " . $jsonPath);
+            $this->command?->error('JSON file not found at: ' . $jsonPath);
             return;
         }
 
-        $json = File::get($jsonPath);
-        $exercises = json_decode($json, true);
+        $exercises = json_decode(File::get($jsonPath), true);
+        $exercises = $exercises['data'] ?? $exercises;
 
-        // Handle variations in JSON structure
-        if (isset($exercises['data'])) {
-            $exercises = $exercises['data'];
+        // Never empty the table because of an unreadable file.
+        if (!is_array($exercises) || $exercises === []) {
+            $this->command?->error('No exercises found in: ' . $jsonPath);
+            return;
         }
 
-        $this->command->info('Importing ' . count($exercises) . ' exercises into MySQL...');
+        $removed = DB::transaction(function () use ($exercises) {
+            $keptIds = [];
 
-        foreach ($exercises as $ex) {
-            // Pad the ID to ensure it matches the 4-digit GIF filenames (e.g., "1" becomes "0001")
-            $exId = str_pad($ex['id'], 4, '0', STR_PAD_LEFT);
-            
-            Exercise::updateOrCreate(
-                ['exercise_id' => $exId], // Prevents duplicates if you run it twice
-                [
-                    'name' => $ex['name'] ?? 'Unknown',
-                    'category' => $ex['category'] ?? null,
-                    'body_part' => $ex['body_part'] ?? null,
-                    'equipment' => $ex['equipment'] ?? null,
-                    'gif_path' => '/dataset/videos/' . $exId . '.gif', // The magic link!
-                ]
-            );
-        }
+            foreach ($exercises as $ex) {
+                $exId = str_pad($ex['id'], 4, '0', STR_PAD_LEFT);
+                $keptIds[] = $exId;
 
-        $this->command->info('Success! All 1,300+ exercises are now live in the database.');
+                Exercise::updateOrCreate(
+                    ['exercise_id' => $exId],
+                    [
+                        'name' => $ex['name'],
+                        'source_name' => $ex['source_name'] ?? null,
+                        'label' => $ex['label'] ?? null,
+                        'gesture_class' => $ex['gesture_class'] ?? null,
+                        'category' => $ex['category'] ?? null,
+                        'body_part' => $ex['body_part'] ?? null,
+                        'target' => $ex['target'] ?? null,
+                        'equipment' => $ex['equipment'] ?? null,
+                        'gif_path' => '/dataset/' . ltrim($ex['gif_url'], '/'),
+                    ]
+                );
+            }
+
+            // Exercises that are no longer in the library.
+            return Exercise::whereNotIn('exercise_id', $keptIds)->delete();
+        });
+
+        $this->command?->info(count($exercises) . " exercises saved, {$removed} removed.");
     }
 }

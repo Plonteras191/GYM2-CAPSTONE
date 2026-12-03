@@ -100,7 +100,7 @@ Coach notes in the profile are saved in the browser on this computer only.
 Only members with an **active With Coach subscription** are monitored. For them the Gesture Monitor draws the skeleton, name and the assigned exercise. Everyone else gets a small grey tag ("Identifying..." or "<name> - no coach plan").
 
 * The camera recognizes 12 exercises. When it confirms the assigned exercise (at least 5 of the last 7 checks and 70% confidence), a task is **verified**.
-* For **squat, push-up, curl and sit-up** the camera also **counts repetitions** from the bend of the knee, elbow or hip. The overlay shows `SQUAT REPS: 7 / 30 (SET 1 OF 3)`, the count is saved every few seconds, and the task is verified only when the target sets × reps is reached. A member who steps out of view keeps their count.
+* For the **counted exercises** the camera also **counts repetitions** from the bend of the elbow, shoulder, hip or knee. The overlay shows `GOBLET SQUAT REPS: 7 / 30 (SET 1 OF 3)`, the count is saved every few seconds, and the task is verified only when the target sets × reps is reached. A member who steps out of view keeps their count.
 * The camera counts movements; it does not judge form. The whole body (and the counted joint) must be visible, in good light.
 
 ### 8.3 Verifying a task by hand
@@ -129,7 +129,7 @@ If the camera cannot check a task (not a camera exercise, the member is not on a
 | MySQL | 8.0+ (the backend defaults to SQLite until `DB_*` is set) |
 | Python | 3.10 |
 
-The Python engine needs `opencv-python`, `mediapipe`, `face_recognition` (dlib), `scikit-learn`, `Flask` and `requests` (see `Gesture Engine/requirements.txt`). On Windows use a prebuilt dlib; building dlib from source needs Visual Studio build tools.
+The Python engine needs the packages listed in `Gesture Engine/requirements.txt` (OpenCV, MediaPipe, scikit-learn, Flask and others) and the face models YuNet and SFace, which `python scripts/download_face_models.py` downloads once.
 
 ## 11. Installation
 
@@ -137,7 +137,7 @@ The Python engine needs `opencv-python`, `mediapipe`, `face_recognition` (dlib),
 2. **Backend** (`backend` folder): `composer install`, copy `.env.example` to `.env`, `php artisan key:generate`, `php artisan migrate --seed`, `php artisan serve` (port 8000).
    * Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` before seeding; otherwise a random password is generated and printed once.
    * Set `AI_ENGINE_TOKEN` to a long random string (the engine reads it from `backend/.env` on the same computer).
-   * Set `MAIL_MAILER=smtp` and the SMTP settings so the password-reset PIN is emailed. For development only, `AUTH_VERIFICATION_MODE=display_pin` shows the reset PIN on screen.
+   * Set `MAIL_MAILER=smtp` and the SMTP settings so the password-reset PIN is emailed. Without email, change the password on the computer itself with `php artisan admin:password`. Keep `APP_DEBUG=false`.
    * Optional: `GYM_OPEN_TIME` and `GYM_CLOSE_TIME` (default 09:00 to 21:30).
    * After upgrading from an older version run `php artisan migrate` and, once, `php artisan faces:secure` (moves old face photos to private storage). `php artisan schedule:work` is optional (the Inactive rule also runs once a day when pages are opened).
 3. **Frontend** (`frontend` folder): `npm install`, then `npm run dev` (port 5173). Set `VITE_AI_URL` if the engine is not on the same computer.
@@ -152,7 +152,7 @@ The Python engine needs `opencv-python`, `mediapipe`, `face_recognition` (dlib),
 | `FACE_MATCH_THRESHOLD`, `FACE_MATCH_MARGIN`, `FACE_VOTES_REQUIRED` | How strictly faces are matched |
 | `FACE_ENCODER_PROCESSES` | Helper processes for face recognition (default 2); stops the video freezing while a face is being recognized |
 | `POSE_MODEL` | `full` (accurate) or `lite` (lighter) |
-| `REP_EXERCISES` | Exercises whose repetitions are counted: `SQUAT`, `PUSH UP`, `CURL`, `SIT UP` |
+| `REP_EXERCISES` | Exercises whose repetitions are counted (empty = all 11 Training Plan exercises) |
 | `LIVENESS_REQUIRED` | `true` checks in a member only after a blink (stops a printed photo; off by default, test it first) |
 
 ## 13. API Reference (summary)
@@ -169,7 +169,7 @@ All admin routes need the login token (`Authorization: Bearer <token>`). Engine 
 | Classes and events | `/api/coach-events` and `/api/coach-event-categories` |
 | Payments | `GET/POST /api/transactions` (payments are never edited, deleted or refunded) |
 | Attendance | `GET /api/attendance/today`; `GET /api/attendance/subscribers` (Attendance page); `POST /api/attendance/manual`; `GET /api/members/{id}/attendance` |
-| Training plans | `GET/POST /api/members/{id}/workout-plan`; `POST /api/members/{id}/assign-task`; `GET /api/members/{id}/workouts`; `PUT /api/workouts/{id}/manual-verify`; `GET /api/workouts/live` |
+| Training plans | `GET/POST /api/members/{id}/workout-plan`; `GET /api/members/{id}/workouts`; `PUT /api/workouts/{id}/manual-verify`; `GET /api/workouts/live` |
 | Reports, dashboard | `GET /api/reports?start=&end=`; `GET /api/dashboard`; `GET /api/notifications` |
 | Engine only | `GET /api/ai/members-faces`; `GET /api/ai/workout-plans`; `POST /api/ai/log-attendance`; `POST /api/ai/log-workout` (also carries `counted_reps` and `completed`) |
 

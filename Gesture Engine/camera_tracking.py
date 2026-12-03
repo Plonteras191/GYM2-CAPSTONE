@@ -21,10 +21,10 @@ APPEARANCE_MAX_DISTANCE = 0.55
 APPEARANCE_MAX_DISTANCE_AFTER_OVERLAP = 0.35
 APPEARANCE_CHECK_INTERVAL = 1.0
 # Torso tilt from vertical (degrees) above which the shirt is not measured.
-# Lying or horizontal (push-ups, mountain climbers, sit-ups), the area
+# Lying or horizontal (bench exercises), the area
 # between shoulders and hips is a thin strip of side, arm and floor that
 # looks nothing like the shirt seen standing, so the clothing check dropped
-# the member's name on every push-up (2026-11-29).
+# the member's name on every repetition (2026-11-29).
 CLOTHING_MAX_TILT = 45.0
 
 _TORSO = (11, 12, 24, 23)  # shoulders and hips (MediaPipe indices)

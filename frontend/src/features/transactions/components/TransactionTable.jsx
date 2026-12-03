@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { FiDownload, FiList, FiPrinter, FiUser, FiCreditCard, FiSearch, FiX } from 'react-icons/fi';
+import { FiDownload, FiList, FiPrinter, FiUser, FiCreditCard, FiSearch, FiX, FiSlash } from 'react-icons/fi';
 import Pagination from '../../../components/ui/Pagination';
 import { getMediaUrl } from '../../../utils/mediaUrl';
 import { getPaymentMethodLabel } from '../../../utils/paymentMethod';
@@ -13,7 +13,7 @@ import Badge from '../../../components/ui/Badge';
 import Avatar from '../../../components/ui/Avatar';
 import IconButton from '../../../components/ui/IconButton';
 import TableShell, { Toolbar, TableLoading, CardListLoading, MobileCard } from '../../../components/ui/TableShell';
-import { thClass, tdClass, fieldClass, labelClass } from '../../../components/ui/field';
+import { thClass, tdClass, fieldClass } from '../../../components/ui/field';
 import StyledSelect from '../../../components/ui/StyledSelect';
 import { DATE_PRESETS } from '../hooks/useTransactions';
 
@@ -22,6 +22,7 @@ const statusVariant = (status) => {
     case 'Complete': return 'success';
     case 'Pending': return 'warning';
     case 'Failed': return 'danger';
+    case 'Voided': return 'danger';
     default: return 'default';
   }
 };
@@ -37,6 +38,8 @@ const amountText = (txn) => (Number(txn.amount) > 0
   ? `₱ ${formatNumber(Number(txn.amount))}`
   : `-₱ ${formatNumber(Math.abs(Number(txn.amount)))}`);
 const isNegative = (txn) => Number(txn.amount) < 0;
+// A voided payment is crossed out: it is not income.
+const amountClass = (txn) => (txn.status === 'Voided' ? 'text-muted line-through' : isNegative(txn) ? 'text-negative' : 'text-ink');
 
 /* ── Display-only helpers ── */
 const formatTxnDate = (value) => {
@@ -113,7 +116,8 @@ export default function TransactionTable({
   dateRange = { label: 'All dates' },
   isExporting,
   onExportCSV,
-  onPrintReceipt
+  onPrintReceipt,
+  onVoidTransaction
 }) {
   const navigate = useNavigate();
   const [currentPage, setCurrentPage] = useState(1);
@@ -143,20 +147,35 @@ export default function TransactionTable({
   const rowActions = (txn, withLabels = false) => (
     <div className="inline-flex items-center gap-1.5">
       <IconButton label="Print receipt" icon={<FiPrinter size={15} />} onClick={() => onPrintReceipt(txn)}>{withLabels && 'Receipt'}</IconButton>
+      {/* A walk-in recorded by mistake. A subscription payment is voided by deleting the subscription in Packages. */}
+      {onVoidTransaction && txn.status === 'Complete' && !txn.membership_id && (
+        <IconButton tone="danger" label="Void: recorded by mistake (not a refund)" icon={<FiSlash size={15} />} onClick={() => onVoidTransaction(txn)}>{withLabels && 'Void'}</IconButton>
+      )}
     </div>
+  );
+
+  // A voided payment shows why, under its status.
+  const statusCell = (txn) => (
+    <span className="inline-flex flex-col items-center gap-1">
+      <Badge variant={statusVariant(txn.status)}>{txn.status}</Badge>
+      {txn.status === 'Voided' && txn.void_reason && (
+        <span className="max-w-40 truncate text-[12px] normal-case text-muted" title={txn.void_reason}>{txn.void_reason}</span>
+      )}
+    </span>
   );
 
   return (
     <div className="space-y-5 lg:space-y-6">
+      {/* One row on wide screens: find and narrow on the left, take the result out on the right. */}
       <Toolbar index={1}>
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-        <div className="flex w-full min-w-0 flex-col gap-3 sm:flex-row sm:items-center lg:flex-1">
+        <div className="flex flex-wrap items-center gap-3">
           <SearchInput
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             onClear={() => setSearchTerm('')}
             placeholder="Search ID or name"
-            containerClassName="relative min-w-0 flex-1 sm:min-w-[15rem]"
+            containerClassName="relative w-full min-w-0 xl:w-auto xl:flex-1"
+            className="min-h-11 text-sm"
           />
           <SegmentedFilter
             label="Filter transactions by type"
@@ -165,38 +184,32 @@ export default function TransactionTable({
             options={TYPE_OPTIONS}
             className="w-full overflow-x-auto sm:w-auto"
           />
-        </div>
-
-        <div className="grid w-full grid-cols-2 gap-2 lg:w-auto lg:flex">
-          <Button variant="outline" onClick={onExportCSV} disabled={isExporting} isLoading={isExporting} icon={<FiDownload size={17} />} className="min-w-0 whitespace-nowrap px-3" title="Download filtered transactions as a spreadsheet">
-            {isExporting ? 'Exporting…' : 'Export CSV'}
-          </Button>
-          <Button variant="outline" onClick={() => window.print()} icon={<FiPrinter size={17} />} className="min-w-0 whitespace-nowrap px-3">Print All</Button>
-        </div>
-        </div>
-
-        {/* Date: narrows the list, the CSV export and the printout. */}
-        <div className="flex flex-col gap-3 border-t border-line pt-3 sm:flex-row sm:flex-wrap sm:items-end">
-          <label className="block min-w-0 sm:w-48">
-            <span className={labelClass}>Date</span>
+          {/* Date: narrows the list, the CSV export and the printout. */}
+          <div className="w-full min-w-0 sm:w-40 sm:flex-auto xl:flex-none">
             <StyledSelect value={datePreset} onChange={(e) => setDatePreset(e.target.value)} aria-label="Filter transactions by date" className={fieldClass}>
               {DATE_PRESETS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
             </StyledSelect>
-          </label>
-          {datePreset === 'custom' && (
-            <div className="grid grid-cols-2 gap-3 sm:w-[22rem]">
-              <label className="block min-w-0">
-                <span className={labelClass}>From</span>
-                <input type="date" value={customStart} max={customEnd || undefined} onChange={(e) => setCustomStart(e.target.value)} className={fieldClass} />
-              </label>
-              <label className="block min-w-0">
-                <span className={labelClass}>To</span>
-                <input type="date" value={customEnd} min={customStart || undefined} onChange={(e) => setCustomEnd(e.target.value)} className={fieldClass} />
-              </label>
-            </div>
-          )}
-          <p className="flex min-h-11 items-center text-[13px] text-muted sm:ml-auto" aria-live="polite">{dateRange.label}</p>
+          </div>
+          <div className="grid w-full flex-auto grid-cols-2 gap-2 sm:w-auto xl:flex xl:flex-none">
+            <Button variant="outline" onClick={onExportCSV} disabled={isExporting} isLoading={isExporting} icon={<FiDownload size={17} />} className="min-w-0 whitespace-nowrap px-3" title="Download filtered transactions as a spreadsheet">
+              {isExporting ? 'Exporting…' : 'Export CSV'}
+            </Button>
+            <Button variant="outline" onClick={() => window.print()} icon={<FiPrinter size={17} />} className="min-w-0 whitespace-nowrap px-3">Print All</Button>
+          </div>
         </div>
+
+        {datePreset === 'custom' && (
+          <div className="grid grid-cols-1 gap-3 border-t border-line pt-3 min-[400px]:grid-cols-2 sm:flex sm:justify-end">
+            <label className="flex min-w-0 items-center gap-2.5 text-[13px] font-medium text-ink-2">
+              <span className="w-9 shrink-0 sm:w-auto">From</span>
+              <input type="date" value={customStart} max={customEnd || undefined} onChange={(e) => setCustomStart(e.target.value)} className={`${fieldClass} min-w-0 sm:w-44`} />
+            </label>
+            <label className="flex min-w-0 items-center gap-2.5 text-[13px] font-medium text-ink-2">
+              <span className="w-9 shrink-0 sm:w-auto">To</span>
+              <input type="date" value={customEnd} min={customStart || undefined} onChange={(e) => setCustomEnd(e.target.value)} className={`${fieldClass} min-w-0 sm:w-44`} />
+            </label>
+          </div>
+        )}
       </Toolbar>
 
       <TableShell
@@ -205,7 +218,8 @@ export default function TransactionTable({
         icon={FiList}
         count={transactions.length}
         action={isFiltered && !isLoading && (
-          <div className="flex items-center gap-3 text-[13px]">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+            {datePreset !== 'all' && <span className="text-ink-2" aria-live="polite">{dateRange.label}</span>}
             <span className="text-muted">Showing {transactions.length.toLocaleString()} of {totalCount.toLocaleString()}</span>
             <button type="button" onClick={clearFilters} className="press inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 font-semibold text-ink-2 hover:bg-hover hover:text-ink">
               <FiX size={14} aria-hidden="true" /> Clear filters
@@ -262,12 +276,10 @@ export default function TransactionTable({
                     <td className={`${tdClass} whitespace-nowrap`}>
                       <Badge variant={methodVariant(txn.payment_method)}>{getPaymentMethodLabel(txn.payment_method)}</Badge>
                     </td>
-                    <td className={`${tdClass} whitespace-nowrap text-right font-display text-lg font-medium tabular-nums ${isNegative(txn) ? 'text-negative' : 'text-ink'}`}>
+                    <td className={`${tdClass} whitespace-nowrap text-right font-display text-lg font-medium tabular-nums ${amountClass(txn)}`}>
                       {amountText(txn)}
                     </td>
-                    <td className={`${tdClass} whitespace-nowrap text-center`}>
-                      <Badge variant={statusVariant(txn.status)}>{txn.status}</Badge>
-                    </td>
+                    <td className={`${tdClass} whitespace-nowrap text-center`}>{statusCell(txn)}</td>
                     <td className={`${tdClass} whitespace-nowrap text-right`}>{rowActions(txn)}</td>
                   </tr>
                 ))
@@ -300,7 +312,7 @@ export default function TransactionTable({
                       {(txn.member?.email || txn.member_email_snapshot) && <p className="truncate text-[13px] text-muted">{txn.member?.email || txn.member_email_snapshot}</p>}
                     </div>
                   </div>
-                  <span className={`shrink-0 font-display text-lg font-medium tabular-nums ${isNegative(txn) ? 'text-negative' : 'text-ink'}`}>
+                  <span className={`shrink-0 font-display text-lg font-medium tabular-nums ${amountClass(txn)}`}>
                     {amountText(txn)}
                   </span>
                 </div>
@@ -311,6 +323,7 @@ export default function TransactionTable({
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <Badge variant={methodVariant(txn.payment_method)}>{getPaymentMethodLabel(txn.payment_method)}</Badge>
                     <Badge variant={statusVariant(txn.status)}>{txn.status}</Badge>
+                    {txn.status === 'Voided' && txn.void_reason && <span className="text-[12px] normal-case text-muted">{txn.void_reason}</span>}
                   </div>
                 </div>
                 <div className="mt-3 flex justify-end border-t border-line pt-3">{rowActions(txn, true)}</div>

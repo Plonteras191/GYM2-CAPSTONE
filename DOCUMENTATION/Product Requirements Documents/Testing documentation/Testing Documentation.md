@@ -144,8 +144,8 @@ $$\text{Overall Satisfaction Score (\%)} = \left( \frac{\sum \text{Earned Points
 
 | Test Case ID | Test Scenario | Steps / Inputs | Expected Result | Pass/Fail Criteria | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **TC-GES-01** | AI Squat Repetition Counting | Member executes 10 squats in front of workout floor camera. | MediaPipe tracks knee joint flexion; counter increments `1/10` to `10/10`. | Reps accurate; task status updated to `verified_ai`. | **PASS** |
-| **TC-GES-02** | AI Bicep Curl Rep Counting | Member executes 10 bicep curls. | MediaPipe tracks elbow flexion angle transitions; rep counter increments. | Accurate rep count logged in `workout_logs`. | **PASS** |
+| **TC-GES-01** | AI Goblet Squat Repetition Counting | Member executes 10 goblet squats in front of workout floor camera. | MediaPipe tracks knee joint flexion; counter increments `1/10` to `10/10`. | Reps accurate; task status updated to `verified_ai`. | **To be re-tested** |
+| **TC-GES-02** | AI Dumbbell Hammer Curl Rep Counting | Member executes 10 hammer curls. | MediaPipe tracks elbow flexion angle transitions; rep counter increments. | Accurate rep count logged in `workout_logs`. | **To be re-tested** |
 | **TC-GES-03** | Manual Verification Override | Coach clicks *Manual Override* for obscured workout task. | System requires Coach auth; task updated to `verified_manual`. | Task marked verified with `verified_manual` status. | **PASS** |
 
 ---

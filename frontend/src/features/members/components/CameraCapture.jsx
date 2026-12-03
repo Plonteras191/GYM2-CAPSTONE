@@ -49,7 +49,7 @@ export default function CameraCapture({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h4 className="text-[15px] font-medium text-ink">Face for camera check-in</h4>
-          <p className="mt-0.5 text-[13px] text-muted">{total} photos so the camera can recognise the member.</p>
+          <p className="mt-0.5 text-[13px] text-muted">{total} photos so the camera can recognize the member.</p>
         </div>
         {hasExistingEnrollment || isComplete
           ? <Badge variant="success" dot>{hasExistingEnrollment ? 'Saved' : 'Done'}</Badge>

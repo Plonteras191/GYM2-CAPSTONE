@@ -3,7 +3,7 @@ import { FiAlertTriangle, FiChevronDown, FiChevronUp } from 'react-icons/fi';
 import { aiEngineFetch } from '../../utils/aiEngine';
 
 // Enrollment problems found by the AI engine (Gesture Engine/gallery_health.py):
-// members the camera cannot recognise, duplicate records, and look-alikes.
+// members the camera cannot recognize, duplicate records, and look-alikes.
 // Hidden when there is nothing to fix or the engine is offline.
 const REFRESH_MS = 60000;
 
@@ -30,7 +30,7 @@ export default function GalleryHealthBanner() {
 
   if (!report?.ready) return null;
   const lines = [
-    ...report.unrecognizable.map(m => `${m.name} cannot be recognised: ${m.status === 'missing' ? 'face photo missing' : 'no usable face in the photos'}. Re-enroll their face.`),
+    ...report.unrecognizable.map(m => `${m.name} cannot be recognized: ${m.status === 'missing' ? 'face photo missing' : 'no usable face in the photos'}. Re-enroll their face.`),
     ...report.duplicate_names.map(d => `"${d.name}" has ${d.member_ids.length} member records (${d.member_ids.map(id => `#${id}`).join(', ')}). Delete the extra one so check-ins go to the right record.`),
     ...report.look_alikes.filter(p => p.level === 'likely_confused').map(p => `${p.members[0].name} and ${p.members[1].name} look very alike to the camera. Re-enroll both in good light.`),
   ];

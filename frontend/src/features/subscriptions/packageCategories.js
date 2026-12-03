@@ -1,5 +1,8 @@
 import { toBrandColor } from '../../utils/brandColor';
 
+/** Walk-in packages are one-time visits: they are sold, not subscribed to. The kind decides, as on the server. */
+export const isWalkInPackage = (plan) => plan?.category === 'walk_in';
+
 export const getPackageCategoryLabel = (plan) => {
   if (plan?.category === 'with_coach') return 'With Coach Subscription';
   if (plan?.category === 'walk_in') return 'Walk-In';
@@ -28,9 +31,7 @@ export const getActivePackageCategoryOptions = (plans, subscriptions, today) => 
   const allPlans = (plans.length > 0
     ? plans
     : subscriptions.map(sub => sub.plan || { name: sub.plan_type, category: 'normal' }))
-    .filter(plan => plan.category !== 'walk_in'
-      && !String(plan.name || '').toLowerCase().includes('walk')
-      && !String(plan.name || '').toLowerCase().includes('daily'));
+    .filter(plan => !isWalkInPackage(plan));
 
   return getPackageCategoryOptions(allPlans).map(category => {
     const categoryPlan = allPlans.find(plan => plan.name === category.value);
@@ -57,17 +58,42 @@ export const getCoachEventCategoryOptions = (categories, events, today) => (
   }))
 );
 
-export const getSubscriptionFilterGroup = (subscription, plans) => {
-  const planName = (subscription?.plan_type || '').trim();
-  const plan = plans.find(item => item.name?.trim().toLowerCase() === planName.toLowerCase());
-  const category = plan?.category;
+const FILTER_GROUPS = ['Annual', 'Monthly', 'With Coach', 'Other'];
 
-  if (category === 'with_coach' || planName.toLowerCase().includes('with coach')) return 'With Coach';
+/**
+ * The package filter's choices: one for each kind of package in the price list.
+ * A kind with no package left still shows while a subscription of it is listed.
+ * Walk-in packages are sold, not subscribed to, so they are left out.
+ */
+export const getPackageFilterGroups = (plans, subscriptions) => {
+  const groups = new Set([
+    ...plans
+      .filter(plan => !isWalkInPackage(plan))
+      .map(plan => getSubscriptionFilterGroup({ plan_id: plan.id, plan_type: plan.name }, plans)),
+    ...subscriptions.map(sub => getSubscriptionFilterGroup(sub, plans)),
+  ]);
+  return FILTER_GROUPS.filter(group => groups.has(group));
+};
+
+/** The package of a subscription: by id, or by name for older records without one. */
+export const getSubscriptionPlan = (subscription, plans) => {
+  if (subscription?.plan_id) {
+    const plan = plans.find(item => String(item.id) === String(subscription.plan_id));
+    if (plan) return plan;
+  }
+  const name = String(subscription?.plan_type || '').trim().toLowerCase();
+  return subscription?.plan || plans.find(item => item.name?.trim().toLowerCase() === name) || null;
+};
+
+export const getSubscriptionFilterGroup = (subscription, plans) => {
+  const plan = getSubscriptionPlan(subscription, plans);
+  const names = `${plan?.name || ''} ${subscription?.plan_type || ''}`.toLowerCase();
+
+  if (plan ? plan.category === 'with_coach' || names.includes('with coach') : names.includes('with coach')) return 'With Coach';
 
   const duration = Number(plan?.duration_days);
-  const normalizedName = planName.toLowerCase();
-  if (normalizedName.includes('annual') || duration >= 330) return 'Annual';
-  if (normalizedName.includes('monthly') || (duration >= 28 && duration <= 31)) return 'Monthly';
+  if (names.includes('annual') || duration >= 330) return 'Annual';
+  if (names.includes('monthly') || (duration >= 28 && duration <= 31)) return 'Monthly';
 
   return 'Other';
 };

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { FiPlus, FiEdit2, FiTrash2, FiList, FiLoader, FiAlertCircle, FiSearch, FiX, FiCheckSquare, FiRefreshCw, FiArrowRight, FiPause, FiPlay } from 'react-icons/fi';
+import { FiPlus, FiEdit2, FiTrash2, FiList, FiLoader, FiAlertCircle, FiSearch, FiX, FiCheckSquare, FiRefreshCw, FiArrowRight, FiPause, FiPlay, FiChevronDown } from 'react-icons/fi';
 import Pagination from '../../../components/ui/Pagination';
 import StyledSelect from '../../../components/ui/StyledSelect';
 import SearchInput from '../../../components/ui/SearchInput';
@@ -7,12 +7,14 @@ import SegmentedFilter from '../../../components/ui/SegmentedFilter';
 import Button from '../../../components/ui/Button';
 import Badge from '../../../components/ui/Badge';
 import Avatar from '../../../components/ui/Avatar';
-import IconButton from '../../../components/ui/IconButton';
+import MoreMenu from '../../../components/ui/MoreMenu';
 import TableShell, { Toolbar, TableLoading, CardListLoading, MobileCard } from '../../../components/ui/TableShell';
 import { fieldClass, thClass, tdClass } from '../../../components/ui/field';
-import { getSubscriptionFilterGroup } from '../packageCategories';
+import { getPackageFilterGroups, getSubscriptionFilterGroup } from '../packageCategories';
 import { getPackageCategoryLabel } from '../packageCategories';
-import { isRunningSubscription, pausedDaysLeft } from '../subscriptionPause';
+import { pausedDaysLeft } from '../subscriptionPause';
+import { isRunningSubscription } from '../subscriptionStatus';
+import { formatShortDay as shortDay, parseDay } from '../../../utils/dateFormat';
 import { getMediaUrl } from '../../../utils/mediaUrl';
 import { useNavigate } from 'react-router-dom';
 
@@ -27,10 +29,6 @@ const getDaysRemaining = (endDate) => {
 };
 
 /* ── Display-only helpers ── */
-const parseDay = (value) => {
-  const [y, m, d] = String(value || '').slice(0, 10).split('-').map(Number);
-  return y && m && d ? new Date(y, m - 1, d) : null;
-};
 const formatDay = (value) => parseDay(value)?.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) || value || '—';
 
 /** Share of the membership already used, 0 to 1 (measured up to `at`, or today). */
@@ -42,6 +40,27 @@ const progressOf = (start, end, at = null) => {
   const today = parseDay(at) || new Date(now.getFullYear(), now.getMonth(), now.getDate());
   return Math.min(1, Math.max(0, (today - a) / (b - a)));
 };
+
+/** The status in plain words. */
+function StatusBadge({ sub }) {
+  if (sub.status === 'Paused') {
+    return <Badge variant="warning"><FiPause size={11} aria-hidden="true" />Paused</Badge>;
+  }
+  if (sub.status === 'Active') {
+    const today = new Date();
+    const start = parseDay(sub.start_date);
+    if (start && start > new Date(today.getFullYear(), today.getMonth(), today.getDate())) {
+      return <Badge variant="info" dot>Starts {shortDay(sub.start_date)}</Badge>;
+    }
+    const days = getDaysRemaining(sub.end_date);
+    if (days !== null && days <= 7) {
+      return <Badge variant="danger" dot>{days <= 0 ? 'Ends today' : days === 1 ? 'Ends tomorrow' : `Ends in ${days} days`}</Badge>;
+    }
+    return <Badge variant="success" dot>Running</Badge>;
+  }
+  if (sub.status === 'Expired') return <Badge variant="danger" dot>Expired</Badge>;
+  return <Badge variant="default" dot>{sub.status || 'Unknown'}</Badge>;
+}
 
 const memberNameOf = (sub) => (sub.member ? `${sub.member.first_name} ${sub.member.last_name}` : sub.member_name_snapshot || 'Unknown Member');
 
@@ -104,7 +123,7 @@ function NoResults({ isFiltered, searchTerm, onClear, onAdd }) {
       </span>
       <div>
         <p className="text-[15px] font-medium text-ink">
-          {isFiltered ? (searchTerm.trim() ? `No subscriptions match “${searchTerm.trim()}”` : 'No subscriptions with these filters') : 'No subscriptions yet'}
+          {isFiltered ? (searchTerm.trim() ? `No members match “${searchTerm.trim()}”` : 'No members with these filters') : 'No subscriptions yet'}
         </p>
         <p className="mx-auto mt-1 max-w-sm text-[13px] text-muted">
           {isFiltered ? 'Try another name or member ID, or clear the filters.' : 'Members you subscribe to a package will be listed here.'}
@@ -125,7 +144,7 @@ export default function SubscriptionsTable({
   setSearchTerm,
   filterStatus,
   setFilterStatus,
-  filterPlan,
+  filterPlan: chosenPlan,
   setFilterPlan,
   deletingId,
   onAddSubscription,
@@ -138,8 +157,13 @@ export default function SubscriptionsTable({
   onOpenTrainingPlan
 }) {
   const navigate = useNavigate();
-  const filteredSubs = subscriptions.filter(sub => {
-    const memberName = sub.member ? `${sub.member.first_name} ${sub.member.last_name}`.toLowerCase() : '';
+  const packageGroups = getPackageFilterGroups(plans, subscriptions);
+  // A choice that is gone (its package was deleted) falls back to all packages.
+  const filterPlan = packageGroups.includes(chosenPlan) ? chosenPlan : 'All';
+  // A member has one subscription record; its ended periods are its history.
+  const groups = subscriptions.map(sub => ({ current: sub, earlier: sub.periods || [] }));
+  const filteredGroups = groups.filter(({ current: sub }) => {
+    const memberName = memberNameOf(sub).toLowerCase();
     const memberId = String(sub.member?.id ?? sub.member_id ?? '');
     const normalizedSearch = searchTerm.trim().toLowerCase();
     const matchesSearch = memberName.includes(normalizedSearch) || memberId.includes(normalizedSearch);
@@ -147,24 +171,27 @@ export default function SubscriptionsTable({
     const matchesPlan = filterPlan === 'All' || getSubscriptionFilterGroup(sub, plans) === filterPlan;
     return matchesSearch && matchesStatus && matchesPlan;
   });
+  const [openHistory, setOpenHistory] = useState({});
+  const toggleHistory = (id) => setOpenHistory(previous => ({ ...previous, [id]: !previous[id] }));
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
   useEffect(() => { setCurrentPage(1); }, [searchTerm, filterStatus, filterPlan]);
-  const totalPages = Math.ceil(filteredSubs.length / itemsPerPage);
+  const totalPages = Math.ceil(filteredGroups.length / itemsPerPage);
   const indexOfFirstItem = (currentPage - 1) * itemsPerPage;
-  const currentSubs = filteredSubs.slice(indexOfFirstItem, indexOfFirstItem + itemsPerPage);
+  const pageGroups = filteredGroups.slice(indexOfFirstItem, indexOfFirstItem + itemsPerPage);
   useEffect(() => {
     setCurrentPage(page => Math.max(1, Math.min(page, totalPages || 1)));
   }, [totalPages]);
 
   /* ── Display-only ── */
+  const currents = groups.map(group => group.current);
   const counts = {
-    All: subscriptions.length,
-    Active: subscriptions.filter(sub => sub.status === 'Active').length,
-    Paused: subscriptions.filter(sub => sub.status === 'Paused').length,
-    Expired: subscriptions.filter(sub => sub.status === 'Expired').length,
-    Cancelled: subscriptions.filter(sub => sub.status === 'Cancelled').length,
+    All: currents.length,
+    Active: currents.filter(sub => sub.status === 'Active').length,
+    Paused: currents.filter(sub => sub.status === 'Paused').length,
+    Expired: currents.filter(sub => sub.status === 'Expired').length,
+    Cancelled: currents.filter(sub => sub.status === 'Cancelled').length,
   };
   const statusOptions = [
     { value: 'All', label: 'All', count: counts.All },
@@ -174,19 +201,8 @@ export default function SubscriptionsTable({
     // Only shown when there is one, so it does not add noise.
     ...(counts.Cancelled > 0 ? [{ value: 'Cancelled', label: 'Cancelled', count: counts.Cancelled, dot: 'bg-line-strong' }] : []),
   ];
-  // Package groups that actually exist, instead of a fixed Annual / Monthly / With Coach list.
-  const presentPackageGroups = ['Annual', 'Monthly', 'With Coach', 'Other'].filter(group =>
-    subscriptions.some(sub => getSubscriptionFilterGroup(sub, plans) === group)
-  );
   const isFiltered = searchTerm.trim() !== '' || filterStatus !== 'All' || filterPlan !== 'All';
   const clearFilters = () => { setSearchTerm(''); setFilterStatus('All'); setFilterPlan('All'); };
-
-  const getStatusBadge = (status) => (
-    status === 'Active' ? <Badge variant="success" dot>Active</Badge>
-      : status === 'Paused' ? <Badge variant="warning"><FiPause size={11} aria-hidden="true" />Paused</Badge>
-        : status === 'Expired' ? <Badge variant="danger" dot>Expired</Badge>
-          : <Badge variant="default" dot>{status || 'Unknown'}</Badge>
-  );
 
   // Renew is the main action once a subscription has ended or is about to.
   const isDue = (sub) => {
@@ -194,59 +210,110 @@ export default function SubscriptionsTable({
     return sub.status !== 'Active' || (days !== null && days <= 7);
   };
 
-  const rowActions = (sub, withLabels = false) => (sub.status === 'Paused' ? (
-    // Paused: the only next step is to resume it (or delete it).
-    <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-      {sub.member && (
-        <Button
-          size="sm"
-          icon={pausingId === sub.id ? <FiLoader size={14} className="animate-spin" /> : <FiPlay size={14} />}
-          onClick={() => onResumeSubscription(sub)}
-          disabled={pausingId === sub.id}
-          aria-label={`Resume subscription of ${memberNameOf(sub)}`}
-          title="Resume: the days spent paused are added to the end date"
-        >
-          Resume
-        </Button>
-      )}
-      <IconButton tone="danger" label={`Delete subscription of ${memberNameOf(sub)}`} icon={deletingId === sub.id ? <FiLoader size={15} className="animate-spin" /> : <FiTrash2 size={15} />} onClick={() => onDeleteSubscription(sub.id)} disabled={deletingId === sub.id}>{withLabels && 'Delete'}</IconButton>
-    </div>
-  ) : (
-    <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-      {sub.member && isRunningSubscription(sub) && (
-        <IconButton
-          tone="warn"
-          label={`Pause subscription of ${memberNameOf(sub)}`}
-          icon={pausingId === sub.id ? <FiLoader size={15} className="animate-spin" /> : <FiPause size={15} />}
-          onClick={() => onPauseSubscription(sub)}
-          disabled={pausingId === sub.id}
-        >
-          Pause
-        </IconButton>
-      )}
-      {sub.member && (
-        <Button
-          size="sm"
-          variant={isDue(sub) ? 'primary' : 'outline'}
-          icon={<FiRefreshCw size={14} />}
-          onClick={() => onRenewSubscription(sub)}
-          aria-label={`Renew subscription of ${memberNameOf(sub)}`}
-          title={sub.status === 'Active' ? 'Extend this subscription' : 'Start a new subscription'}
-        >
-          Renew
-        </Button>
-      )}
-      <IconButton tone="warn" label={`Edit subscription of ${memberNameOf(sub)}`} icon={<FiEdit2 size={15} />} onClick={() => onEditSubscription(sub)} disabled={deletingId === sub.id}>{withLabels && 'Edit'}</IconButton>
-      <IconButton tone="danger" label={`Delete subscription of ${memberNameOf(sub)}`} icon={deletingId === sub.id ? <FiLoader size={15} className="animate-spin" /> : <FiTrash2 size={15} />} onClick={() => onDeleteSubscription(sub.id)} disabled={deletingId === sub.id}>{withLabels && 'Delete'}</IconButton>
-    </div>
-  ));
+  const renewHint = (sub) => {
+    if (sub.status !== 'Active') return 'Start a new period from today. Any package can be chosen. The one that ended is kept in History.';
+    const plan = plans.find(item => String(item.id) === String(sub.plan_id));
+    return `Add ${Number(plan?.duration_days) || 30} more days after ${shortDay(sub.end_date)}.`;
+  };
+
+  /** One main button (the next step), Pause beside it, and "More" for Edit and Delete. */
+  const rowActions = (sub) => {
+    const name = memberNameOf(sub);
+    const busy = pausingId === sub.id;
+    const hasHistory = (sub.periods || []).length > 0;
+    const menu = [
+      sub.status !== 'Paused' && sub.status !== 'Cancelled' && {
+        label: 'Edit',
+        hint: 'Fix the payment method or reference number, or upgrade to a higher package.',
+        icon: FiEdit2,
+        onClick: () => onEditSubscription(sub),
+      },
+      {
+        label: 'Delete',
+        hint: hasHistory
+          ? 'Only for a sale recorded by mistake. Goes back to the previous period, and this payment is marked Voided. Not a refund.'
+          : 'Only for a sale recorded by mistake. Its payment is marked Voided. Not a refund.',
+        icon: deletingId === sub.id ? FiLoader : FiTrash2,
+        tone: 'danger',
+        disabled: deletingId === sub.id,
+        onClick: () => onDeleteSubscription(sub.id),
+      },
+    ].filter(Boolean);
+
+    return (
+      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+        {sub.member && sub.status === 'Paused' && (
+          <Button
+            size="sm"
+            icon={busy ? <FiLoader size={14} className="animate-spin" /> : <FiPlay size={14} />}
+            onClick={() => onResumeSubscription(sub)}
+            disabled={busy}
+            aria-label={`Resume subscription of ${name}`}
+            title="Continue the subscription. The days it was paused are added to the end date."
+          >
+            Resume
+          </Button>
+        )}
+        {sub.member && (sub.status === 'Active' || sub.status === 'Expired') && (
+          <Button
+            size="sm"
+            variant={isDue(sub) ? 'primary' : 'outline'}
+            icon={<FiRefreshCw size={14} />}
+            onClick={() => onRenewSubscription(sub)}
+            aria-label={`Renew subscription of ${name}`}
+            title={renewHint(sub)}
+          >
+            Renew
+          </Button>
+        )}
+        {sub.member && isRunningSubscription(sub) && (
+          <Button
+            size="sm"
+            variant="outline"
+            icon={busy ? <FiLoader size={14} className="animate-spin" /> : <FiPause size={14} />}
+            onClick={() => onPauseSubscription(sub)}
+            disabled={busy}
+            aria-label={`Pause subscription of ${name}`}
+            title="Stop the days while the member is away. The days are kept."
+          >
+            Pause
+          </Button>
+        )}
+        <MoreMenu label={`More actions for ${name}`} buttonLabel="More" items={menu} />
+      </div>
+    );
+  };
+
+  /** "History (2) ▾": opens the periods of this subscription that already ended. */  /** "2 earlier ▾": opens the member's older subscriptions. */
+  const historyToggle = ({ current, earlier }) => earlier.length > 0 && (
+    <button
+      type="button"
+      onClick={() => toggleHistory(current.id)}
+      aria-expanded={Boolean(openHistory[current.id])}
+      className="press mt-1 inline-flex items-center gap-1 rounded-md text-[13px] font-medium text-muted hover:text-ink"
+    >
+      History ({earlier.length})
+      <FiChevronDown size={14} aria-hidden="true" className={`transition-transform duration-200 ${openHistory[current.id] ? 'rotate-180' : ''}`} />
+    </button>
+  );
+
+  const earlierLine = (period) => `${period.plan_type} · ${formatDay(period.start_date)} → ${formatDay(period.end_date)}`;
+  const periodBadges = (period) => (
+    <span className="inline-flex items-center gap-1.5">
+      <Badge variant={period.status === 'Cancelled' ? 'default' : 'danger'} dot>{period.status}</Badge>
+      {period.was_upgraded && <Badge variant="info" size="sm">Upgraded</Badge>}
+    </span>
+  );
 
   const memberCell = (sub, size = 'md') => (
     <button type="button" onClick={() => sub.member && navigate('/members', { state: { memberId: sub.member.id } })} className="flex min-w-0 items-center gap-3 rounded-lg text-left">
       <Avatar size={size} src={(sub.member?.profile_pic || sub.member_profile_pic_snapshot) ? getMediaUrl(sub.member?.profile_pic || sub.member_profile_pic_snapshot) : null} name={memberNameOf(sub)} />
       <div className="min-w-0">
         <span className={`block truncate text-[15px] font-medium text-ink${sub.member ? ' link-draw' : ''}`}>{memberNameOf(sub)}</span>
-        {sub.member?.email && <span className="mt-0.5 block truncate text-[13px] normal-case text-muted">{sub.member.email}</span>}
+        <span className="mt-0.5 block truncate text-[13px] normal-case text-muted">
+          <span className="font-mono text-ink-2">#{sub.member?.id ?? sub.member_id ?? '-'}</span>
+          {sub.member?.email && <> · {sub.member.email}</>}
+        </span>
       </div>
     </button>
   );
@@ -290,7 +357,7 @@ export default function SubscriptionsTable({
         <div className="w-full min-w-0 lg:w-48">
           <StyledSelect value={filterPlan} onChange={(e) => setFilterPlan(e.target.value)} aria-label="Filter subscriptions by package" className={fieldClass}>
             <option value="All">All packages</option>
-            {presentPackageGroups.map(group => <option key={group} value={group}>{group}</option>)}
+            {packageGroups.map(group => <option key={group} value={group}>{group}</option>)}
           </StyledSelect>
         </div>
         <Button onClick={onAddSubscription} icon={<FiPlus size={18} strokeWidth={2.5} />} className="w-full shrink-0 whitespace-nowrap lg:w-auto">
@@ -300,12 +367,12 @@ export default function SubscriptionsTable({
 
       <TableShell
         index={3}
-        title={isFiltered ? 'Matching subscriptions' : 'All subscriptions'}
+        title={isFiltered ? 'Matching members' : 'Members with a subscription'}
         icon={FiList}
-        count={filteredSubs.length}
+        count={filteredGroups.length}
         action={isFiltered && !isLoading && (
           <div className="flex items-center gap-3 text-[13px]">
-            <span className="text-muted">Showing {filteredSubs.length.toLocaleString()} of {subscriptions.length.toLocaleString()}</span>
+            <span className="text-muted">Showing {filteredGroups.length.toLocaleString()} of {groups.length.toLocaleString()}</span>
             <button type="button" onClick={clearFilters} className="press inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 font-semibold text-ink-2 hover:bg-hover hover:text-ink">
               <FiX size={14} aria-hidden="true" /> Clear filters
             </button>
@@ -315,39 +382,48 @@ export default function SubscriptionsTable({
         <div className="hidden overflow-hidden xl:block">
           <table className="w-full min-w-0 table-fixed border-collapse text-left align-middle">
             <colgroup>
-              <col className="w-[7%]" />
-              <col className="w-[19%]" />
+              <col className="w-[22%]" />
               <col className="w-[16%]" />
-              <col className="w-[19%]" />
-              <col className="w-[9%]" />
-              <col className="w-[30%]" />
+              <col className="w-[20%]" />
+              <col className="w-[13%]" />
+              <col className="w-[29%]" />
             </colgroup>
             <thead>
               <tr className="border-b border-line">
-                <th className={`${thClass} whitespace-nowrap`}>Member ID</th>
                 <th className={thClass}>Member</th>
                 <th className={thClass}>Package</th>
                 <th className={thClass}>Duration</th>
                 <th className={thClass}>Status</th>
-                <th className={`${thClass} text-right`}>Actions</th>
+                <th className={`${thClass} text-right`}>Next step</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {isLoading ? (
-                <TableLoading colSpan={6} />
-              ) : currentSubs.length === 0 ? (
-                <tr><td colSpan={6}><NoResults isFiltered={isFiltered} searchTerm={searchTerm} onClear={clearFilters} onAdd={onAddSubscription} /></td></tr>
+                <TableLoading colSpan={5} />
+              ) : pageGroups.length === 0 ? (
+                <tr><td colSpan={5}><NoResults isFiltered={isFiltered} searchTerm={searchTerm} onClear={clearFilters} onAdd={onAddSubscription} /></td></tr>
               ) : (
-                currentSubs.map((sub, i) => (
-                  <tr key={sub.id} className="rise transition-colors duration-150 hover:bg-hover" style={{ '--i': Math.min(i, 8) * 0.5 + 3 }}>
-                    <td className={`${tdClass} font-mono text-[13px] text-muted`}>{sub.member?.id ?? sub.member_id ?? '-'}</td>
-                    <td className={`${tdClass} overflow-hidden`}>{memberCell(sub)}</td>
-                    <td className={`${tdClass} overflow-hidden`}>{packageCell(sub)}</td>
-                    <td className={`${tdClass} overflow-hidden`}><Duration sub={sub} /></td>
-                    <td className={`${tdClass} whitespace-nowrap`}>{getStatusBadge(sub.status)}</td>
-                    <td className={`${tdClass} whitespace-nowrap text-right`}>{rowActions(sub)}</td>
-                  </tr>
-                ))
+                pageGroups.map((group, i) => {
+                  const sub = group.current;
+                  return (
+                    <React.Fragment key={sub.id}>
+                      <tr className="rise transition-colors duration-150 hover:bg-hover" style={{ '--i': Math.min(i, 8) * 0.5 + 3 }}>
+                        <td className={`${tdClass} overflow-hidden`}>{memberCell(sub)}{historyToggle(group)}</td>
+                        <td className={`${tdClass} overflow-hidden`}>{packageCell(sub)}</td>
+                        <td className={`${tdClass} overflow-hidden`}><Duration sub={sub} /></td>
+                        <td className={`${tdClass} whitespace-nowrap`}><StatusBadge sub={sub} /></td>
+                        <td className={`${tdClass} whitespace-nowrap text-right`}>{rowActions(sub)}</td>
+                      </tr>
+                      {openHistory[sub.id] && group.earlier.map(period => (
+                        <tr key={`period-${period.id}`} className="bg-field text-[13px]">
+                          <td className="px-4 py-2 pl-[4.25rem] text-muted">Past period</td>
+                          <td colSpan={2} className="px-4 py-2 text-ink-2">{earlierLine(period)}</td>
+                          <td colSpan={2} className="px-4 py-2">{periodBadges(period)}</td>
+                        </tr>
+                      ))}
+                    </React.Fragment>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -356,33 +432,50 @@ export default function SubscriptionsTable({
         <div className="space-y-3 p-3 xl:hidden">
           {isLoading ? (
             <CardListLoading />
-          ) : currentSubs.length === 0 ? (
+          ) : pageGroups.length === 0 ? (
             <NoResults isFiltered={isFiltered} searchTerm={searchTerm} onClear={clearFilters} onAdd={onAddSubscription} />
-          ) : currentSubs.map((sub, i) => (
-            <MobileCard key={sub.id} index={i}>
-              <div className="flex items-start justify-between gap-3">
-                {memberCell(sub, 'lg')}
-                {getStatusBadge(sub.status)}
-              </div>
-              <div className="mt-3 grid gap-3 border-t border-line pt-3 sm:grid-cols-2">
-                {packageCell(sub)}
-                <Duration sub={sub} />
-              </div>
-              <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3">
-                <span className="text-[13px] text-muted">Member ID <span className="font-mono text-ink-2">{sub.member?.id ?? sub.member_id ?? '-'}</span></span>
-                {rowActions(sub, true)}
-              </div>
-            </MobileCard>
-          ))}
+          ) : pageGroups.map((group, i) => {
+            const sub = group.current;
+            return (
+              <MobileCard key={sub.id} index={i}>
+                <div className="flex items-start justify-between gap-3">
+                  {memberCell(sub, 'lg')}
+                  <StatusBadge sub={sub} />
+                </div>
+                <div className="mt-3 grid gap-3 border-t border-line pt-3 sm:grid-cols-2">
+                  {packageCell(sub)}
+                  <Duration sub={sub} />
+                </div>
+                <div className="mt-3 flex flex-wrap items-center justify-end gap-3 border-t border-line pt-3">
+                  {rowActions(sub)}
+                </div>
+                {group.earlier.length > 0 && (
+                  <div className="mt-2 border-t border-line pt-2">
+                    {historyToggle(group)}
+                    {openHistory[sub.id] && (
+                      <ul className="mt-2 space-y-2">
+                        {group.earlier.map(period => (
+                          <li key={`period-${period.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-field px-3 py-2 text-[13px] text-ink-2">
+                            <span className="min-w-0">{earlierLine(period)}</span>
+                            {periodBadges(period)}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </MobileCard>
+            );
+          })}
         </div>
 
         <Pagination
           currentPage={currentPage}
           totalPages={totalPages}
           onPageChange={setCurrentPage}
-          totalItems={filteredSubs.length}
+          totalItems={filteredGroups.length}
           itemsPerPage={itemsPerPage}
-          itemsLabel="subscriptions"
+          itemsLabel="members"
         />
       </TableShell>
     </div>

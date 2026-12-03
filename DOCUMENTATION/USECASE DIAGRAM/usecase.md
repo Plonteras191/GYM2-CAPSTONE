@@ -391,7 +391,7 @@ flowchart LR
         Pose(["Detect Body Pose"])
         Link(["Link Pose to<br/>Recognized Member"])
         Classify(["Classify Exercise"])
-        Count(["Count Repetitions<br/>(squat, push-up, curl, sit-up)"])
+        Count(["Count Repetitions<br/>(Training Plan exercises)"])
         Progress(["Send Repetition Progress<br/>to Laravel API"])
         Verify(["Send Workout Verification<br/>to Laravel API"])
 
@@ -421,7 +421,7 @@ flowchart LR
 2. **Extend relationships (optional behaviors):**
    * Send Attendance extends Match: only when a face is matched (and confirmed by several agreeing checks).
    * Save and Retry Attendance extends Send Attendance: only when Laravel is unreachable; the check-in is kept in a file and re-sent every 30 seconds with its real time.
-   * Count Repetitions extends Classify Exercise: only for squat, push-up, curl and sit-up once the assigned exercise is confirmed.
+   * Count Repetitions extends Classify Exercise: only for the counted exercises once the assigned exercise is confirmed.
    * Send Repetition Progress extends Count Repetitions: every few seconds while a member works.
    * Send Workout Verification extends Classify Exercise: when the assigned exercise is confirmed (or, for counted exercises, when the target sets × reps is reached).
 3. **System exclusions:**
@@ -470,7 +470,7 @@ flowchart LR
 * **Main Flow:**
   1. The member exercises in view of the camera; the engine detects body landmarks (MediaPipe pose) and links them to the recognized face.
   2. The classifier (`workout_model.pkl`) predicts the exercise from the landmarks. The assigned exercise is confirmed when at least 5 of the last 7 predictions agree with at least 70% confidence.
-  3. For **squat, push-up, curl and sit-up** the engine measures the knee, elbow or hip angle and counts each full bend-and-straighten as one repetition. The overlay shows `SQUAT REPS: 7 / 30 (SET 1 OF 3)`.
+  3. For the **counted exercises** the engine measures the elbow, shoulder, hip or knee angle and counts each full bend-and-straighten as one repetition. The overlay shows `GOBLET SQUAT REPS: 7 / 30 (SET 1 OF 3)`.
   4. Every few seconds the engine sends the count (`POST /api/ai/log-workout` with `completed=false`); the count is kept per member, so leaving the picture does not reset it.
   5. When sets × reps is reached, the engine sends the final count and the backend marks the task verified by the camera. Other exercises are verified as soon as they are recognized.
 * **Alternative Flows:**
@@ -511,7 +511,7 @@ flowchart LR
         Logged -.->|"«extend» face matched"| Recog
         Reactivated -.->|"«extend» member was Inactive"| Logged
         Exercise -.->|"«include»"| ExRecog
-        Counted -.->|"«extend» squat, push-up, curl or sit-up"| ExRecog
+        Counted -.->|"«extend» counted exercise"| ExRecog
         Verified -.->|"«extend» assigned exercise confirmed"| ExRecog
     end
 
@@ -528,7 +528,7 @@ flowchart LR
 #### A. Narrative Explanation of Relationships
 
 1. **Include relationships:** Pose for Face Capture includes Consent to Face Enrollment (a face is not saved without consent). Face the Camera includes Be Recognized by Face. Perform Assigned Exercise includes Exercise Recognized.
-2. **Extend relationships:** Attendance Logged extends Be Recognized (only when a face is matched); Profile Set Back to Active extends Attendance Logged (only when the member was Inactive); Repetitions Counted extends Exercise Recognized (only for squat, push-up, curl and sit-up); Task Marked as Verified extends Exercise Recognized (when the assigned exercise is confirmed).
+2. **Extend relationships:** Attendance Logged extends Be Recognized (only when a face is matched); Profile Set Back to Active extends Attendance Logged (only when the member was Inactive); Repetitions Counted extends Exercise Recognized (only for the counted exercises); Task Marked as Verified extends Exercise Recognized (when the assigned exercise is confirmed).
 3. **System exclusions for members:** no web login, no mobile application and no online payment. Members are served by the camera and the admin.
 
 ---
@@ -584,6 +584,6 @@ flowchart LR
 * **Main Flow:**
   1. The admin tells the member the exercise to do.
   2. The member stands where the whole body is visible and exercises at a natural pace.
-  3. For squat, push-up, curl or sit-up the repetitions are counted on the monitor; when the target sets × reps is reached the task is marked verified.
+  3. For the counted exercises the repetitions are counted on the monitor; when the target sets × reps is reached the task is marked verified.
 * **Alternative Flows:** *2a. Body not fully visible or too dark:* the monitor says so; the member repositions. *3a. The camera cannot check the exercise:* the coach verifies it by hand.
 * **Postconditions:** The workout is recorded with the repetitions counted.

@@ -29,7 +29,7 @@ Before installing the backend, ensure the host system satisfies the following ru
 ### Step 1: Open Terminal & Navigate to Project Directory
 Launch PowerShell or Terminal and navigate to the backend folder:
 ```bash
-cd c:\CLIENT\GYM\GYM2-CAPSTONE\backend
+cd C:\gym2\backend
 ```
 
 ---
@@ -67,7 +67,7 @@ composer install
    DB_CONNECTION=mysql
    DB_HOST=127.0.0.1
    DB_PORT=3306
-   DB_DATABASE=gym_management
+   DB_DATABASE=alpha_gym
    DB_USERNAME=root
    DB_PASSWORD=
 
@@ -90,7 +90,7 @@ php artisan key:generate
 1. Ensure MySQL Server is running (e.g., via XAMPP, WampServer, or MySQL Windows Service).
 2. Create the target database if it does not already exist:
    ```sql
-   CREATE DATABASE gym_management CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   CREATE DATABASE alpha_gym CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
    ```
 3. Run all database migration files to build tables (`members`, `attendances`, `memberships`, `transactions`, `plans`, `workout_logs`, `personal_access_tokens`):
    ```bash
@@ -146,6 +146,6 @@ php artisan route:clear
 | Issue / Error Message | Root Cause | Solution |
 | :--- | :--- | :--- |
 | **`SQLSTATE[HY000] [2002] Connection refused`** | MySQL Server service is stopped or port `3306` is blocked. | Start MySQL in XAMPP or Windows Services panel (`net start MySQL`). |
-| **`SQLSTATE[42000]: Unknown database 'gym_management'`** | Target database missing in MySQL. | Run `CREATE DATABASE gym_management;` in MySQL CLI / phpMyAdmin. |
+| **`SQLSTATE[42000]: Unknown database 'alpha_gym'`** | Target database missing in MySQL. | Run `CREATE DATABASE alpha_gym;` in MySQL CLI / phpMyAdmin. |
 | **`No application encryption key has been specified`** | Missing `APP_KEY` in `.env`. | Run `php artisan key:generate`. |
 | **`403 Forbidden / Sanctum Unauthenticated`** | Missing or expired Sanctum bearer token in HTTP header. | Obtain token via `/api/auth/login` and pass `Authorization: Bearer <token>`. |

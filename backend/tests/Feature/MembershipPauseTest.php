@@ -34,10 +34,10 @@ class MembershipPauseTest extends TestCase
         return Plan::create(['name' => 'Monthly', 'price' => 1200, 'duration_days' => 30, 'category' => 'normal']);
     }
 
-    private function member(): Member
+    private function member(string $email = 'ana@example.com'): Member
     {
         return Member::create([
-            'first_name' => 'Ana', 'last_name' => 'Santos', 'email' => 'ana@example.com',
+            'first_name' => 'Ana', 'last_name' => 'Santos', 'email' => $email,
             'phone' => '09170000000', 'plan' => 'Monthly', 'status' => 'Active',
         ]);
     }
@@ -90,11 +90,11 @@ class MembershipPauseTest extends TestCase
 
     public function test_only_a_running_subscription_can_be_paused_and_only_a_paused_one_resumed(): void
     {
-        $member = $this->member();
         $plan = $this->plan();
-        $expired = $this->subscription($member, $plan, '2026-10-01', '2026-10-31', 'Expired');
-        $future = $this->subscription($member, $plan, '2026-12-10', '2027-01-09');
-        $running = $this->subscription($member, $plan);
+        // A member has one subscription, so each case is another member.
+        $expired = $this->subscription($this->member('ended@example.com'), $plan, '2026-10-01', '2026-10-31', 'Expired');
+        $future = $this->subscription($this->member('later@example.com'), $plan, '2026-12-10', '2027-01-09');
+        $running = $this->subscription($this->member(), $plan);
 
         $this->postJson("/api/memberships/{$expired->id}/pause")->assertUnprocessable()->assertJsonValidationErrors('membership');
         $this->postJson("/api/memberships/{$future->id}/pause")->assertUnprocessable()->assertJsonValidationErrors('membership');

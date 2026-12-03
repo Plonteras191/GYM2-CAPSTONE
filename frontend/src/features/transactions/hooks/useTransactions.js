@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import api from '../../../api';
 import logo from '../../../assets/logo.png';
 import { useDataCache } from '../../../context/DataCacheContext';
@@ -8,6 +8,7 @@ import { getPackageDetails } from '../../../utils/packageDisplay';
 import { isValidPackagePrice, sanitizePackagePrice } from '../../../utils/priceInput';
 import { formatNumber } from '../../../utils/numberFormat';
 import { normalizeTransactions } from '../transactionData';
+import { GYM_HOURS, getReceiptDetails } from '../receipt';
 import { getLocalDateString } from '../../../utils/dateFormat';
 
 /** Date choices for the Transactions list. Dates are local (YYYY-MM-DD). */
@@ -54,7 +55,7 @@ export function getDateRange(preset, customStart = '', customEnd = '', now = new
 }
 
 export function useTransactions() {
-  const { getCache, setCache, invalidateCache } = useDataCache();
+  const { getCache, setCache, invalidateCache, invalidateCachePrefix } = useDataCache();
 
   const cachedData = getCache('transactions_data');
   const [transactions, setTransactions] = useState(cachedData?.transactions || []);
@@ -82,6 +83,16 @@ export function useTransactions() {
   const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, title: '', message: '', onConfirm: null });
   const [alertDialog, setAlertDialog] = useState({ isOpen: false, title: '', message: '', type: 'success' });
 
+  // Voiding a payment recorded by mistake (not a refund).
+  const [voidTarget, setVoidTarget] = useState(null);
+  const [isVoiding, setIsVoiding] = useState(false);
+  const [voidError, setVoidError] = useState('');
+  const isVoidingRef = useRef(false);
+  // Stops a double click before the button turns off (state updates a moment later).
+  const isSavingRef = useRef(false);
+
+  // True when the payments could not be loaded (the page shows a message and Retry).
+  const [loadFailed, setLoadFailed] = useState(false);
   const fetchData = useCallback(async (showSpinner = true) => {
     if (showSpinner) setIsLoading(true);
     try {
@@ -100,8 +111,10 @@ export function useTransactions() {
       if (txnResult.status === 'fulfilled') {
         nextCache.transactions = normalizeTransactions(txnResult.value.data);
         setTransactions(nextCache.transactions);
+        setLoadFailed(false);
       } else {
         console.error('Failed to load transactions:', txnResult.reason);
+        setLoadFailed(true);
       }
 
       if (membersResult.status === 'fulfilled') {
@@ -137,12 +150,8 @@ export function useTransactions() {
       setFormData(prev => ({ ...prev, package_id: '', package_name: '', type: '', amount: '', description: '' }));
       return;
     }
-    const normalizedPlanName = selectedPlan.name.toLowerCase();
-    const type = selectedPlan.category === 'walk_in'
-      || normalizedPlanName.includes('walk')
-      || normalizedPlanName.includes('daily')
-      ? 'Walk-In'
-      : 'Subscription';
+    // The package's kind decides, as on the server.
+    const type = selectedPlan.category === 'walk_in' ? 'Walk-In' : 'Subscription';
     setFormData(prev => ({
       ...prev,
       package_id: selectedPlan.id,
@@ -169,11 +178,12 @@ export function useTransactions() {
       setAlertDialog({ isOpen: true, title: 'Select a Package', message: 'Choose a package before recording the transaction.', type: 'error' });
       return;
     }
-    if (!formData.member_id && formData.type !== 'Walk-In') {
-      setAlertDialog({ isOpen: true, title: 'Select a Member', message: 'Choose a member for this transaction.', type: 'error' });
+    if (!isValidPackagePrice(formData.amount)) {
+      setAlertDialog({ isOpen: true, title: 'Check the amount', message: 'Enter an amount of at least ₱1, with up to two decimal places.', type: 'error' });
       return;
     }
-    if (!isValidPackagePrice(formData.amount)) return;
+    if (isSavingRef.current) return;
+    isSavingRef.current = true;
     setIsSaving(true);
     try {
       const transactionFields = Object.fromEntries(
@@ -191,13 +201,15 @@ export function useTransactions() {
       await api.post('/transactions', payload);
       invalidateCache('transactions_data');
       invalidateCache('dashboard');
+      invalidateCachePrefix('reports_');
       await fetchData(false);
       setIsModalOpen(false);
       setAlertDialog({ isOpen: true, title: 'Success', message: 'Transaction recorded successfully!', type: 'success' });
     } catch (error) {
       console.error("Failed to save transaction:", error);
-      setAlertDialog({ isOpen: true, title: 'Error', message: 'Error saving transaction data. Make sure all required fields are filled.', type: 'error' });
+      setAlertDialog({ isOpen: true, title: 'Error', message: error.response?.data?.message || 'Error saving transaction data. Make sure all required fields are filled.', type: 'error' });
     } finally {
+      isSavingRef.current = false;
       setIsSaving(false);
     }
   };
@@ -240,7 +252,7 @@ export function useTransactions() {
       });
 
       downloadCsv(
-        `Transactions_Export_${new Date().toISOString().split('T')[0]}.csv`,
+        `Transactions_Export_${getLocalDateString()}.csv`,
         [headers, ...rows]
       );
     } catch (error) {
@@ -257,123 +269,7 @@ export function useTransactions() {
   };
 
   const handlePrintReceipt = (txn) => {
-    const memberPlan = txn.member?.plan || 'Walk-in';
-    const txnDesc = txn.description || '';
-    const memberId = txn.member?.id ? String(txn.member.id).padStart(4, '0') : 'N/A';
-    const memberName = txn.member
-      ? `${txn.member.first_name} ${txn.member.last_name}`
-      : txn.member_name_snapshot || 'Walk-In Guest';
-
-    const isUpgrade = txn.type === 'Subscription Upgrade';
-    const isSubPayment = ['Subscription Payment', 'Subscription', 'Subscription Upgrade', 'Subscription Renewal'].includes(txn.type);
-
-    // Phase 1: Try to extract the plan from the description first
-    let matchedPlan = plansList.find(p => p.name === txn.package_name_snapshot)
-      || plansList.find(p => txnDesc.toLowerCase().includes(p.name.toLowerCase()));
-
-    // Phase 2: Use the DIRECTLY linked subscription (membership_id FK).
-    // This is the exact subscription this transaction paid for — no ambiguity.
-    const linkedSub = txn.membership || null;
-
-    // Phase 3: Fallback for legacy transactions without membership_id.
-    // Match by member + transaction date falling within the subscription window.
-    const subsCache = getCache('subscriptions_data');
-    const txnDateObj = new Date(txn.transaction_date + 'T00:00:00');
-    const allMemberSubs = (subsCache?.subscriptions || [])
-        .filter(s => s.member_id === txn.member_id);
-
-    // Try to find the subscription whose window contains this transaction's date
-    const matchedByDate = allMemberSubs.find(s => {
-        const start = new Date(s.start_date + 'T00:00:00');
-        const end   = new Date(s.end_date   + 'T00:00:00');
-        return txnDateObj >= start && txnDateObj <= end;
-    });
-
-    // Use linked sub first, then date-matched, then newest as last resort
-    const activeSub = linkedSub || matchedByDate || 
-        allMemberSubs.sort((a, b) => new Date(b.end_date) - new Date(a.end_date))[0];
-
-    // Phase 4: If no plan matched the text description, rely on activeSub
-    if (!matchedPlan && activeSub) {
-        matchedPlan = plansList.find(p => p.name.toLowerCase() === activeSub.plan_type.toLowerCase());
-    }
-    
-    // Phase 5: Extreme Fallback to member profile plan string
-    if (!matchedPlan && memberPlan && !memberPlan.toLowerCase().includes('walk')) {
-        matchedPlan = plansList.find(p => p.name.toLowerCase() === memberPlan.toLowerCase());
-    }
-
-    // Force Walk-In logic completely preventing "Walk-In" bugs for subscription buyers
-    const isWalkIn = txn.type === 'Walk-In'
-      || txn.type === 'Walk-in Guest'
-      || (!isSubPayment && (txn.type === 'Fee' || !txn.member || memberPlan.toLowerCase().includes('walk') || txnDesc.toLowerCase().includes('walk')));
-
-    let membershipPlan = 'Walk-In';
-    if (!isWalkIn) {
-        if (matchedPlan) {
-            membershipPlan = matchedPlan.name;
-        } else if (isSubPayment) {
-            membershipPlan = 'Subscription';
-        } else {
-            membershipPlan = memberPlan === 'Without Coach' ? 'Without Coach (Open Gym)' : memberPlan;
-        }
-    }
-
-    let basePrice = Number(txn.amount);
-    let discountAmount = 0;
-    let itemName = isWalkIn
-      ? 'Walk-In Access'
-      : isUpgrade ? `${matchedPlan?.name || 'Subscription'} Upgrade Balance` : 'Subscription Bill';
-
-    if (isSubPayment && matchedPlan && !isUpgrade) {
-        if (Number(matchedPlan.price) > Number(txn.amount)) {
-            basePrice = Number(matchedPlan.price);
-            discountAmount = basePrice - Number(txn.amount);
-        }
-        itemName = `${matchedPlan.name} Bill`;
-    }
-    if (isUpgrade) {
-        membershipPlan = `${matchedPlan?.name || txn.package_name_snapshot || 'Subscription'} + Upgraded`;
-        basePrice = Number(txn.amount);
-    }
-
-    const now = new Date();
-    const printDate = now.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
-    const printTime = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
-
-    let validThru = 'N/A';
-    if (isWalkIn) {
-        const walkInDate = new Date(txn.transaction_date + 'T00:00:00');
-        const formattedWalkInDate = walkInDate.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
-        validThru = `${formattedWalkInDate} (9:00 AM - 9:30 PM)`;
-    } else if (isSubPayment || matchedPlan) {
-        let subStart = null;
-        let subEnd = null;
-
-        // Use the exact subscription dates this transaction is linked to
-        if (activeSub) {
-            subStart = activeSub.start_date;
-            subEnd = activeSub.end_date;
-        }
-
-        // Fallback: calculate from transaction date + plan duration
-        if (!subStart) subStart = txn.transaction_date;
-        if (!subEnd && matchedPlan) {
-            const startDate = new Date(subStart + 'T00:00:00');
-            const endDate = new Date(startDate);
-            endDate.setDate(startDate.getDate() + parseInt(matchedPlan.duration_days || 0, 10));
-            subEnd = endDate.toISOString().split('T')[0];
-        }
-
-        if (subStart && subEnd) {
-            const sDate = new Date(subStart + 'T00:00:00');
-            const eDate = new Date(subEnd + 'T00:00:00');
-            const startFmt = sDate.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
-            const endFmt = eDate.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
-            validThru = `${startFmt} - ${endFmt} (9:00 AM - 9:30 PM)`;
-        }
-    }
-
+    const receipt = getReceiptDetails(txn);
     const fullLogoUrl = window.location.origin + logo;
 
     // Escape every database value before writing it into the receipt HTML, so a
@@ -386,6 +282,10 @@ export function useTransactions() {
       .replace(/'/g, '&#39;');
 
     const printWindow = window.open('', '', 'width=400,height=600');
+    if (!printWindow) {
+      setAlertDialog({ isOpen: true, title: 'Receipt blocked', message: 'The browser blocked the receipt window. Allow pop-ups for this page, then try again.', type: 'error' });
+      return;
+    }
     printWindow.document.write(`
       <html>
         <head>
@@ -416,19 +316,19 @@ export function useTransactions() {
             <div class="bold" style="font-size: 14px;">MUSCLE BROS.PH FITNESS GYM</div>
             <div>Zone 2a Baluarte, Tagoloan, Misamis Oriental</div>
             <div>0991 448 9942</div>
-            <div>Open Daily 9:00 AM - 9:00 PM</div>
+            <div>Open Daily ${esc(GYM_HOURS)}</div>
           </div>
           <div class="dashed-line"></div>
-          <div class="flex-between"><span>Date: ${esc(printDate)}</span><span>Time: ${esc(printTime)}</span></div>
+          <div class="flex-between"><span>Date: ${esc(receipt.date)}</span>${receipt.time ? `<span>Time: ${esc(receipt.time)}</span>` : ''}</div>
           <div class="dashed-line"></div>
           <div class="left">
-            <div>Name: <span class="bold">${esc(memberName)}</span></div>
-            <div>Member ID: <span class="bold">${esc(memberId)}</span></div>
-            <div>Membership: <span class="bold">${esc(membershipPlan)}</span></div>
+            <div>Name: <span class="bold">${esc(receipt.memberName)}</span></div>
+            <div>Member ID: <span class="bold">${esc(receipt.memberId)}</span></div>
+            <div>Membership: <span class="bold">${esc(receipt.membership)}</span></div>
           </div>
           <div class="dashed-line"></div>
-          <div class="flex-between"><span>${esc(itemName)}:</span><span>&#8369;${formatNumber(basePrice)}</span></div>
-          ${discountAmount > 0 ? `<div class="flex-between" style="font-size: 10px;"><span>Loyalty Discount:</span><span>-&#8369;${formatNumber(discountAmount)}</span></div>` : ''}
+          <div class="flex-between"><span>${esc(receipt.itemName)}:</span><span>&#8369;${formatNumber(receipt.basePrice)}</span></div>
+          ${receipt.discount > 0 ? `<div class="flex-between" style="font-size: 10px;"><span>Loyalty Discount:</span><span>-&#8369;${formatNumber(receipt.discount)}</span></div>` : ''}
           <div class="dashed-line"></div>
           <div class="flex-between"><span>Sub Total:</span><span>&#8369;${formatNumber(txn.amount)}</span></div>
           <div class="dashed-line"></div>
@@ -437,8 +337,9 @@ export function useTransactions() {
           <div class="flex-between"><span>Payment Method:</span><span class="uppercase">${esc(getPaymentMethodLabel(txn.payment_method))}</span></div>
           <div class="flex-between"><span>Receipt Number:</span><span>${esc(txn.transaction_id)}</span></div>
           ${txn.reference_number ? `<div class="flex-between"><span>Ref/Trace:</span><span>${esc(txn.reference_number)}</span></div>` : ''}
+          ${txn.status === 'Voided' ? `<br/><div class="center bold" style="font-size: 14px; border: 2px solid #000; padding: 4px;">VOIDED: NOT A VALID RECEIPT</div><div class="center" style="font-size: 10px;">${esc(txn.void_reason || '')}</div>` : ''}
           <br/>
-          <div class="center"><div>Membership Valid Thru:</div><div class="bold">${esc(validThru)}</div></div>
+          <div class="center"><div>Membership Valid Thru:</div><div class="bold">${esc(receipt.validThru)}</div></div>
           <br/>
           <div class="center" style="margin-top: 8px;">
             <div class="bold uppercase">"BE THE BEST VERSION OF YOURSELF."</div>
@@ -450,12 +351,55 @@ export function useTransactions() {
     printWindow.document.close();
   };
 
-  const totalIncome = transactions.filter(t => Number(t.amount) > 0 && t.status === 'Complete').reduce((sum, t) => sum + Number(t.amount), 0);
+  const incomeIn = ({ start, end }) => transactions
+    .filter(t => {
+      const day = String(t.transaction_date || '').slice(0, 10);
+      return Number(t.amount) > 0 && t.status === 'Complete' && (!start || day >= start) && (!end || day <= end);
+    })
+    .reduce((sum, t) => sum + Number(t.amount), 0);
+  // Same periods as the date filter, so the cards and the filtered list agree.
+  const thisMonth = getDateRange('thisMonth');
+  const todayIncome = incomeIn(getDateRange('today'));
+  const monthIncome = incomeIn(thisMonth);
+  const totalIncome = incomeIn({});
   const paymentCount = transactions.filter(t => t.status === 'Complete').length;
+
+  const handleOpenVoid = (transaction) => { setVoidError(''); setVoidTarget(transaction); };
+  const handleCloseVoid = () => { if (!isVoidingRef.current) setVoidTarget(null); };
+  const handleVoid = async (reason) => {
+    if (!voidTarget || isVoidingRef.current) return;
+    isVoidingRef.current = true;
+    setIsVoiding(true);
+    setVoidError('');
+    try {
+      const response = await api.put(`/transactions/${voidTarget.id}/void`, { reason });
+      invalidateCache('transactions_data');
+      invalidateCache('dashboard');
+      invalidateCachePrefix('reports_');
+      await fetchData(false);
+      setVoidTarget(null);
+      setAlertDialog({ isOpen: true, title: 'Payment voided', message: response.data?.message || 'Payment voided.', type: 'success' });
+    } catch (error) {
+      setVoidError(Object.values(error.response?.data?.errors || {}).flat()[0]
+        || error.response?.data?.message
+        || 'The payment could not be voided. Check your connection and try again.');
+    } finally {
+      isVoidingRef.current = false;
+      setIsVoiding(false);
+    }
+  };
 
   return {
     transactions,
+    loadFailed,
+    fetchData,
     membersList,
+    voidTarget,
+    isVoiding,
+    voidError,
+    handleOpenVoid,
+    handleCloseVoid,
+    handleVoid,
     plansList,
     isLoading,
     searchTerm, setSearchTerm,
@@ -471,6 +415,9 @@ export function useTransactions() {
     confirmDialog, setConfirmDialog,
     alertDialog, setAlertDialog,
     filteredTxns,
+    todayIncome,
+    monthIncome,
+    monthStart: thisMonth.start,
     totalIncome,
     paymentCount,
     handlePlanSelection,

@@ -56,10 +56,13 @@ class ScaledInputTests(unittest.TestCase):
         self.assertIsNone(scaled_model_input(body, TRAIN_TORSO_FALLBACK))
 
     def test_train_torso_from_dataset_and_fallback(self):
-        dataset = os.path.join(ENGINE_DIR, 'datasets', 'custom_workout_dataset.csv')
-        value = load_train_torso(dataset)
-        self.assertGreater(value, 0.05)
-        self.assertLess(value, 0.5)
+        columns = [f'{axis}{i}' for i in range(1, 34) for axis in 'xyzv']
+        row = dict.fromkeys(columns, 0.0)
+        row.update({'y12': 0.1, 'y13': 0.1, 'y24': 0.35, 'y25': 0.35})
+        dataset = os.path.join(tempfile.mkdtemp(), 'recordings.csv')
+        with open(dataset, 'w', newline='') as recordings:
+            recordings.write(','.join(columns) + '\n' + ','.join(str(row[name]) for name in columns) + '\n')
+        self.assertAlmostEqual(load_train_torso(dataset), 0.25)
         missing = os.path.join(tempfile.gettempdir(), 'no_such_dataset.csv')
         self.assertEqual(load_train_torso(missing), TRAIN_TORSO_FALLBACK)
 
@@ -95,13 +98,13 @@ class VisibilityTests(unittest.TestCase):
     def test_legs_hidden_blocks_squat_but_not_curl(self):
         body = standing_body()
         body[[25, 26, 27, 28], 3] = 0.1
-        self.assertFalse(joints_visible_for('SQUAT', body))
-        self.assertTrue(joints_visible_for('CURL', body))
+        self.assertFalse(joints_visible_for('GOBLET SQUAT', body))
+        self.assertTrue(joints_visible_for('DUMBBELL HAMMER CURL', body))
 
     def test_one_side_is_enough(self):
         body = standing_body()
         body[[13, 15], 3] = 0.1  # left arm hidden (side view)
-        self.assertTrue(joints_visible_for('CURL', body))
+        self.assertTrue(joints_visible_for('DUMBBELL HAMMER CURL', body))
 
 
 if __name__ == '__main__':

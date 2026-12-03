@@ -195,14 +195,18 @@ class AttendanceTrackerController extends Controller
         ];
     }
 
-    /** Walk-in and daily passes are not subscriptions (same rule as the Packages calendar). */
+    /**
+     * Walk-in passes are not subscriptions. The package's kind decides; only a
+     * very old record whose package is gone is judged by its name.
+     */
     private function isWalkIn(Membership $membership): bool
     {
-        $name = strtolower((string) ($membership->plan?->name ?: $membership->plan_type));
+        if ($membership->plan) {
+            return $membership->plan->category === 'walk_in';
+        }
+        $name = strtolower((string) $membership->plan_type);
 
-        return $membership->plan?->category === 'walk_in'
-            || str_contains($name, 'walk')
-            || str_contains($name, 'daily');
+        return str_contains($name, 'walk') || str_contains($name, 'daily');
     }
 
     /** Same rule as Membership::scopeActiveWithCoach (plan category, or the saved plan name). */

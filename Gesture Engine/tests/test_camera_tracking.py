@@ -108,24 +108,24 @@ class GeometryTests(unittest.TestCase):
         self.assertIsNone(torso_histogram(shirt_frame((0, 0, 220)), landmarks))
 
     def test_torso_histogram_none_when_lying_or_horizontal(self):
-        self.assertIsNone(torso_histogram(shirt_frame((0, 0, 220)), push_up_landmarks()))
+        self.assertIsNone(torso_histogram(shirt_frame((0, 0, 220)), lying_landmarks()))
 
-    def test_keeps_identity_through_push_ups(self):
+    def test_keeps_identity_while_lying(self):
         # Named standing in a red shirt; the face is then out of view at the
-        # bottom of each push-up, where the "shirt area" is mostly floor.
+        # bottom of each repetition, where the "shirt area" is mostly floor.
         track = {}
         standing = torso_landmarks()
         update_pose_track_identity(track, FACE, now=0.0,
                                    appearance=torso_histogram(shirt_frame((0, 0, 220)), standing))
         floor = np.full((480, 640, 3), (40, 140, 60), dtype=np.uint8)
         for second in range(1, 20):
-            appearance = torso_histogram(floor, push_up_landmarks())
+            appearance = torso_histogram(floor, lying_landmarks())
             name, member_id, _ = update_pose_track_identity(track, None, now=float(second), appearance=appearance)
             self.assertEqual((name, member_id), ('Member One', 42), f"dropped after {second} s")
 
 
-def push_up_landmarks():
-    """Side view of a push-up: shoulders and hips nearly level."""
+def lying_landmarks():
+    """Side view of a lying body: shoulders and hips nearly level."""
     points = [SimpleNamespace(x=0.3, y=0.6, visibility=0.9) for _ in range(33)]
     points[11] = points[12] = SimpleNamespace(x=200 / 640, y=300 / 480, visibility=0.9)
     points[23] = points[24] = SimpleNamespace(x=380 / 640, y=330 / 480, visibility=0.9)

@@ -1,6 +1,6 @@
 # 1. System Process Flow Diagram
 
-[Back to the list of diagrams](../Correct_Diagrams.md)
+[Back to the list of diagrams](README.md)
 
 > **Updated November 17, 2026** to match the system as built: no login PIN, body type and face consent at registration, manual check-in, repetition counting, renewals, the Price list, and four report types.
 
@@ -130,7 +130,7 @@ flowchart TD
     J -- No --> F
     J -- Yes --> K{"More than one pending task<br/>matches this exercise?"}
     K -- Yes --> M
-    K -- No --> P{"Counted exercise?<br/>(squat, push-up, curl, sit-up)"}
+    K -- No --> P{"Counted exercise?"}
     P -- No --> L["Task marked as verified by the camera"]
     P -- Yes --> Q["Count repetitions from the joint angle<br/>and save the progress every few seconds"]
     Q --> R{"Target sets x reps<br/>reached?"}

@@ -4,7 +4,7 @@ The use case diagrams show what each actor can do with the IoT-Based Gym Managem
 
 There are three actors. The **Gym Owner / Coach (Admin)** is the only person who logs in; the owner and the coach share one login (email and password). The admin logs in, views the dashboard and notifications, registers members with body type and face capture (with recorded consent), manages packages and prices, subscribes, upgrades, renews, pauses and resumes members (there are no refunds), keeps a calendar of classes and events, records payments, builds 7-day training plans, verifies tasks by hand, views the attendance and gesture monitors and every subscriber's attendance on the Attendance page, makes manual check-ins, switches the camera, generates four kinds of report, and manages the account.
 
-The **Camera / Gesture Engine** streams live video, loads the enrolled faces and the day's plans, detects and matches faces and sends attendance (saving and retrying when Laravel is unreachable), detects body pose, classifies the exercise, counts repetitions for squat, push-up, curl and sit-up, and sends progress and verification.
+The **Camera / Gesture Engine** streams live video, loads the enrolled faces and the day's plans, detects and matches faces and sends attendance (saving and retrying when Laravel is unreachable), detects body pose, classifies the exercise, counts repetitions for the counted exercises, and sends progress and verification.
 
 The **Gym Member** takes part in person: gives personal details, agrees to face enrollment and poses for the face capture, pays or renews through the admin, faces the entrance camera, and exercises in view of the gesture camera. Members have no web login.
 

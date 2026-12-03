@@ -9,7 +9,7 @@ const defaultForm = {
 };
 
 export function useMembers() {
-  const { getCache, setCache, invalidateCache } = useDataCache();
+  const { getCache, setCache, invalidateCache, invalidateCachePrefix } = useDataCache();
   const [members, setMembers] = useState(() => getCache('members') || []);
   const [isLoading, setIsLoading] = useState(() => !getCache('members'));
   const [searchTerm, setSearchTerm] = useState('');
@@ -59,6 +59,13 @@ export function useMembers() {
     });
   }, [members, searchTerm, filterStatus]);
 
+  /** A member's name and subscription show on these pages too, so they load again. */
+  const refreshOtherPages = () => {
+    ['members', 'dashboard', 'subscriptions_data', 'transactions_data'].forEach(invalidateCache);
+    invalidateCachePrefix('reports_');
+    invalidateCachePrefix('attendance');
+  };
+
   const handleAddMember = () => {
     setFormData(defaultForm);
     setIsEditing(false);
@@ -80,15 +87,14 @@ export function useMembers() {
     setConfirmDialog({
       isOpen: true,
       title: 'Delete Member',
-      message: 'Are you sure you want to completely remove this member? All associated data will be lost.',
+      message: 'Delete this member? Their profile, face photos, notes, training plan and workout records are removed. Payments, subscriptions and attendance are kept under their name, and a running subscription is cancelled. This cannot be undone.',
       onConfirm: async () => {
         setConfirmDialog(prev => ({ ...prev, isOpen: false })); // Explicit dialog kill
         setDeletingId(id);
         try {
           await api.delete(`/members/${id}`);
-          invalidateCache('members');
-          invalidateCache('dashboard');
-          setAlertDialog({ isOpen: true, title: 'Success', message: 'Member successfully deleted.', type: 'success' });
+          refreshOtherPages();
+          setAlertDialog({ isOpen: true, title: 'Success', message: 'Member deleted. Payments, subscriptions and attendance were kept.', type: 'success' });
           loadMembers(false);
         } catch (error) {
           console.error('Failed to delete member:', error);

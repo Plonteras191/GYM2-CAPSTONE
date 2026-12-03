@@ -269,7 +269,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | **Gym Owner / Admin** | Primary Human Actor | Full system access through one shared login: members, packages and subscriptions, payments, reports, training plans, manual verification and manual check-in, and the live camera feeds. The gym owner and the coach use this same account. |
 | **Gym Member** | External Human Participant | Never logs in. Gives personal details and consent, poses for face enrollment, faces the camera for attendance, and performs assigned exercises. |
-| **Gesture Engine (camera)** | Automated Hardware/Software Actor | Reads the video feed, matches faces, extracts MediaPipe pose landmarks, classifies the exercise, counts repetitions for squat, push-up, curl and sit-up, and reports to Laravel. |
+| **Gesture Engine (camera)** | Automated Hardware/Software Actor | Reads the video feed, matches faces, extracts MediaPipe pose landmarks, classifies the exercise, counts repetitions for the counted exercises, and reports to Laravel. |
 
 ---
 
@@ -297,7 +297,7 @@ flowchart TB
 
         subgraph Python_AI ["Python 3.10+ AI Microservice Engine"]
             FLASK_SERVER["Flask Streaming API Server"]
-            FACE_RECOGNITION["Face Recognition Engine (128-d Vector Match, helper processes)"]
+            FACE_RECOGNITION["Face Recognition Engine (YuNet + SFace, helper processes)"]
             MEDIAPIPE_POSE["MediaPipe Pose Estimator (33 Landmarks)"]
             ML_CLASSIFIER["Exercise Classifier (Random Forest, workout_model.pkl)"]
             REP_STATE["Repetition Counter (joint angles)"]
@@ -395,7 +395,7 @@ sequenceDiagram
     Py->>Py: Recognize the face, detect the pose, classify the exercise
     Note over Py: Only members with an active With Coach subscription are tracked
 
-    alt Squat, push-up, curl or sit-up
+    alt Counted exercise
         loop Every few seconds
             Py->>Py: Count repetitions from the joint angle
             Py->>LV: POST /api/ai/log-workout (counted_reps, completed = false)

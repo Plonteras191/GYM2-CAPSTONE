@@ -11,6 +11,7 @@ export default function CoachEventModal({
   eventForm,
   setEventForm,
   eventCategories = [],
+  coachEvents = [],
   isSaving = false,
   isSavingCategory = false,
   onUpdateCategory,
@@ -66,6 +67,13 @@ export default function CoachEventModal({
   const existingCategory = eventCategories.find(category =>
     category.name.toLowerCase() === (eventForm.category || '').trim().toLowerCase()
   );
+  // Events take their shade from their category, so a new shade changes the
+  // category's other events too. Staff are told before they save.
+  const shadeChangesOthers = existingCategory
+    && toBrandColor(eventForm.color || '').toLowerCase() !== toBrandColor(existingCategory.color || '').toLowerCase()
+    ? coachEvents.filter(event => String(event.category_id ?? event.category?.id) === String(existingCategory.id)
+      && String(event.id) !== String(eventForm.id || '')).length
+    : 0;
 
   return (
     <>
@@ -320,13 +328,18 @@ export default function CoachEventModal({
             
             <div className="block">
               <span className={labelClass}>Banner shade</span>
-              <div className="flex h-[42px] items-center rounded-xl border border-line bg-field px-3">
+              <div className="flex min-h-11 items-center rounded-xl border border-line-strong bg-field px-2 py-1.5">
                 <ShadePicker
                   label="Banner shade"
                   value={eventForm.color}
                   onChange={shade => setEventForm({ ...eventForm, color: shade })}
                 />
               </div>
+              {shadeChangesOthers > 0 && (
+                <p role="note" className="mt-1.5 text-xs font-medium text-warn">
+                  The shade belongs to the “{existingCategory.name}” category: {shadeChangesOthers === 1 ? '1 other class or event' : `${shadeChangesOthers} other classes and events`} will change to it too.
+                </p>
+              )}
             </div>
           </div>
 

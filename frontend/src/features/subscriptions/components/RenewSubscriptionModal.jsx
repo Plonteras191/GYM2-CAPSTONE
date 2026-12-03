@@ -4,11 +4,11 @@ import { fieldClass, labelClass } from '../../../components/ui/field';
 import StyledSelect from '../../../components/ui/StyledSelect';
 import { formatNumber } from '../../../utils/numberFormat';
 import { getLocalDateString } from '../../../utils/dateFormat';
-import { addDaysToDateString, formatDateString, getLoyaltyPrice, isRunningSubscription } from '../pricing';
+import { addDaysToDateString, formatDateString, getLoyaltyPrice, loyaltyCountOf } from '../pricing';
+import { isCurrentSubscription } from '../subscriptionStatus';
+import { isWalkInPackage } from '../packageCategories';
 
-const isWalkInPackage = (plan) => plan.category === 'walk_in'
-  || String(plan.name || '').toLowerCase().includes('walk')
-  || String(plan.name || '').toLowerCase().includes('daily');
+
 
 /**
  * Renew a subscription in one step. A running subscription is extended from
@@ -37,7 +37,7 @@ export default function RenewSubscriptionModal({ subscription, subscriptions, pl
   const memberName = subscription.member
     ? `${subscription.member.first_name} ${subscription.member.last_name}`
     : subscription.member_name_snapshot || 'this member';
-  const isRunning = isRunningSubscription(subscription);
+  const isRunning = isCurrentSubscription(subscription);
   const selectablePlans = plans.filter(plan => !isWalkInPackage(plan));
   const selectedPlan = plans.find(plan => String(plan.id) === String(planId));
   const duration = Number(selectedPlan?.duration_days) || 30;
@@ -46,11 +46,10 @@ export default function RenewSubscriptionModal({ subscription, subscriptions, pl
   const periodStart = isRunning ? String(subscription.end_date).slice(0, 10) : today;
   const periodEnd = addDaysToDateString(periodStart, duration);
 
-  // Same loyalty rule as "Subscribe a member": the discount only applies when the
-  // previous subscription has ended.
-  const previousCount = subscriptions.filter(item => String(item.member_id) === String(subscription.member_id)).length;
+  // Same loyalty rule as everywhere: every month already bought counts, so an
+  // early renewal gets the discount too. The server charges the same amount.
   const { price, discount } = selectedPlan
-    ? (isRunning ? { price: Number(selectedPlan.price) || 0, discount: 0 } : getLoyaltyPrice(selectedPlan, previousCount))
+    ? getLoyaltyPrice(selectedPlan, loyaltyCountOf(subscriptions, subscription.member_id))
     : { price: 0, discount: 0 };
 
   const canSave = Boolean(selectedPlan) && Boolean(paymentMethod) && !isSaving;
@@ -121,7 +120,7 @@ export default function RenewSubscriptionModal({ subscription, subscriptions, pl
                 <FiInfo size={15} className="mt-0.5 shrink-0 text-muted" aria-hidden="true" />
                 {isRunning
                   ? 'The subscription is extended from its current end date, so no paid days are lost.'
-                  : 'A new subscription starts today.'}
+                  : 'A new period of the same subscription starts today. The one that ended is kept in its history.'}
               </p>
               <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                 <dt className="text-muted">{isRunning ? 'Extra time starts' : 'Starts'}</dt>

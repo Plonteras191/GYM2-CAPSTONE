@@ -3,9 +3,11 @@ import { useLocation } from 'react-router-dom';
 import { useTransactions } from '../features/transactions/hooks/useTransactions';
 import TransactionStats from '../features/transactions/components/TransactionStats';
 import TransactionTable from '../features/transactions/components/TransactionTable';
+import VoidPaymentModal from '../features/transactions/components/VoidPaymentModal';
 import PrintableTransactionReport from '../features/transactions/components/PrintableTransactionReport';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import AlertDialog from '../components/ui/AlertDialog';
+import LoadErrorBanner from '../components/ui/LoadErrorBanner';
 
 export default function Transactions() {
   const location = useLocation();
@@ -22,10 +24,21 @@ export default function Transactions() {
     confirmDialog, setConfirmDialog,
     alertDialog, setAlertDialog,
     filteredTxns,
+    todayIncome,
+    monthIncome,
+    monthStart,
     totalIncome,
     paymentCount,
     handleExportCSV,
-    handlePrintReceipt
+    handlePrintReceipt,
+    voidTarget,
+    isVoiding,
+    voidError,
+    handleOpenVoid,
+    handleCloseVoid,
+    handleVoid,
+    loadFailed,
+    fetchData
   } = useTransactions();
 
   React.useEffect(() => {
@@ -46,9 +59,15 @@ export default function Transactions() {
 
         {/* Regular UI (Hidden during window.print()) */}
         <div className="space-y-5 print:hidden lg:space-y-6">
+          <LoadErrorBanner show={loadFailed} hasOldData={transactions.length > 0} onRetry={() => fetchData(true)} isRetrying={isLoading} />
+
           <TransactionStats
+            todayIncome={todayIncome}
+            monthIncome={monthIncome}
+            monthStart={monthStart}
             totalIncome={totalIncome}
             paymentCount={paymentCount}
+            isLoading={isLoading && transactions.length === 0}
           />
 
           <TransactionTable
@@ -69,6 +88,15 @@ export default function Transactions() {
             isExporting={isExporting}
             onExportCSV={handleExportCSV}
             onPrintReceipt={handlePrintReceipt}
+            onVoidTransaction={handleOpenVoid}
+          />
+
+          <VoidPaymentModal
+            transaction={voidTarget}
+            isSaving={isVoiding}
+            error={voidError}
+            onClose={handleCloseVoid}
+            onConfirm={handleVoid}
           />
 
           <ConfirmDialog

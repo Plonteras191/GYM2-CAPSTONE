@@ -25,17 +25,24 @@ L_HIP, R_HIP = 23, 24
 L_KNEE, R_KNEE = 25, 26
 L_ANKLE, R_ANKLE = 27, 28
 
-# The camera classes the gym's Training Plan uses: all 17 exercises in the
-# library map to one of these (gestureClassFor in MemberProfileModal.jsx).
-WORKOUT_CLASSES = ('CRUNCH', 'CURL', 'LUNGE', 'MOUNTAIN CLIMBER', 'PUSH UP', 'SIT UP', 'SQUAT')
+# The camera classes: the gym's 11 Training Plan exercises. Same labels as
+# frontend/public/dataset/data/exercises.json and
+# WorkoutController::GESTURE_CLASSES in the backend.
+WORKOUT_CLASSES = (
+    'INCLINE DUMBBELL PRESS', 'FLAT BENCH DUMBBELL PRESS', 'DUMBBELL PULLOVER',
+    'DUMBBELL ROW', 'DUMBBELL ROMANIAN DEADLIFT', 'STANDING OVERHEAD PRESS',
+    'DUMBBELL KICKBACK', 'DUMBBELL HAMMER CURL', 'GOBLET SQUAT',
+    'DUMBBELL LUNGE', 'DUMBBELL LATERAL RAISE',
+)
+# Sides a person is recorded from: the side of the body the camera sees.
+VIEWS = ('FRONT', 'LEFT', 'RIGHT')
 # Recorded "not exercising" frames (standing, walking, resting). Never
 # assigned, so the model can answer "none of the tasks".
 IDLE_LABEL = 'IDLE'
 TRAINING_LABELS = WORKOUT_CLASSES + (IDLE_LABEL,)
 
-# Median torso length (mid-shoulder to mid-hip, normalized image units) of
-# datasets/custom_workout_dataset.csv. Used when the CSV is not available.
-# Rows recorded by scripts/collect_data.py are rescaled to this size.
+# Torso length (mid-shoulder to mid-hip, normalized image units) the rows
+# recorded by scripts/collect_data.py are rescaled to.
 TRAIN_TORSO_FALLBACK = 0.2206
 MIN_VISIBILITY = 0.5
 BODY_JOINTS = list(range(L_SHOULDER, L_ANKLE + 1))
@@ -44,20 +51,19 @@ BODY_JOINTS = list(range(L_SHOULDER, L_ANKLE + 1))
 # enough, since side-on views hide the far side.
 _LEGS = [(L_HIP, R_HIP), (L_KNEE, R_KNEE), (L_ANKLE, R_ANKLE)]
 _ARMS = [(L_SHOULDER, R_SHOULDER), (L_ELBOW, R_ELBOW), (L_WRIST, R_WRIST)]
-_CORE = [(L_SHOULDER, R_SHOULDER), (L_HIP, R_HIP), (L_KNEE, R_KNEE)]
+_HIPS = [(L_HIP, R_HIP)]
 REQUIRED_JOINTS = {
-    'SQUAT': _LEGS,
-    'LUNGE': _LEGS,
-    'HIGH KNEE': _LEGS,
-    'DEADLIFT': _LEGS + [(L_WRIST, R_WRIST)],
-    'BURPEE': _LEGS + [(L_WRIST, R_WRIST)],
-    'MOUNTAIN CLIMBER': _LEGS + [(L_WRIST, R_WRIST)],
-    'CURL': _ARMS,
-    'PUSH UP': _ARMS + [(L_HIP, R_HIP)],
-    'PLANK': _ARMS + [(L_HIP, R_HIP)],
-    'SIT UP': _CORE,
-    'CRUNCH': _CORE,
-    'RUSSIAN TWIST': _CORE,
+    'INCLINE DUMBBELL PRESS': _ARMS + _HIPS,
+    'FLAT BENCH DUMBBELL PRESS': _ARMS + _HIPS,
+    'DUMBBELL PULLOVER': _ARMS + _HIPS,
+    'DUMBBELL ROW': _ARMS + _HIPS,
+    'DUMBBELL ROMANIAN DEADLIFT': [(L_SHOULDER, R_SHOULDER)] + _LEGS,
+    'STANDING OVERHEAD PRESS': _ARMS + _HIPS,
+    'DUMBBELL KICKBACK': _ARMS + _HIPS,
+    'DUMBBELL HAMMER CURL': _ARMS,
+    'GOBLET SQUAT': _LEGS,
+    'DUMBBELL LUNGE': _LEGS,
+    'DUMBBELL LATERAL RAISE': _ARMS + _HIPS,
 }
 
 
@@ -121,6 +127,58 @@ def scaled_model_input(points, train_torso):
     return row.astype(np.float32).reshape(1, -1)
 
 
+# Movement: the model judges the last MOVEMENT_SECONDS, not one still frame.
+# One frame of a lateral raise with the arms down looks like standing (IDLE),
+# and one frame of a flat bench press can look like a pullover; how the joints
+# moved just before tells them apart (tested 2026-12-02 on the gym's own
+# recordings: 51.0% -> 73.0% on people the model never saw).
+MOVEMENT_SECONDS = 1.5
+MOVEMENT_FRAMES = 15  # recordings keep 10 frames a second (AI_MAX_FPS)
+MOVEMENT_JOINTS = (NOSE, L_SHOULDER, R_SHOULDER, L_ELBOW, R_ELBOW, L_WRIST, R_WRIST,
+                   L_HIP, R_HIP, L_KNEE, R_KNEE, L_ANKLE, R_ANKLE)
+FRAME_INPUTS = 33 * 4
+MOVEMENT_INPUTS = len(MOVEMENT_JOINTS) * 3 * 3
+MODEL_INPUTS = FRAME_INPUTS + MOVEMENT_INPUTS
+
+
+def movement_features(rows):
+    """How the main joints moved over `rows`, (n, 132) model rows, oldest first.
+
+    For each joint and axis (x, y, z): the range it covered, how much it
+    moved back and forth (standard deviation), and where it went (last minus
+    first). A single row gives zeros.
+    """
+    window = np.asarray(rows, dtype=np.float32).reshape(len(rows), 33, 4)[:, MOVEMENT_JOINTS, :3]
+    return np.concatenate([
+        (window.max(axis=0) - window.min(axis=0)).ravel(),
+        window.std(axis=0).ravel(),
+        (window[-1] - window[0]).ravel(),
+    ]).astype(np.float32)
+
+
+def model_input_from_rows(rows):
+    """(1, MODEL_INPUTS): the newest row plus the movement over all `rows`."""
+    rows = np.asarray(rows, dtype=np.float32).reshape(len(rows), FRAME_INPUTS)
+    return np.concatenate([rows[-1], movement_features(rows)]).reshape(1, -1)
+
+
+def model_input(window, train_torso, inputs=MODEL_INPUTS):
+    """Model input for the live engine; `window` is the last points, oldest first.
+
+    window: (33, 4) landmark arrays covering about MOVEMENT_SECONDS, the last
+    one being now. inputs: how many the loaded model expects; a model trained
+    before movement features (FRAME_INPUTS) gets the newest frame only.
+    Returns None when the torso cannot be measured now.
+    """
+    current = scaled_model_input(window[-1], train_torso)
+    if current is None:
+        return None
+    if inputs == FRAME_INPUTS:
+        return current
+    rows = [row for row in (scaled_model_input(points, train_torso) for points in window[:-1]) if row is not None]
+    return model_input_from_rows([row[0] for row in rows] + [current[0]])
+
+
 def joints_visible_for(exercise, points):
     """True if one side of every joint pair the exercise needs is visible."""
     pairs = REQUIRED_JOINTS.get(exercise)
@@ -161,26 +219,20 @@ def measured_angle(points, triples, aspect=1.0):
 
 
 # Body position each exercise is done in. The model only sees one frame at a
-# time, so on its own it can mistake, say, a curl for a push-up; these
+# time, so on its own it can mistake, say, a curl for a bent-over row; these
 # checks rule out classes whose body position does not fit.
-HORIZONTAL_EXERCISES = {'PUSH UP', 'MOUNTAIN CLIMBER', 'PLANK'}
-STRAIGHT_LEG_EXERCISES = {'PUSH UP', 'PLANK'}  # also tells them from lying sit-ups
-UPRIGHT_EXERCISES = {'CURL', 'SQUAT', 'LUNGE'}
-FLOOR_EXERCISES = {'SIT UP', 'CRUNCH', 'RUSSIAN TWIST'}
+# Bench and bent-over exercises have no rule: their torso looks upright or
+# flat depending on the side the camera sees.
+UPRIGHT_EXERCISES = {
+    'STANDING OVERHEAD PRESS', 'DUMBBELL HAMMER CURL', 'GOBLET SQUAT',
+    'DUMBBELL LUNGE', 'DUMBBELL LATERAL RAISE',
+}
 # Torso tilt from vertical, in degrees: 0 = standing straight, 90 = flat.
 UPRIGHT_MAX_TILT = 50.0     # squats lean forward a little
-HORIZONTAL_MIN_TILT = 55.0
-FLOOR_SEATED_MIN_TILT = 35.0  # used when the feet are out of view
-# Knee angle above which the legs count as straight (sit-ups and crunches
-# are done with bent knees, push-ups with straight legs).
-KNEES_BENT_MAX = 150.0
-PUSH_UP_MIN_KNEE = 140.0
 # How far the hips are above the feet, in torso lengths. On the floor they
 # are about level; standing they are well above (about 1.6 standing
 # straight, still about 0.8 at the bottom of a squat).
-FLOOR_MAX_HIP_HEIGHT = 0.6
 STANDING_MIN_HIP_HEIGHT = 0.45
-_KNEES = ((L_HIP, L_KNEE, L_ANKLE), (R_HIP, R_KNEE, R_ANKLE))
 
 
 def _visible(points, *indices):
@@ -219,34 +271,39 @@ def _hip_height(points, aspect):
 def posture_fits(exercise, points, aspect=1.0):
     """True if the body position fits the exercise (or cannot be judged).
 
-    Push-ups and mountain climbers need the torso near horizontal (push-ups
-    also straight legs); curls, squats and lunges need it near upright with
-    the hips well above the feet; sit-ups and crunches need the hips on the
-    floor with the knees bent. Exercises without a rule, and bodies whose
-    torso is hidden, always fit: the visibility checks handle hidden joints.
-    A rule whose joints are out of view is skipped, not failed.
+    The standing exercises need the torso near upright with the hips well
+    above the feet. Exercises without a rule, and bodies whose torso is
+    hidden, always fit: the visibility checks handle hidden joints. A rule
+    whose joints are out of view is skipped, not failed.
     """
-    exercise = str(exercise).upper()
+    if str(exercise).upper() not in UPRIGHT_EXERCISES:
+        return True
     tilt = torso_tilt(points, aspect)
     if tilt is None:
         return True
-    knee = measured_angle(points, _KNEES, aspect)
+    if tilt > UPRIGHT_MAX_TILT:
+        return False
     hip_height = _hip_height(points, aspect)
-    if exercise in HORIZONTAL_EXERCISES:
-        if tilt < HORIZONTAL_MIN_TILT:
-            return False
-        return not (exercise in STRAIGHT_LEG_EXERCISES and knee is not None and knee < PUSH_UP_MIN_KNEE)
-    if exercise in UPRIGHT_EXERCISES:
-        if tilt > UPRIGHT_MAX_TILT:
-            return False
-        return hip_height is None or hip_height >= STANDING_MIN_HIP_HEIGHT
-    if exercise in FLOOR_EXERCISES:
-        if knee is not None and knee > KNEES_BENT_MAX:
-            return False
-        if hip_height is None:
-            return tilt >= FLOOR_SEATED_MIN_TILT
-        return hip_height <= FLOOR_MAX_HIP_HEIGHT
-    return True
+    return hip_height is None or hip_height >= STANDING_MIN_HIP_HEIGHT
+
+
+def body_view(points):
+    """Side of the body the camera sees: FRONT, LEFT, RIGHT, BACK, or None.
+
+    Read from the shoulders: side by side in the image = front (or back, when
+    swapped); one behind the other = side on, and the nearer one is the side
+    facing the camera. MediaPipe's z is on the same scale as x, with smaller
+    values nearer to the camera.
+    """
+    if not _visible(points, L_SHOULDER, R_SHOULDER):
+        return None
+    across = float(points[L_SHOULDER, 0] - points[R_SHOULDER, 0])
+    depth = float(points[L_SHOULDER, 2] - points[R_SHOULDER, 2])
+    if abs(across) < 1e-6 and abs(depth) < 1e-6:
+        return None
+    if abs(depth) > abs(across):
+        return 'LEFT' if depth < 0 else 'RIGHT'
+    return 'FRONT' if across > 0 else 'BACK'
 
 
 class MotionTracker:
@@ -320,5 +377,5 @@ def hidden_body_parts(exercises, points):
 
 
 def static_exercises_from_env():
-    raw = os.getenv('STATIC_EXERCISES', 'PLANK')
+    raw = os.getenv('STATIC_EXERCISES', '')
     return {item.strip().upper() for item in raw.split(',') if item.strip()}

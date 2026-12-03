@@ -7,18 +7,22 @@ import TransactionFormModal from '../features/transactions/components/Transactio
 import WalkInsView from '../features/subscriptions/components/WalkInsView';
 import SubscriptionsTable from '../features/subscriptions/components/SubscriptionsTable';
 import SubscriptionsCalendarView from '../features/subscriptions/components/SubscriptionsCalendarView';
-import { getActivePackageCategoryOptions, getCoachEventCategoryOptions } from '../features/subscriptions/packageCategories';
+import { getActivePackageCategoryOptions, getCoachEventCategoryOptions, isWalkInPackage } from '../features/subscriptions/packageCategories';
 import SubscriptionFormModal from '../features/subscriptions/components/SubscriptionFormModal';
 import CoachEventModal from '../features/subscriptions/components/CoachEventModal';
 import PriceListView from '../features/subscriptions/components/PriceListView';
 import PackageFormModal from '../features/subscriptions/components/PackageFormModal';
+import { countSubscriptionsInUse } from '../features/subscriptions/pricing';
 import RenewSubscriptionModal from '../features/subscriptions/components/RenewSubscriptionModal';
 import CalendarCategoryFilters from '../features/subscriptions/components/CalendarCategoryFilters';
+import CalendarShowSwitch from '../features/subscriptions/components/CalendarShowSwitch';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import AlertDialog from '../components/ui/AlertDialog';
 import Panel from '../components/ui/Panel';
+import LoadErrorBanner from '../components/ui/LoadErrorBanner';
 import { StatStrip, StatCell } from '../components/ui/StatStrip';
 import { getLocalDateString } from '../utils/dateFormat';
+import { isRunningSubscription } from '../features/subscriptions/subscriptionStatus';
 
 const VIEWS = [
   { id: 'list', label: 'Subscriptions', icon: FiList },
@@ -32,6 +36,8 @@ export default function Subscriptions() {
   const {
     activeView, setActiveView,
     isLoading,
+    loadFailed,
+    fetchData,
     subscriptions,
     membersList,
     plans,
@@ -92,10 +98,8 @@ export default function Subscriptions() {
 
   // Walk-ins are recorded from the Walk-ins tab.
   const sales = useTransactions();
-  // Only walk-in packages are sold from the walk-in form.
-  const isOneTimePackage = (plan) => plan.category === 'walk_in'
-    || /walk|daily/i.test(plan.name || '');
-  const walkInPlans = sales.plansList.filter(isOneTimePackage);
+  // Only walk-in packages are sold from the walk-in form (the kind decides, as on the server).
+  const walkInPlans = sales.plansList.filter(isWalkInPackage);
 
   // Shortcuts from the Overview: "Record a payment" opens the subscription form, and a row in
   // "Ending this week" opens the Renew dialog for that membership. The request is
@@ -127,8 +131,7 @@ export default function Subscriptions() {
     return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
   };
   // Running right now: Active and already started (same rule as the Overview card).
-  const activeCount = subscriptions.filter(sub => sub.status === 'Active'
-    && (!sub.start_date || String(sub.start_date).slice(0, 10) <= todayStr)).length;
+  const activeCount = subscriptions.filter(sub => isRunningSubscription(sub)).length;
   const expiredCount = subscriptions.filter(sub => sub.status === 'Expired').length;
   const endingSoonCount = subscriptions.filter(sub => {
     const days = sub.status === 'Active' ? daysUntil(sub.end_date) : null;
@@ -139,8 +142,10 @@ export default function Subscriptions() {
   return (
     <div className={`${activeView === 'calendar' ? 'max-w-screen-2xl' : 'max-w-7xl'} mx-auto space-y-5 p-6 lg:space-y-6`}>
 
+      <LoadErrorBanner show={loadFailed} hasOldData={subscriptions.length > 0 || plans.length > 0} onRetry={() => fetchData(true)} isRetrying={isLoading} />
+
       {/* Top Header Actions */}
-      <div className="rise flex w-full flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between" style={{ '--i': 0 }}>
+      <div className="rise flex w-full flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end" style={{ '--i': 0 }}>
         <div role="tablist" aria-label="Packages page view" className="hidden-scrollbar inline-flex w-full overflow-x-auto rounded-xl border border-line-strong bg-field p-1 sm:w-auto">
           {VIEWS.map(({ id, label, icon: Icon }) => {
             const active = activeView === id;
@@ -169,26 +174,40 @@ export default function Subscriptions() {
       )}
 
       {activeView === 'calendar' && (
-        <Panel index={2} title="Show on calendar" icon={FiFilter} className="xl:hidden">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <CalendarCategoryFilters
-              title="Client subscriptions"
-              categories={getActivePackageCategoryOptions(plans, subscriptions, todayStr)}
-              selectedCategories={selectedSubscriptionCategories}
-              onChange={setSelectedSubscriptionCategories}
-              enabled={showSubscriptions}
-              onEnabledChange={setShowSubscriptions}
-            />
-            <CalendarCategoryFilters
-              title="Classes & events"
-              categories={getCoachEventCategoryOptions(eventCategories, coachEvents, todayStr)}
-              selectedCategories={selectedCoachCategories}
-              onChange={setSelectedCoachCategories}
-              enabled={showCoachEvents}
-              onEnabledChange={setShowCoachEvents}
+        <div className="space-y-4 xl:hidden">
+          <div className="rise" style={{ '--i': 2 }}>
+            <CalendarShowSwitch
+              showSubscriptions={showSubscriptions}
+              setShowSubscriptions={setShowSubscriptions}
+              showCoachEvents={showCoachEvents}
+              setShowCoachEvents={setShowCoachEvents}
+              selectedSubscriptionCategories={selectedSubscriptionCategories}
+              setSelectedSubscriptionCategories={setSelectedSubscriptionCategories}
+              selectedCoachCategories={selectedCoachCategories}
+              setSelectedCoachCategories={setSelectedCoachCategories}
             />
           </div>
-        </Panel>
+          <Panel index={2} title="Show on calendar" icon={FiFilter}>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <CalendarCategoryFilters
+                title="Client subscriptions"
+                categories={getActivePackageCategoryOptions(plans, subscriptions, todayStr)}
+                selectedCategories={selectedSubscriptionCategories}
+                onChange={setSelectedSubscriptionCategories}
+                enabled={showSubscriptions}
+                onEnabledChange={setShowSubscriptions}
+              />
+              <CalendarCategoryFilters
+                title="Classes & events"
+                categories={getCoachEventCategoryOptions(eventCategories, coachEvents, todayStr)}
+                selectedCategories={selectedCoachCategories}
+                onChange={setSelectedCoachCategories}
+                enabled={showCoachEvents}
+                onEnabledChange={setShowCoachEvents}
+              />
+            </div>
+          </Panel>
+        </div>
       )}
 
       {/* List View */}
@@ -263,7 +282,7 @@ export default function Subscriptions() {
         />
       )}
 
-      {/* Coach Event Modal */}
+      {/* Class or event form */}
       <CoachEventModal
         isOpen={isEventModalOpen}
         onClose={() => setIsEventModalOpen(false)}
@@ -271,6 +290,7 @@ export default function Subscriptions() {
         setEventForm={setEventForm}
         recentColors={recentColors}
         eventCategories={eventCategories}
+        coachEvents={coachEvents}
         isSaving={isSavingEvent}
         isSavingCategory={isSavingCategory}
         onUpdateCategory={handleUpdateCoachEventCategory}
@@ -290,7 +310,7 @@ export default function Subscriptions() {
         onSave={sales.handleSaveTransaction}
         onPlanSelection={sales.handlePlanSelection}
         onAmountChange={sales.handleAmountChange}
-        title="Record a walk-in"
+        title="Record walk-in"
         intro="Choose the walk-in package and the price fills in for you. A name is optional."
         submitLabel="Record walk-in"
       />
@@ -310,6 +330,10 @@ export default function Subscriptions() {
         calculatedPrice={calculatedPrice}
         onClose={() => setIsModalOpen(false)}
         onSave={handleSaveSubscription}
+        onRenew={(subscription) => {
+          setIsModalOpen(false);
+          handleOpenRenew(subscription);
+        }}
       />
 
       {/* Renew Subscription Modal */}
@@ -339,6 +363,7 @@ export default function Subscriptions() {
         mode="edit"
         plan={editingPlan}
         setPlan={setEditingPlan}
+        inUseCount={editingPlan ? countSubscriptionsInUse(editingPlan, subscriptions) : 0}
         isSaving={isSaving}
         recentColors={recentColors}
         onUseColor={saveRecentColor}

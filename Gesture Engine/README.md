@@ -20,14 +20,13 @@ AI Vision & Gesture Engine/
 │   └── settings.py          # Centralized configuration (RTSP URLs, API endpoints, paths)
 ├── datasets/
 │   ├── real_workout_dataset.csv    # Real people recorded with scripts/collect_data.py (once recorded)
-│   └── custom_workout_dataset.csv  # Older dataset scraped from the exercise GIFs (kept as a backup)
+│   └── archive/                    # Recordings of exercises no longer in the Training Plan
 ├── models/
 │   ├── workout_model.pkl    # Trained Scikit-Learn workout classifier model binary
 │   ├── pose_landmarker_lite.task # MediaPipe pose model (lighter; recommended on a laptop)
 │   ├── pose_landmarker_full.task # MediaPipe pose model (more accurate for distant people)
 │   └── *.onnx               # YuNet + SFace face models (scripts/download_face_models.py; git-ignored)
 ├── scripts/
-│   ├── auto_scraper.py      # Video dataset scraper utility
 │   ├── collect_data.py      # Real-time pose landmark recording script
 │   ├── download_face_models.py # Downloads the YuNet and SFace face models (run once after install)
 │   ├── eval_faces.py        # Measures face distances to calibrate the match thresholds
@@ -60,28 +59,34 @@ python gesture_engine.py
 ```
 
 ### 2. Record real people for the workout model
-The model learns the 7 camera classes the Training Plan uses (CRUNCH, CURL,
-LUNGE, MOUNTAIN CLIMBER, PUSH UP, SIT UP, SQUAT) plus IDLE (standing,
-walking, resting). Record each label with at least 2 different people, from
-where the gym camera really is, about 300 frames (~30 s) each:
+The model learns the 11 Training Plan exercises (`WORKOUT_CLASSES` in
+`pose_features.py`) plus IDLE (standing, walking, resting). Every label is
+recorded from three sides (FRONT, LEFT, RIGHT: the side of the body the camera
+sees) by at least 2 different people, from where the gym camera really is,
+about 300 frames (~30 s) per side:
 ```bash
-python scripts/collect_data.py "PUSH UP" --person john
-python scripts/collect_data.py IDLE --person john
-python scripts/collect_data.py CURL --person ana --camera webcam
+python scripts/collect_data.py "GOBLET SQUAT" --person john              # all three sides
+python scripts/collect_data.py "GOBLET SQUAT" --person john --view left  # one side
+python scripts/collect_data.py "GOBLET SQUAT" --person john --view left --redo
+python scripts/collect_data.py IDLE --person ana --camera webcam
 ```
 Frames are processed exactly like the live engine, and only frames where the
-needed joints are visible are kept. Rows go to `datasets/real_workout_dataset.csv`.
+needed joints are visible and the body shows the asked side (read from the
+shoulders) are kept. Rows go to `datasets/real_workout_dataset.csv`.
 
 ### 3. Train Machine Learning Model
 To train and output `models/workout_model.pkl`:
 ```bash
 python scripts/train_model.py
 ```
-It prints how many frames and people each label has, then the accuracy on
-each person after training on everyone else (an honest score for someone the
-model has never seen). It will not save until every label has at least 200
-frames from 2 people (`--allow-small` trains anyway). The first time, the
-previous model is kept as `models/workout_model_gif.pkl`. Restart the engine
+It prints the frames and people per label and side, then the accuracy in %
+per exercise for FRONT, LEFT, RIGHT and all views, on each person after
+training on everyone else (an honest score for someone the model has never
+seen). The table and confusion matrix are saved in `reports/`. It also
+measures the joint angles of each side (`models/rep_limits.json`) for the
+repetition counter. It will not save until every label and side has at least
+200 frames from 2 people (`--allow-small` trains anyway). The model it
+replaces is kept as `models/workout_model_previous.pkl`. Restart the engine
 to load the new model.
 
 ### 4. Test Camera Stream
@@ -163,7 +168,7 @@ gym CCTV, while the phone hotspot is suitable as a temporary demo network.
 * **OpenCV YuNet + SFace**: face landmarks and 128-d face encodings for recognition (~30 ms per face on a laptop CPU). Download the models once with `python scripts/download_face_models.py`.
 * **MediaPipe Pose**: 33 3D body landmark joint tracking.
 * **Scikit-Learn**: Random Forest exercise classifier (`workout_model.pkl`).
-* **Repetition counter**: joint-angle state machine for squat, lunge, push-up, curl and sit-up (`rep_counter.py`).
+* **Repetition counter**: joint-angle state machine for the 11 Training Plan exercises (`rep_counter.py`).
 * **Flask & Flask-CORS**: Lightweight streaming server & API bridge.
 
 ## Gesture Monitoring: one person at a time
@@ -180,11 +185,18 @@ attendance needs most of it.
   time" tag. The turn passes on once the checked member has been out of view
   for `GESTURE_FOCUS_RELEASE_SECONDS` (default 3). Repetition counts are kept
   per member, so a member who waited resumes from their count.
-* **Body position check** (`pose_features.posture_fits`). The model reads one
-  frame at a time, so an exercise only counts when the body position fits:
-  push-ups (straight legs) and mountain climbers need the torso horizontal;
-  curls, squats and lunges need it upright with the hips well above the feet;
-  sit-ups and crunches need the hips on the floor with the knees bent.
+* **Movement, not one still frame** (`pose_features.model_input`). The model
+  judges each frame together with how the main joints moved in the 1.5 s
+  before it (range, back-and-forth and direction of each joint), in training
+  and live alike. One frame of a lateral raise with the arms down looks like
+  standing; the movement around it tells them apart. On the gym's recordings
+  (11 exercises, 4 people) this raised the accuracy on unseen people from
+  51.0% to 72.3% (2026-12-02). A model trained before this still works: the
+  engine gives it single frames.
+* **Body position check** (`pose_features.posture_fits`). An exercise only
+  counts when the body position fits:
+  the standing exercises need the torso upright with the hips well above the
+  feet. Bench and bent-over exercises have no position rule.
   Otherwise the feed shows "GET INTO POSITION FOR ...".
 * **Off switch.** `GESTURE_ENABLED=false` skips skeleton detection entirely
   (attendance only); the Gesture Monitor says it is turned off.
@@ -231,7 +243,8 @@ A face is named only when all of these hold: its distance to an enrolled photo i
 ## Who is tracked and how repetitions are counted
 
 * **Eligibility.** The Gesture Monitor tracks only members with an active With Coach subscription. A recognized member without one gets a grey "name - no coach plan" tag. Laravel sends the eligible members with today's plans.
-* **Counted exercises.** For the exercises listed in `REP_EXERCISES` (default: SQUAT, LUNGE, PUSH UP, CURL, SIT UP) the engine counts repetitions from the joint angle (knee, elbow or hip) with smoothing and a down/up state change. The count is kept per member, so it continues if the pose track changes.
+* **Counted exercises.** For the exercises listed in `REP_EXERCISES` (default: all 11) the engine counts repetitions from the joint angle (elbow, shoulder, hip or knee) with smoothing and a down/up state change. The angle limits of each camera side come from the recordings (`models/rep_limits.json`); a side from which the joint hardly seems to move is recognized but not counted, and the coach is told (Training Plan and Gesture Monitor). The count is kept per member, so it continues if the pose track changes.
+* **Any order.** Every pending task of today is checked at the same time (`exercise_session.py`); the member may do them in any order or skip one. The moving joint decides which are possible (a curl bends the elbow, a lunge the knee), then the model must confirm one before it counts. Counts are kept per exercise.
 * **Progress and completion.** While counting, the engine sends `completed = false` with `counted_reps` every few seconds; Laravel keeps the highest value. When the target (sets × reps from the training plan) is reached it sends the final verification (`verified_by = ai`). Exercises that are not counted are verified when recognized, as described above.
 * **Pose model.** `POSE_MODEL=lite` (recommended in `.env.example`) is lighter on the CPU; `full` is more accurate for distant people and is the default when unset.
 * **Not a posture checker.** The system counts movement; it does not judge form or safety.

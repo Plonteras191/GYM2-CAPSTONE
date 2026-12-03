@@ -10,21 +10,7 @@ import StyledSelect from '../../../components/ui/StyledSelect';
 import ManualCheckInModal from '../../../components/ui/ManualCheckInModal';
 import ExerciseThumb from './ExerciseThumb';
 import useUnsavedChangesGuard from '../../../components/ui/useUnsavedChangesGuard.jsx';
-import { formatNumber } from '../../../utils/numberFormat';
-
-const getBmiInfo = (height, weight) => {
-  if (!height || !weight) return { value: 'N/A', label: 'Need Data', color: 'bg-hover text-ink-2 border-line-strong' };
-  const bmi = formatNumber(weight / Math.pow(height / 100, 2), { maximumFractionDigits: 1 });
-  const n = parseFloat(bmi);
-  if (n < 16) return { value: bmi, label: 'Severe Thinness', color: 'bg-negative-soft text-negative border-negative/40' };
-  if (n < 17) return { value: bmi, label: 'Moderate Thin', color: 'bg-warn-soft text-warn border-warn/40 dark:bg-warn-soft dark:text-warn dark:border-warn/40' };
-  if (n < 18.5) return { value: bmi, label: 'Mild Thinness', color: 'bg-warn-soft text-warn border-warn/40' };
-  if (n < 25) return { value: bmi, label: 'Normal', color: 'bg-positive-soft text-positive border-positive/40' };
-  if (n < 30) return { value: bmi, label: 'Overweight', color: 'bg-warn-soft text-warn border-warn/40' };
-  if (n < 35) return { value: bmi, label: 'Obese Class I', color: 'bg-warn-soft text-warn border-warn/40 dark:bg-warn-soft dark:text-warn dark:border-warn/40' };
-  if (n < 40) return { value: bmi, label: 'Obese Class II', color: 'bg-negative-soft text-negative border-negative/40' };
-  return { value: bmi, label: 'Obese Class III', color: 'bg-negative-soft text-negative border-negative/40' };
-};
+import { getBmiInfo } from '../../../utils/bmi';
 
 const getTaskStatus = (log) => {
   if (!log.exercise.startsWith('ASSIGNED: ')) return 'VERIFIED';
@@ -51,26 +37,9 @@ const daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Sat
 const defaultRoutine = { Monday: [], Tuesday: [], Wednesday: [], Thursday: [], Friday: [], Saturday: [], Sunday: [] };
 const createEmptyRoutine = () => Object.fromEntries(daysOfWeek.map(day => [day, []]));
 const formatExerciseName = (name) => name.toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase());
-const getGestureClass = (exercise) => {
-  const name = exercise.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  const movementPatterns = [
-    ['BURPEE', /\bburpee\b/],
-    ['CRUNCH', /\bcrunch\b/],
-    ['DEADLIFT', /\bdeadlift\b/],
-    ['HIGH KNEE', /\bhigh knee\b/],
-    ['LUNGE', /\blunge\b/],
-    ['MOUNTAIN CLIMBER', /\bmountain climber\b/],
-    ['PLANK', /\bplank\b/],
-    ['PUSH UP', /\bpush up\b/],
-    ['RUSSIAN TWIST', /\brussian twist\b/],
-    ['SIT UP', /\bsit up\b/],
-    ['SQUAT', /\bsquat\b/]
-  ];
-  const matchedMovement = movementPatterns.find(([, pattern]) => pattern.test(name));
-  if (matchedMovement) return matchedMovement[0];
-  if (name.includes('curl') && exercise.body_part === 'upper arms' && exercise.target?.toLowerCase().includes('biceps')) return 'CURL';
-  return null;
-};
+/** The Gesture Engine class labeled on the exercise, or null when the coach confirms it by hand. */
+const getGestureClass = (exercise) => exercise?.gesture_class || null;
+const VIEW_NAMES = { FRONT: 'front', LEFT: 'left side', RIGHT: 'right side' };
 
 /** True while the member has a running With Coach package: the only members the camera tracks for workouts. */
 const hasCoachPackage = (member) => {
@@ -105,6 +74,8 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
   const [planLogs, setPlanLogs] = useState(null);
   const [activeDay, setActiveDay] = useState('Monday');
   const [exercisesLib, setExercisesLib] = useState([]);
+  // Exercise class -> camera sides its repetitions cannot be counted from (written when the model is trained).
+  const [notCountedViews, setNotCountedViews] = useState({});
   const [exSearch, setExSearch] = useState('');
   const [selectedBodyPart, setSelectedBodyPart] = useState('all');
   const [cameraOnly, setCameraOnly] = useState(false);
@@ -179,6 +150,10 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
       .then(r => r.json())
       .then(d => setExercisesLib(d.data || d))
       .catch(() => {});
+    fetch('/dataset/data/camera_views.json')
+      .then(r => r.json())
+      .then(d => { if (isCurrent) setNotCountedViews(d.not_counted || {}); })
+      .catch(() => {});
     return () => { isCurrent = false; };
   }, [isOpen, member, profileDataRetry, initialTab]);
 
@@ -197,7 +172,8 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
       const exerciseName = log.exercise.replace(/^ASSIGNED:\s*/i, '');
       const catalogExercise = exercisesLib.find(ex => ex.name.toUpperCase() === exerciseName.toUpperCase());
       routine[day].push({
-        ...(catalogExercise || { id: `planned-${log.id}`, name: exerciseName }),
+        // A planned exercise that left the library keeps the class it was assigned with.
+        ...(catalogExercise || { id: `planned-${log.id}`, name: exerciseName, gesture_class: log.gesture_class }),
         sets: log.sets || 3,
         reps: log.reps || 10
       });
@@ -206,12 +182,27 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
     savedRoutineRef.current = JSON.stringify(routine);
   }, [planLogs, exercisesLib]);
 
+  // The task being verified, and why the last try failed (shown on that task).
+  const [verifyingId, setVerifyingId] = useState(null);
+  const [verifyError, setVerifyError] = useState(null);
   const handleManualVerify = async (logId) => {
+    if (verifyingId) return;
+    setVerifyingId(logId);
+    setVerifyError(null);
     try {
       await api.put(`/workouts/${logId}/manual-verify`);
       const res = await api.get(`/members/${member.id}/workouts`);
       setWorkouts(res.data);
-    } catch { console.error('Verification failed'); }
+    } catch (error) {
+      const reason = Object.values(error.response?.data?.errors || {}).flat()[0]
+        || error.response?.data?.message
+        || 'Could not verify this task. Check your connection and try again.';
+      setVerifyError({ logId, message: reason });
+      // A task the camera verified meanwhile: show its real state.
+      api.get(`/members/${member.id}/workouts`).then(res => setWorkouts(res.data)).catch(() => {});
+    } finally {
+      setVerifyingId(null);
+    }
   };
 
   // Notes save on their own a moment after the coach stops typing.
@@ -272,9 +263,17 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
         }));
       });
 
-      await api.post(`/members/${member.id}/workout-plan`, { tasks });
+      const saved = await api.post(`/members/${member.id}/workout-plan`, { tasks });
       savedRoutineRef.current = JSON.stringify(weeklyRoutine);
-      onShowAlert('Plan saved', `${tasks.length} exercise${tasks.length === 1 ? ' is' : 's are'} scheduled, and the plan repeats every week until you change it. The camera checks the exercises marked “Camera checks”; for the others, confirm them yourself with Verify.`, 'success');
+      const scheduled = saved.data?.scheduled_count ?? tasks.length;
+      if (saved.data?.has_coach_subscription === false) {
+        onShowAlert('Plan saved', 'The weekly plan is saved, but no tasks were made: tasks are only made while the member has a running With Coach subscription. They start on their own when the member subscribes or resumes.', 'success');
+      } else {
+        const notAll = scheduled < tasks.length
+          ? ` ${tasks.length - scheduled} ${tasks.length - scheduled === 1 ? 'was' : 'were'} left out: already done today, or after the subscription ends.`
+          : '';
+        onShowAlert('Plan saved', `${scheduled} exercise${scheduled === 1 ? ' is' : 's are'} scheduled, and the plan repeats every week until you change it.${notAll} The camera checks the exercises marked “Camera checks”; for the others, confirm them yourself with Verify.`, 'success');
+      }
 
       try {
         const res = await api.get(`/members/${member.id}/workouts`);
@@ -339,6 +338,14 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
   const localDateKey = (date = new Date()) =>
     `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   const visitsThisMonth = attendance.filter(log => String(log.date).startsWith(localDateKey().slice(0, 7))).length;
+
+  const uncountedNote = (exercise) => {
+    const views = notCountedViews[getGestureClass(exercise)];
+    if (!views?.length) return null;
+    return views.length >= Object.keys(VIEW_NAMES).length
+      ? 'Reps not counted by the camera'
+      : `Reps not counted from the ${views.map(view => VIEW_NAMES[view] || view).join(' or ')}`;
+  };
 
   if (!isOpen || !member) return null;
 
@@ -586,10 +593,11 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                                               <p className="text-[10px] opacity-70 mt-0.5">{timeFormatted}</p>
                                               {log.sets && log.reps && <p className="text-[10px] font-medium mt-1">{log.sets} sets x {log.reps} reps</p>}
                                               {log.counted_reps != null && <p className="text-[10px] mt-0.5 opacity-80">{log.counted_reps} reps counted by camera</p>}
+                                              {verifyError?.logId === log.id && <p role="alert" className="mt-1 text-[11px] font-semibold normal-case text-negative">{verifyError.message}</p>}
                                             </div>
                                             <div className="flex flex-col items-end gap-1 flex-shrink-0">
                                               {taskStatus === 'PENDING' && (hasFaceIdToday
-                                                ? <button onClick={() => handleManualVerify(log.id)} className="bg-brand-gold hover:bg-brand-gold-500 text-brand-dark text-white px-2 py-1 rounded-md text-[10px] font-medium transition-colors active:scale-95 shadow-sm">VERIFY</button>
+                                                ? <button onClick={() => handleManualVerify(log.id)} disabled={Boolean(verifyingId)} className="bg-brand-gold hover:bg-brand-gold-500 text-brand-dark text-white px-2 py-1 rounded-md text-[10px] font-medium transition-colors active:scale-95 shadow-sm disabled:opacity-60">{verifyingId === log.id ? 'VERIFYING…' : 'VERIFY'}</button>
                                                 : <span className="opacity-50" title="Locked: No Face ID Today"><FiLock size={12} /></span>)}
                                               {taskStatus !== 'PENDING' && <span className="text-xs font-medium">{taskStatus}</span>}
                                               {taskStatus === 'VERIFIED' && log.verified_by && <span className="text-[10px] opacity-70">{log.verified_by === 'coach' ? 'by coach' : 'by camera'}</span>}
@@ -717,6 +725,7 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                                     <FiCamera size={12} aria-hidden="true" /> Camera checks this
                                   </span>
                                 )}
+                                {uncountedNote(ex) && <span className="mt-0.5 block text-xs font-medium text-warn">{uncountedNote(ex)}</span>}
                               </div>
                               <button onClick={() => handleAddExercise(ex)} aria-label={`Add ${ex.name} to ${activeDay}`} className="inline-flex min-h-9 flex-shrink-0 items-center gap-1 rounded-lg bg-brand-gold px-3 text-sm font-medium text-brand-dark shadow-sm transition-all hover:bg-brand-gold-500 active:scale-95">
                                 <FiPlus size={15} aria-hidden="true" /> Add
@@ -811,6 +820,7 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                                         ? <><FiCamera size={12} aria-hidden="true" /> Camera checks this</>
                                         : 'Coach confirms it by hand'}
                                     </span>
+                                    {uncountedNote(ex) && <span className="mt-0.5 block text-xs font-medium text-warn">{uncountedNote(ex)}</span>}
                                   </div>
                                 </div>
                                 <button onClick={() => { const arr = [...weeklyRoutine[activeDay]]; arr.splice(i, 1); setWeeklyRoutine({ ...weeklyRoutine, [activeDay]: arr }); }} aria-label={`Remove ${ex.name}`} className="inline-flex min-h-9 flex-shrink-0 items-center gap-1 rounded-lg bg-negative-soft px-2.5 text-xs font-medium text-negative transition-colors hover:bg-brand-red hover:text-white">

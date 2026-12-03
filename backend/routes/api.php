@@ -65,7 +65,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/plans', [PlanController::class, 'store']);
     Route::put('/plans/{id}', [PlanController::class, 'update']);
     Route::delete('/plans/{id}', [PlanController::class, 'destroy']);
-    Route::post('/plans/bulk-update', [PlanController::class, 'bulkUpdate']);
 
     // --- 4A. COACH CALENDAR EVENT ROUTES ---
     Route::get('/coach-events', [CoachEventController::class, 'index']);
@@ -79,6 +78,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // --- 5. TRANSACTION ROUTES ---
     Route::get('/transactions', [TransactionController::class, 'index']);
     Route::post('/transactions', [TransactionController::class, 'store']);
+    Route::put('/transactions/{id}/void', [TransactionController::class, 'void']);
     // Money records are never edited or deleted, and Muscle Bros.ph does not refund.
 
     // --- 6. REPORTS ---
@@ -96,7 +96,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/attendance/manual', [AttendanceController::class, 'manualCheckIn']);
 
     // --- 9. WORKOUTS (SUPERVISOR MODE) ---
-    Route::post('/members/{id}/assign-task', [WorkoutController::class, 'assignTask']);
     Route::get('/members/{id}/workout-plan', [WorkoutController::class, 'showPlan']);
     Route::post('/members/{id}/workout-plan', [WorkoutController::class, 'syncPlan']);
     Route::get('/members/{id}/workouts', [WorkoutController::class, 'history']);

@@ -13,6 +13,7 @@ import Avatar from '../components/ui/Avatar';
 import Button from '../components/ui/Button';
 import Pagination from '../components/ui/Pagination';
 import AlertDialog from '../components/ui/AlertDialog';
+import LoadErrorBanner from '../components/ui/LoadErrorBanner';
 import { getMediaUrl } from '../utils/mediaUrl';
 import { formatNumber } from '../utils/numberFormat';
 import AttendanceDetailModal from '../features/attendance/components/AttendanceDetailModal';
@@ -100,14 +101,18 @@ export default function AttendanceTracker() {
   const [selectedId, setSelectedId] = useState(null);
   const [alertDialog, setAlertDialog] = useState({ isOpen: false, title: '', message: '', type: 'success' });
 
+  // True when the last load failed (the page shows a message and Retry).
+  const [loadFailed, setLoadFailed] = useState(false);
   const fetchData = useCallback(async (showSpinner = true) => {
     if (showSpinner) setIsLoading(true);
     try {
       const { data: next } = await api.get('/attendance/subscribers');
       setData(next);
       setCache(CACHE_KEY, next);
+      setLoadFailed(false);
     } catch (error) {
       console.error('Failed to load attendance:', error);
+      setLoadFailed(true);
     } finally {
       setIsLoading(false);
     }
@@ -173,6 +178,7 @@ export default function AttendanceTracker() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-5 p-6 lg:space-y-6">
+      <LoadErrorBanner show={loadFailed} hasOldData={Boolean(getCache(CACHE_KEY))} onRetry={() => fetchData(true)} isRetrying={isLoading} />
       <StatStrip>
         <StatCell
           label="Checked in today"

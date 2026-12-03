@@ -137,48 +137,48 @@ class WorkoutPlanFlowTest extends TestCase
 
         $this->postJson("/api/members/{$member->id}/workout-plan", [
             'tasks' => [[
-                'exercise' => 'Barbell Full Squat',
+                'exercise' => 'Goblet Squat',
                 'sets' => 3,
                 'reps' => 10,
                 'date' => Carbon::today()->toDateString(),
-                'gesture_class' => 'SQUAT',
+                'gesture_class' => 'GOBLET SQUAT',
             ]],
         ])->assertOk()->assertJson(['task_count' => 1]);
 
         $this->getJson("/api/members/{$member->id}/workout-plan")
             ->assertOk()
             ->assertJsonFragment([
-                'exercise' => 'ASSIGNED: BARBELL FULL SQUAT',
+                'exercise' => 'ASSIGNED: GOBLET SQUAT',
                 'sets' => 3,
                 'reps' => 10,
-                'gesture_class' => 'SQUAT',
+                'gesture_class' => 'GOBLET SQUAT',
             ]);
 
         $this->getJson('/api/ai/workout-plans')
             ->assertOk()
             ->assertJsonFragment([
                 'member_id' => $member->id,
-                'exercise' => 'ASSIGNED: BARBELL FULL SQUAT',
-                'gesture_class' => 'SQUAT',
+                'exercise' => 'ASSIGNED: GOBLET SQUAT',
+                'gesture_class' => 'GOBLET SQUAT',
             ]);
 
         $this->getJson('/api/workouts/live')->assertOk()->assertJsonFragment([
             'name' => 'Test Member',
-            'event' => 'Pending AI verification · BARBELL FULL SQUAT · 3 sets x 10 reps',
+            'event' => 'Pending AI verification · GOBLET SQUAT · 3 sets x 10 reps',
         ]);
 
         $this->postJson('/api/ai/log-workout', [
             'member_id' => $member->id,
-            'exercise' => 'SQUAT',
+            'exercise' => 'GOBLET SQUAT',
         ])->assertOk()->assertJson(['status' => 'logged']);
 
         $this->assertDatabaseHas('workout_logs', [
             'member_id' => $member->id,
-            'exercise' => 'BARBELL FULL SQUAT',
+            'exercise' => 'GOBLET SQUAT',
             'date' => Carbon::today()->toDateString(),
             'sets' => 3,
             'reps' => 10,
-            'gesture_class' => 'SQUAT',
+            'gesture_class' => 'GOBLET SQUAT',
             'verified_by' => 'ai',
         ]);
 
@@ -188,7 +188,7 @@ class WorkoutPlanFlowTest extends TestCase
 
         $this->getJson('/api/workouts/live')->assertOk()->assertJsonFragment([
             'name' => 'Test Member',
-            'event' => 'AI detected · BARBELL FULL SQUAT · 3 sets x 10 reps',
+            'event' => 'AI detected · GOBLET SQUAT · 3 sets x 10 reps',
         ]);
     }
 
@@ -204,31 +204,31 @@ class WorkoutPlanFlowTest extends TestCase
         $this->createCoachMembership($member);
         $this->postJson("/api/members/{$member->id}/workout-plan", [
             'tasks' => [[
-                'exercise' => 'Barbell Full Squat',
+                'exercise' => 'Goblet Squat',
                 'sets' => 2,
                 'reps' => 3,
                 'date' => Carbon::today()->toDateString(),
-                'gesture_class' => 'SQUAT',
+                'gesture_class' => 'GOBLET SQUAT',
             ]],
         ])->assertOk();
 
         // The camera reports progress while the member is still working.
         $this->postJson('/api/ai/log-workout', [
             'member_id' => $member->id,
-            'exercise' => 'SQUAT',
+            'exercise' => 'GOBLET SQUAT',
             'counted_reps' => 4,
             'completed' => false,
         ])->assertOk()->assertJson(['status' => 'progress', 'counted_reps' => 4]);
         // A lower count (e.g. after an engine restart) never reduces it.
         $this->postJson('/api/ai/log-workout', [
             'member_id' => $member->id,
-            'exercise' => 'SQUAT',
+            'exercise' => 'GOBLET SQUAT',
             'counted_reps' => 2,
             'completed' => false,
         ])->assertOk()->assertJson(['status' => 'progress', 'counted_reps' => 4]);
         $this->assertDatabaseHas('workout_logs', [
             'member_id' => $member->id,
-            'exercise' => 'ASSIGNED: BARBELL FULL SQUAT',
+            'exercise' => 'ASSIGNED: GOBLET SQUAT',
             'counted_reps' => 4,
             'verified_by' => null,
         ]);
@@ -238,24 +238,24 @@ class WorkoutPlanFlowTest extends TestCase
             ->assertOk()
             ->assertJsonFragment(['member_id' => $member->id, 'sets' => 2, 'reps' => 3, 'counted_reps' => 4]);
         $this->getJson('/api/workouts/live')->assertOk()->assertJsonFragment([
-            'event' => 'Pending AI verification · BARBELL FULL SQUAT · 2 sets x 3 reps · 4 reps counted',
+            'event' => 'Pending AI verification · GOBLET SQUAT · 2 sets x 3 reps · 4 reps counted',
         ]);
 
         // Target reached: the task is verified with the final count.
         $this->postJson('/api/ai/log-workout', [
             'member_id' => $member->id,
-            'exercise' => 'SQUAT',
+            'exercise' => 'GOBLET SQUAT',
             'counted_reps' => 6,
         ])->assertOk()->assertJson(['status' => 'logged']);
         $this->assertDatabaseHas('workout_logs', [
             'member_id' => $member->id,
-            'exercise' => 'BARBELL FULL SQUAT',
+            'exercise' => 'GOBLET SQUAT',
             'counted_reps' => 6,
             'verified_by' => 'ai',
             'verified_at' => '2026-09-26 12:00:00',
         ]);
         $this->getJson('/api/workouts/live')->assertOk()->assertJsonFragment([
-            'event' => 'AI detected · BARBELL FULL SQUAT · 2 sets x 3 reps · 6 reps counted',
+            'event' => 'AI detected · GOBLET SQUAT · 2 sets x 3 reps · 6 reps counted',
         ]);
     }
 
@@ -269,10 +269,8 @@ class WorkoutPlanFlowTest extends TestCase
             'phone' => '0000000007',
         ]);
         $this->createCoachMembership($member);
-        $this->postJson("/api/members/{$member->id}/assign-task", [
-            'exercise' => 'Plank',
-            'sets' => 3,
-            'reps' => 1,
+        $this->postJson("/api/members/{$member->id}/workout-plan", [
+            'tasks' => [['exercise' => 'Plank', 'sets' => 3, 'reps' => 1, 'date' => '2026-09-26']],
         ])->assertOk();
         $task = \App\Models\Tracking\WorkoutLog::where('member_id', $member->id)->firstOrFail();
 
@@ -290,6 +288,36 @@ class WorkoutPlanFlowTest extends TestCase
         ]);
     }
 
+    public function test_each_exercise_is_verified_by_its_own_camera_class(): void
+    {
+        Carbon::setTestNow('2026-09-26 12:00:00');
+
+        $member = Member::create([
+            'first_name' => 'Test',
+            'last_name' => 'Member',
+            'email' => 'own-class@example.test',
+            'phone' => '0000000000',
+        ]);
+        $this->createCoachMembership($member);
+
+        $this->postJson("/api/members/{$member->id}/workout-plan", [
+            'tasks' => [
+                ['exercise' => 'Goblet Squat', 'sets' => 1, 'reps' => 5, 'date' => Carbon::today()->toDateString(), 'gesture_class' => 'GOBLET SQUAT'],
+                ['exercise' => 'Dumbbell Lunge', 'sets' => 1, 'reps' => 5, 'date' => Carbon::today()->toDateString(), 'gesture_class' => 'DUMBBELL LUNGE'],
+            ],
+        ])->assertOk();
+
+        $this->postJson('/api/ai/log-workout', [
+            'member_id' => $member->id,
+            'exercise' => 'GOBLET SQUAT',
+            'counted_reps' => 5,
+        ])->assertOk()->assertJson(['status' => 'logged']);
+
+        $this->assertDatabaseHas('workout_logs', ['exercise' => 'GOBLET SQUAT', 'verified_by' => 'ai', 'counted_reps' => 5]);
+        // The lunge task is a different camera exercise and stays pending.
+        $this->assertDatabaseHas('workout_logs', ['exercise' => 'ASSIGNED: DUMBBELL LUNGE', 'verified_by' => null]);
+    }
+
     public function test_ambiguous_gesture_class_does_not_verify_an_arbitrary_exercise(): void
     {
         Carbon::setTestNow('2026-09-26 12:00:00');
@@ -304,8 +332,8 @@ class WorkoutPlanFlowTest extends TestCase
 
         $this->postJson("/api/members/{$member->id}/workout-plan", [
             'tasks' => [
-                ['exercise' => 'Barbell Full Squat', 'sets' => 3, 'reps' => 10, 'date' => Carbon::today()->toDateString(), 'gesture_class' => 'SQUAT'],
-                ['exercise' => 'Bodyweight Squat', 'sets' => 2, 'reps' => 12, 'date' => Carbon::today()->toDateString(), 'gesture_class' => 'SQUAT'],
+                ['exercise' => 'Goblet Squat', 'sets' => 3, 'reps' => 10, 'date' => Carbon::today()->toDateString(), 'gesture_class' => 'GOBLET SQUAT'],
+                ['exercise' => 'Heavy Goblet Squat', 'sets' => 2, 'reps' => 12, 'date' => Carbon::today()->toDateString(), 'gesture_class' => 'GOBLET SQUAT'],
             ],
         ])->assertOk();
 
@@ -315,14 +343,14 @@ class WorkoutPlanFlowTest extends TestCase
 
         $this->postJson('/api/ai/log-workout', [
             'member_id' => $member->id,
-            'exercise' => 'SQUAT',
+            'exercise' => 'GOBLET SQUAT',
         ])->assertStatus(409)->assertJson(['status' => 'ambiguous']);
 
         $this->assertDatabaseCount('workout_logs', 2);
         $this->assertDatabaseHas('workout_logs', [
             'member_id' => $member->id,
-            'exercise' => 'ASSIGNED: BARBELL FULL SQUAT',
-            'gesture_class' => 'SQUAT',
+            'exercise' => 'ASSIGNED: GOBLET SQUAT',
+            'gesture_class' => 'GOBLET SQUAT',
         ]);
     }
 
@@ -374,11 +402,11 @@ class WorkoutPlanFlowTest extends TestCase
         foreach ([$coachMember, $regularMember, $walkInMember] as $member) {
             \App\Models\Tracking\WorkoutLog::create([
                 'member_id' => $member->id,
-                'exercise' => 'ASSIGNED: SIT UP',
+                'exercise' => 'ASSIGNED: DUMBBELL KICKBACK',
                 'date' => Carbon::today()->toDateString(),
                 'sets' => 3,
                 'reps' => 10,
-                'gesture_class' => 'SIT UP',
+                'gesture_class' => 'DUMBBELL KICKBACK',
             ]);
         }
 
@@ -396,20 +424,20 @@ class WorkoutPlanFlowTest extends TestCase
 
         $this->postJson('/api/ai/log-workout', [
             'member_id' => $regularMember->id,
-            'exercise' => 'SIT UP',
+            'exercise' => 'DUMBBELL KICKBACK',
         ])->assertForbidden()->assertJson(['status' => 'ineligible']);
         $this->postJson('/api/ai/log-workout', [
             'member_id' => $walkInMember->id,
-            'exercise' => 'SIT UP',
+            'exercise' => 'DUMBBELL KICKBACK',
         ])->assertForbidden()->assertJson(['status' => 'ineligible']);
 
         $this->assertDatabaseHas('workout_logs', [
             'member_id' => $regularMember->id,
-            'exercise' => 'ASSIGNED: SIT UP',
+            'exercise' => 'ASSIGNED: DUMBBELL KICKBACK',
         ]);
         $this->assertDatabaseHas('workout_logs', [
             'member_id' => $walkInMember->id,
-            'exercise' => 'ASSIGNED: SIT UP',
+            'exercise' => 'ASSIGNED: DUMBBELL KICKBACK',
         ]);
     }
 
@@ -428,9 +456,9 @@ class WorkoutPlanFlowTest extends TestCase
         ]);
         \App\Models\Tracking\WorkoutLog::create([
             'member_id' => $member->id,
-            'exercise' => 'ASSIGNED: SIT UP',
+            'exercise' => 'ASSIGNED: DUMBBELL KICKBACK',
             'date' => Carbon::today()->toDateString(),
-            'gesture_class' => 'SIT UP',
+            'gesture_class' => 'DUMBBELL KICKBACK',
         ]);
 
         $this->getJson('/api/ai/members-faces')
@@ -440,7 +468,7 @@ class WorkoutPlanFlowTest extends TestCase
         $this->getJson('/api/ai/workout-plans')->assertOk()->assertExactJson([]);
         $this->postJson('/api/ai/log-workout', [
             'member_id' => $member->id,
-            'exercise' => 'SIT UP',
+            'exercise' => 'DUMBBELL KICKBACK',
         ])->assertForbidden()->assertJson(['status' => 'ineligible']);
     }
 
@@ -467,9 +495,9 @@ class WorkoutPlanFlowTest extends TestCase
         \Illuminate\Support\Facades\DB::table('plans')->delete();
         \App\Models\Tracking\WorkoutLog::create([
             'member_id' => $coachMember->id,
-            'exercise' => 'ASSIGNED: SIT UP',
+            'exercise' => 'ASSIGNED: DUMBBELL KICKBACK',
             'date' => Carbon::today()->toDateString(),
-            'gesture_class' => 'SIT UP',
+            'gesture_class' => 'DUMBBELL KICKBACK',
         ]);
 
         $this->getJson('/api/ai/members-faces')
@@ -571,7 +599,7 @@ class WorkoutPlanFlowTest extends TestCase
         $this->createCoachMembership($member);
 
         $this->postJson("/api/members/{$member->id}/workout-plan", ['tasks' => [
-            ['exercise' => 'Push Up', 'sets' => 3, 'reps' => 12, 'date' => '2026-11-16', 'gesture_class' => 'PUSH UP'], // Monday
+            ['exercise' => 'Dumbbell Row', 'sets' => 3, 'reps' => 12, 'date' => '2026-11-16', 'gesture_class' => 'DUMBBELL ROW'], // Monday
             ['exercise' => 'Plank', 'sets' => 2, 'reps' => 1, 'date' => '2026-11-19'],                                  // Thursday
         ]])->assertOk();
 
@@ -581,13 +609,13 @@ class WorkoutPlanFlowTest extends TestCase
         Carbon::setTestNow('2026-11-23 08:00:00'); // next Monday
         $this->getJson("/api/members/{$member->id}/workout-plan")
             ->assertOk()
-            ->assertJsonFragment(['exercise' => 'ASSIGNED: PUSH UP', 'date' => '2026-11-23', 'sets' => 3, 'reps' => 12])
+            ->assertJsonFragment(['exercise' => 'ASSIGNED: DUMBBELL ROW', 'date' => '2026-11-23', 'sets' => 3, 'reps' => 12])
             ->assertJsonFragment(['exercise' => 'ASSIGNED: PLANK', 'date' => '2026-11-26']);
 
         // Loading again does not create duplicates.
         $this->getJson("/api/members/{$member->id}/workout-plan")->assertOk();
         $this->assertSame(1, \App\Models\Tracking\WorkoutLog::where('member_id', $member->id)
-            ->where('date', '2026-11-23')->where('exercise', 'ASSIGNED: PUSH UP')->count());
+            ->where('date', '2026-11-23')->where('exercise', 'ASSIGNED: DUMBBELL ROW')->count());
 
         // Saving an empty plan stops it from repeating.
         $this->postJson("/api/members/{$member->id}/workout-plan", ['tasks' => []])->assertOk();
@@ -601,15 +629,16 @@ class WorkoutPlanFlowTest extends TestCase
             'first_name' => 'Daily', 'last_name' => 'Job',
             'email' => 'daily-job@example.test', 'phone' => '0000000011',
         ]);
+        $this->createCoachMembership($member); // tasks are only made while With Coach runs
         $this->postJson("/api/members/{$member->id}/workout-plan", ['tasks' => [
-            ['exercise' => 'Squat', 'sets' => 3, 'reps' => 10, 'date' => '2026-11-18', 'gesture_class' => 'SQUAT'], // Wednesday
+            ['exercise' => 'Goblet Squat', 'sets' => 3, 'reps' => 10, 'date' => '2026-11-18', 'gesture_class' => 'GOBLET SQUAT'], // Wednesday
         ]])->assertOk();
 
         Carbon::setTestNow('2026-11-24 00:05:00');
         $this->artisan('workouts:schedule-week')->assertSuccessful();
 
         $this->assertDatabaseHas('workout_logs', [
-            'member_id' => $member->id, 'exercise' => 'ASSIGNED: SQUAT', 'date' => '2026-11-25',
+            'member_id' => $member->id, 'exercise' => 'ASSIGNED: GOBLET SQUAT', 'date' => '2026-11-25',
         ]);
     }
 

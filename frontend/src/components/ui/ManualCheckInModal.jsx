@@ -56,7 +56,9 @@ export default function ManualCheckInModal({ isOpen, member = null, onClose, onD
   const matches = useMemo(() => {
     const term = search.trim().toLowerCase();
     if (!term) return [];
-    return members.filter(m => m.name.toLowerCase().includes(term)).slice(0, 6);
+    // A name, or a member ID ("12" or "#12").
+    const id = term.replace(/^#/, '');
+    return members.filter(m => m.name.toLowerCase().includes(term) || (/^\d+$/.test(id) && String(m.id) === id)).slice(0, 6);
   }, [members, search]);
 
   if (!isOpen) return null;
@@ -110,7 +112,7 @@ export default function ManualCheckInModal({ isOpen, member = null, onClose, onD
           <span className={labelClass}>Member</span>
           {selected ? (
             <div className="flex items-center justify-between rounded-xl border border-positive/40 bg-positive-soft px-3.5 py-2.5">
-              <span className="truncate text-sm font-semibold text-ink">{selected.name}</span>
+              <span className="truncate text-sm font-semibold text-ink">{selected.name} <span className="font-mono text-xs font-medium text-muted">#{selected.id}</span></span>
               {!member && (
                 <button type="button" onClick={() => setSelected(null)} className="link-draw ml-3 shrink-0 text-xs font-semibold text-ink-2 hover:text-ink">Change</button>
               )}
@@ -121,7 +123,7 @@ export default function ManualCheckInModal({ isOpen, member = null, onClose, onD
                 type="text"
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                placeholder={isLoadingMembers ? 'Loading members...' : 'Type the member\'s name'}
+                placeholder={isLoadingMembers ? 'Loading members...' : 'Type the member\'s name or ID'}
                 disabled={isLoadingMembers}
                 aria-label="Search member by name"
                 className={fieldClass}
@@ -133,7 +135,7 @@ export default function ManualCheckInModal({ isOpen, member = null, onClose, onD
                   ) : matches.map(m => (
                     <li key={m.id}>
                       <button type="button" onClick={() => setSelected(m)} className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-medium text-ink transition-colors hover:bg-hover">
-                        <span className="truncate">{m.name}</span>
+                        <span className="truncate">{m.name} <span className="font-mono text-xs font-normal text-muted">#{m.id}</span></span>
                         {m.status === 'Inactive' && <span className="ml-2 shrink-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Inactive</span>}
                       </button>
                     </li>
