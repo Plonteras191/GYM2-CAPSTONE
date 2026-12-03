@@ -12,6 +12,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Hosted behind a proxy (Railway): use the visitor's real IP for the
+        // login rate limits, and https for generated URLs.
+        $middleware->trustProxies(at: '*');
+
         $middleware->alias([
             'ai.engine' => \App\Http\Middleware\EnsureAiEngineToken::class,
         ]);
