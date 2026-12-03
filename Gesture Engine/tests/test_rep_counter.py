@@ -10,6 +10,9 @@ from rep_counter import (
     EXERCISE_ANGLES,
     MIN_REP_SECONDS,
     RepCounter,
+    limits_for,
+    uncounted_view_note,
+    view_is_countable,
     countable_exercises_from_env,
     joint_angle,
     measured_angle,
@@ -69,87 +72,138 @@ class JointAngleTests(unittest.TestCase):
         points[L_KNEE, :2] = (0.5, 0.5)
         leg = 0.2 * math.sin(math.radians(45))
         points[L_ANKLE, :2] = (0.5 + leg * 9 / 16, 0.5 + leg)
-        triples = EXERCISE_ANGLES['SQUAT']['joints']
+        triples = EXERCISE_ANGLES['GOBLET SQUAT']['joints']
         self.assertAlmostEqual(measured_angle(points, triples, aspect=16 / 9), 135.0, places=3)
         self.assertGreater(measured_angle(points, triples, aspect=1.0), 140.0)
 
 
 class MeasuredAngleTests(unittest.TestCase):
     def test_hidden_joints_give_none(self):
-        points = body_with_angle('SQUAT', 90, visibility=0.2)
-        self.assertIsNone(measured_angle(points, EXERCISE_ANGLES['SQUAT']['joints']))
+        points = body_with_angle('GOBLET SQUAT', 90, visibility=0.2)
+        self.assertIsNone(measured_angle(points, EXERCISE_ANGLES['GOBLET SQUAT']['joints']))
 
     def test_better_seen_side_is_used(self):
-        points = body_with_angle('SQUAT', 90, side='left', visibility=0.95, other_side_visibility=0.6)
+        points = body_with_angle('GOBLET SQUAT', 90, side='left', visibility=0.95, other_side_visibility=0.6)
         # Right side is straight (its last joint sits at the default position).
         points[R_HIP, :2], points[R_KNEE, :2], points[R_ANKLE, :2] = (0.7, 0.3), (0.7, 0.5), (0.7, 0.7)
-        self.assertAlmostEqual(measured_angle(points, EXERCISE_ANGLES['SQUAT']['joints']), 90.0, places=3)
+        self.assertAlmostEqual(measured_angle(points, EXERCISE_ANGLES['GOBLET SQUAT']['joints']), 90.0, places=3)
         points[[L_HIP, L_KNEE, L_ANKLE], 3] = 0.55
         points[[R_HIP, R_KNEE, R_ANKLE], 3] = 0.95
-        self.assertAlmostEqual(measured_angle(points, EXERCISE_ANGLES['SQUAT']['joints']), 180.0, places=3)
+        self.assertAlmostEqual(measured_angle(points, EXERCISE_ANGLES['GOBLET SQUAT']['joints']), 180.0, places=3)
 
 
 class RepCounterTests(unittest.TestCase):
     def test_counts_each_full_squat(self):
-        counter = RepCounter('SQUAT')
-        perform_reps(counter, 'SQUAT', 5)
+        counter = RepCounter('GOBLET SQUAT')
+        perform_reps(counter, 'GOBLET SQUAT', 5)
         self.assertEqual(counter.count, 5)
         self.assertEqual(counter.phase, 'up')
 
     def test_every_supported_exercise_counts(self):
-        for exercise in EXERCISE_ANGLES:
-            counter = RepCounter(exercise)
-            perform_reps(counter, exercise, 3)
-            self.assertEqual(counter.count, 3, exercise)
+        # The starting rules only: limits measured from the gym's recordings
+        # (models/rep_limits.json) differ and are tested in ViewLimitsTests.
+        with mock.patch('rep_counter.REP_LIMITS', {}):
+            for exercise in EXERCISE_ANGLES:
+                counter = RepCounter(exercise)
+                perform_reps(counter, exercise, 3)
+                self.assertEqual(counter.count, 3, exercise)
 
     def test_half_a_rep_is_not_counted(self):
-        counter = RepCounter('PUSH UP')
-        flexed = EXERCISE_ANGLES['PUSH UP']['flexed']
+        counter = RepCounter('DUMBBELL ROW')
+        flexed = EXERCISE_ANGLES['DUMBBELL ROW']['flexed']
         for frame in range(6):
-            counter.update(body_with_angle('PUSH UP', flexed - 20), frame * 0.1)
+            counter.update(body_with_angle('DUMBBELL ROW', flexed - 20), frame * 0.1)
         self.assertEqual(counter.count, 0)
         self.assertEqual(counter.phase, 'down')
 
     def test_wobble_between_the_limits_does_not_count(self):
-        counter = RepCounter('CURL')
-        flexed, extended = EXERCISE_ANGLES['CURL']['flexed'], EXERCISE_ANGLES['CURL']['extended']
-        now = perform_reps(counter, 'CURL', 1)
+        counter = RepCounter('DUMBBELL HAMMER CURL')
+        flexed, extended = EXERCISE_ANGLES['DUMBBELL HAMMER CURL']['flexed'], EXERCISE_ANGLES['DUMBBELL HAMMER CURL']['extended']
+        now = perform_reps(counter, 'DUMBBELL HAMMER CURL', 1)
         # Hover in the dead zone between the two limits.
         for frame in range(20):
             now += 0.1
-            counter.update(body_with_angle('CURL', (flexed + extended) / 2 + (5 if frame % 2 else -5)), now)
+            counter.update(body_with_angle('DUMBBELL HAMMER CURL', (flexed + extended) / 2 + (5 if frame % 2 else -5)), now)
         self.assertEqual(counter.count, 1)
 
     def test_too_fast_double_count_is_ignored(self):
-        counter = RepCounter('SIT UP')
-        flexed, extended = EXERCISE_ANGLES['SIT UP']['flexed'], EXERCISE_ANGLES['SIT UP']['extended']
+        counter = RepCounter('DUMBBELL LUNGE')
+        flexed, extended = EXERCISE_ANGLES['DUMBBELL LUNGE']['flexed'], EXERCISE_ANGLES['DUMBBELL LUNGE']['extended']
         with mock.patch('rep_counter.ANGLE_SMOOTHING', 0.0):
-            counter.update(body_with_angle('SIT UP', flexed - 20), 0.0)
-            counter.update(body_with_angle('SIT UP', extended + 15), 0.1)
-            counter.update(body_with_angle('SIT UP', flexed - 20), 0.15)
-            counter.update(body_with_angle('SIT UP', extended + 15), 0.2)  # a glitch, < MIN_REP_SECONDS later
-            counter.update(body_with_angle('SIT UP', flexed - 20), 0.2 + MIN_REP_SECONDS)
-            counter.update(body_with_angle('SIT UP', extended + 15), 0.3 + MIN_REP_SECONDS)
+            counter.update(body_with_angle('DUMBBELL LUNGE', flexed - 20), 0.0)
+            counter.update(body_with_angle('DUMBBELL LUNGE', extended + 15), 0.1)
+            counter.update(body_with_angle('DUMBBELL LUNGE', flexed - 20), 0.15)
+            counter.update(body_with_angle('DUMBBELL LUNGE', extended + 15), 0.2)  # a glitch, < MIN_REP_SECONDS later
+            counter.update(body_with_angle('DUMBBELL LUNGE', flexed - 20), 0.2 + MIN_REP_SECONDS)
+            counter.update(body_with_angle('DUMBBELL LUNGE', extended + 15), 0.3 + MIN_REP_SECONDS)
         self.assertEqual(counter.count, 2)
 
     def test_hidden_joint_frames_keep_the_count_and_phase(self):
-        counter = RepCounter('SQUAT')
-        now = perform_reps(counter, 'SQUAT', 2)
-        flexed = EXERCISE_ANGLES['SQUAT']['flexed']
+        counter = RepCounter('GOBLET SQUAT')
+        now = perform_reps(counter, 'GOBLET SQUAT', 2)
+        flexed = EXERCISE_ANGLES['GOBLET SQUAT']['flexed']
         for frame in range(1, 5):
-            counter.update(body_with_angle('SQUAT', flexed - 20), now + 0.1 * frame)
+            counter.update(body_with_angle('GOBLET SQUAT', flexed - 20), now + 0.1 * frame)
         self.assertEqual(counter.phase, 'down')
-        counter.update(body_with_angle('SQUAT', 180, visibility=0.1), now + 0.6)
+        counter.update(body_with_angle('GOBLET SQUAT', 180, visibility=0.1), now + 0.6)
         self.assertEqual((counter.count, counter.phase), (2, 'down'))
 
     def test_starts_from_a_saved_count(self):
-        counter = RepCounter('SQUAT', start=12)
-        perform_reps(counter, 'SQUAT', 1)
+        counter = RepCounter('GOBLET SQUAT', start=12)
+        perform_reps(counter, 'GOBLET SQUAT', 1)
         self.assertEqual(counter.count, 13)
 
     def test_unknown_exercise_is_rejected(self):
         with self.assertRaises(ValueError):
             RepCounter('PLANK')
+
+
+class ViewLimitsTests(unittest.TestCase):
+    """Limits measured per view when training (models/rep_limits.json)."""
+
+    LIMITS = {'GOBLET SQUAT': {'FRONT': [130.0, 160.0], 'LEFT': [100.0, 150.0], 'RIGHT': None}}
+
+    def setUp(self):
+        patcher = mock.patch('rep_counter.REP_LIMITS', self.LIMITS)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _squats(self, counter, bottom, top, reps, now=0.0):
+        for _ in range(reps):
+            for degrees in (bottom, top):
+                for _ in range(6):
+                    now += 0.1
+                    counter.update(body_with_angle('GOBLET SQUAT', degrees), now)
+        return now
+
+    def test_a_rep_seen_by_both_limits_counts_once(self):
+        counter = RepCounter('GOBLET SQUAT')
+        self._squats(counter, 80, 175, 5)
+        self.assertEqual(counter.count, 5)
+
+    def test_shallower_looking_front_reps_count_too(self):
+        counter = RepCounter('GOBLET SQUAT')
+        self._squats(counter, 120, 175, 5)
+        self.assertEqual(counter.count, 5)
+
+    def test_the_count_continues_when_the_member_turns(self):
+        counter = RepCounter('GOBLET SQUAT')
+        now = self._squats(counter, 120, 175, 3)
+        self._squats(counter, 80, 155, 4, now)
+        self.assertEqual(counter.count, 7)
+
+    def test_the_coach_is_told_which_side_is_not_counted(self):
+        self.assertEqual(uncounted_view_note('GOBLET SQUAT', 'RIGHT'),
+                         'REPS NOT COUNTED FROM THE RIGHT - SHOW FRONT OR LEFT')
+        self.assertIsNone(uncounted_view_note('GOBLET SQUAT', 'FRONT'))
+        self.assertIsNone(uncounted_view_note('DUMBBELL ROW', 'RIGHT'))
+
+    def test_countable_views(self):
+        self.assertEqual(limits_for('GOBLET SQUAT'), [(130.0, 160.0), (100.0, 150.0)])
+        self.assertFalse(view_is_countable('GOBLET SQUAT', 'RIGHT'))
+        self.assertTrue(view_is_countable('GOBLET SQUAT', 'LEFT'))
+        self.assertTrue(view_is_countable('DUMBBELL ROW', 'RIGHT'))  # not measured: built-in limits
+        self.assertEqual(limits_for('DUMBBELL ROW'), [(105.0, 150.0)])
 
 
 class CountableExercisesTests(unittest.TestCase):
@@ -158,8 +212,8 @@ class CountableExercisesTests(unittest.TestCase):
             self.assertEqual(countable_exercises_from_env(), set(EXERCISE_ANGLES))
 
     def test_env_selects_and_drops_unsupported(self):
-        with mock.patch.dict(os.environ, {'REP_EXERCISES': 'squat, Push Up ,PLANK'}):
-            self.assertEqual(countable_exercises_from_env(), {'SQUAT', 'PUSH UP'})
+        with mock.patch.dict(os.environ, {'REP_EXERCISES': 'goblet squat, Dumbbell Row ,PLANK'}):
+            self.assertEqual(countable_exercises_from_env(), {'GOBLET SQUAT', 'DUMBBELL ROW'})
 
 
 if __name__ == '__main__':

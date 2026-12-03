@@ -1,0 +1,150 @@
+{
+  "INCLINE DUMBBELL PRESS": {
+    "FRONT": [
+      85.8,
+      133.8
+    ],
+    "LEFT": [
+      75.6,
+      143.7
+    ],
+    "RIGHT": [
+      48.6,
+      134.9
+    ]
+  },
+  "FLAT BENCH DUMBBELL PRESS": {
+    "FRONT": [
+      75.6,
+      131.8
+    ],
+    "LEFT": [
+      68.5,
+      137.4
+    ],
+    "RIGHT": [
+      60.3,
+      137.4
+    ]
+  },
+  "DUMBBELL PULLOVER": {
+    "FRONT": [
+      89.3,
+      143.3
+    ],
+    "LEFT": [
+      51.2,
+      128.4
+    ],
+    "RIGHT": [
+      50.9,
+      129.7
+    ]
+  },
+  "DUMBBELL ROW": {
+    "FRONT": [
+      111.7,
+      153.4
+    ],
+    "LEFT": [
+      93.3,
+      143.4
+    ],
+    "RIGHT": [
+      86.2,
+      142.0
+    ]
+  },
+  "DUMBBELL ROMANIAN DEADLIFT": {
+    "FRONT": [
+      151.2,
+      166.3
+    ],
+    "LEFT": [
+      115.7,
+      156.3
+    ],
+    "RIGHT": [
+      117.1,
+      155.6
+    ]
+  },
+  "STANDING OVERHEAD PRESS": {
+    "FRONT": [
+      83.0,
+      142.9
+    ],
+    "LEFT": [
+      55.6,
+      133.4
+    ],
+    "RIGHT": [
+      73.5,
+      142.8
+    ]
+  },
+  "DUMBBELL KICKBACK": {
+    "FRONT": null,
+    "LEFT": [
+      103.0,
+      151.4
+    ],
+    "RIGHT": [
+      123.6,
+      158.2
+    ]
+  },
+  "DUMBBELL HAMMER CURL": {
+    "FRONT": [
+      50.9,
+      134.3
+    ],
+    "LEFT": [
+      76.8,
+      135.5
+    ],
+    "RIGHT": [
+      74.2,
+      133.6
+    ]
+  },
+  "GOBLET SQUAT": {
+    "FRONT": [
+      121.0,
+      158.8
+    ],
+    "LEFT": [
+      105.2,
+      152.5
+    ],
+    "RIGHT": [
+      109.9,
+      154.8
+    ]
+  },
+  "DUMBBELL LUNGE": {
+    "FRONT": null,
+    "LEFT": [
+      105.5,
+      152.0
+    ],
+    "RIGHT": [
+      105.2,
+      149.0
+    ]
+  },
+  "DUMBBELL LATERAL RAISE": {
+    "FRONT": [
+      38.6,
+      81.2
+    ],
+    "LEFT": [
+      23.1,
+      66.9
+    ],
+    "RIGHT": [
+      14.3,
+      41.9
+    ]
+  }
+}

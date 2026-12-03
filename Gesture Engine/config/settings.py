@@ -13,7 +13,7 @@ DATASETS_DIR = os.path.join(BASE_DIR, 'datasets')
 
 # File Paths
 WORKOUT_MODEL_PATH = os.path.join(MODELS_DIR, 'workout_model.pkl')
-DATASET_CSV_PATH = os.path.join(DATASETS_DIR, 'custom_workout_dataset.csv')
+DATASET_CSV_PATH = os.path.join(DATASETS_DIR, 'real_workout_dataset.csv')
 
 # Camera Stream Configuration (Channels/102 is low-latency sub-stream for real-time AI)
 # Contains the camera password: set CCTV_URL in the environment or "Gesture Engine/.env".

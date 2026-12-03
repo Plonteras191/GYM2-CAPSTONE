@@ -59,17 +59,17 @@ def body(visible=0.95, hidden=()):
 
 class HiddenBodyPartsTests(unittest.TestCase):
     def test_fully_visible(self):
-        self.assertEqual(hidden_body_parts({'SQUAT'}, body()), [])
+        self.assertEqual(hidden_body_parts({'GOBLET SQUAT'}, body()), [])
 
     def test_legs_cut_off_for_a_squat(self):
-        self.assertEqual(hidden_body_parts({'SQUAT'}, body(hidden=(25, 26, 27, 28))), ['legs', 'feet'])
+        self.assertEqual(hidden_body_parts({'GOBLET SQUAT'}, body(hidden=(25, 26, 27, 28))), ['legs', 'feet'])
 
     def test_one_side_visible_is_enough(self):
-        self.assertEqual(hidden_body_parts({'SQUAT'}, body(hidden=(25, 27))), [])
+        self.assertEqual(hidden_body_parts({'GOBLET SQUAT'}, body(hidden=(25, 27))), [])
 
     def test_uses_the_exercise_closest_to_checkable(self):
         # Legs hidden: a squat cannot be checked, but a curl can.
-        self.assertEqual(hidden_body_parts({'SQUAT', 'CURL'}, body(hidden=(25, 26, 27, 28))), [])
+        self.assertEqual(hidden_body_parts({'GOBLET SQUAT', 'DUMBBELL HAMMER CURL'}, body(hidden=(25, 26, 27, 28))), [])
 
 
 class GalleryHealthTests(unittest.TestCase):

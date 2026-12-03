@@ -15,6 +15,15 @@ MONITORED = 'monitored'       # recognized member with an active coach membershi
 WAITING_TURN = 'waiting_turn' # monitored, but another member is being checked
 
 
+def subscription_tag(status):
+    """Text added after a member's name on the Security Monitor.
+
+    A paused member keeps their days, so staff are told it is paused instead
+    of being asked to renew it.
+    """
+    return {'expired': ' - RENEW', 'paused': ' - PAUSED'}.get(status, '')
+
+
 def monitoring_status(member_id, workout_eligible):
     if member_id is None:
         return IDENTIFYING

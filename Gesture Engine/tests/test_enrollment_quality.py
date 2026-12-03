@@ -68,7 +68,7 @@ class AssessViewTests(unittest.TestCase):
         self.assertIn('too_close', codes(assess_view('Front', photo(), [face(height=0.9)])))
 
     def test_dark_photo_says_too_dark_only(self):
-        # Like the photos that could not be recognised (brightness ~16).
+        # Like the photos that could not be recognized (brightness ~16).
         self.assertEqual(codes(assess_view('Front', photo(brightness=20), [face()])), ['too_dark'])
 
     def test_overexposed_photo(self):
