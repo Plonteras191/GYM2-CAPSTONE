@@ -31,7 +31,7 @@ class DatabaseSeeder extends Seeder
 
             Admin::create([
                 'email' => $email,
-                'name' => 'System Admin',
+                'name' => 'System Administrator',
                 'password' => Hash::make($password),
             ]);
         }

@@ -92,12 +92,15 @@ class TransactionRulesTest extends TestCase
         $this->assertDatabaseHas('transactions', ['id' => $transaction->id, 'amount' => 1250, 'status' => 'Complete']);
     }
 
-    public function test_package_category_determines_transaction_type_and_status(): void
+    public function test_only_walk_in_packages_can_be_recorded_as_a_transaction(): void
     {
         $plans = [
             ['name' => 'Day Pass', 'category' => 'walk_in', 'expected_type' => 'Walk-In'],
-            ['name' => 'Monthly', 'category' => 'normal', 'expected_type' => 'Subscription'],
-            ['name' => 'Daily Pass', 'category' => 'normal', 'expected_type' => 'Walk-In'],
+            ['name' => 'Monthly', 'category' => 'normal', 'expected_type' => null],
+            ['name' => 'With Coach', 'category' => 'with_coach', 'expected_type' => null],
+            // The kind decides, not the name: a "Daily Pass" of the normal kind is a subscription.
+            ['name' => 'Daily Pass', 'category' => 'normal', 'expected_type' => null],
+            ['name' => 'Gym Visit', 'category' => 'walk_in', 'expected_type' => 'Walk-In'],
         ];
 
         foreach ($plans as $index => $plan) {
@@ -118,7 +121,14 @@ class TransactionRulesTest extends TestCase
                 'status' => $index === 0 ? 'Pending' : 'Failed',
             ];
             if ($index > 0) {
-                $transactionData['transaction_date'] = '2026-10-26';
+                $transactionData['transaction_date'] = now()->subDays(3)->toDateString();
+            }
+
+            if ($plan['expected_type'] === null) {
+                $this->postJson('/api/transactions', $transactionData)
+                    ->assertUnprocessable()
+                    ->assertJsonValidationErrors('plan_id');
+                continue;
             }
 
             $response = $this->postJson('/api/transactions', $transactionData)
@@ -130,7 +140,7 @@ class TransactionRulesTest extends TestCase
             }
         }
 
-        $this->assertDatabaseCount('transactions', 3);
+        $this->assertDatabaseCount('transactions', 2);
         $this->assertDatabaseMissing('transactions', ['status' => 'Pending']);
         $this->assertDatabaseMissing('transactions', ['status' => 'Failed']);
     }
@@ -138,10 +148,10 @@ class TransactionRulesTest extends TestCase
     public function test_transaction_amount_must_be_within_the_package_price_limit(): void
     {
         $planId = \Illuminate\Support\Facades\DB::table('plans')->insertGetId([
-            'name' => 'Monthly',
+            'name' => 'Day Pass',
             'price' => 150,
-            'duration_days' => 30,
-            'category' => 'normal',
+            'duration_days' => 1,
+            'category' => 'walk_in',
             'created_at' => now(),
             'updated_at' => now(),
         ]);

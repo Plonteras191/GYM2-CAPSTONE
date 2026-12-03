@@ -11,9 +11,13 @@ class Exercise extends Model
 
     protected $fillable = [
         'exercise_id', 
-        'name', 
+        'name',
+        'source_name',
+        'label',
+        'gesture_class',
         'category', 
-        'body_part', 
+        'body_part',
+        'target',
         'equipment', 
         'gif_path'
     ];

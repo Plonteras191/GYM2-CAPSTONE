@@ -25,7 +25,7 @@ class ApiAccessControlTest extends TestCase
             ['GET', '/api/attendance/today'],
             ['GET', '/api/attendance/subscribers'],
             ['GET', '/api/coach-events'],
-            ['POST', '/api/members/1/assign-task'],
+            ['POST', '/api/members/1/workout-plan'],
             ['PUT', '/api/workouts/1/manual-verify'],
             ['GET', '/api/workouts/live'],
         ];

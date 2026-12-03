@@ -28,6 +28,9 @@ class AiBridgeController extends Controller
             ->withExists(['memberships as has_active_membership' => function ($query) {
                 $query->activeOn(Carbon::today()->toDateString());
             }])
+            ->withExists(['memberships as has_paused_membership' => function ($query) {
+                $query->where('status', \App\Models\Member\Membership::PAUSED);
+            }])
             ->withExists('memberships as has_any_membership')
             ->get()
             ->map(function ($member) {
@@ -37,9 +40,12 @@ class AiBridgeController extends Controller
                     'image_file' => $member->enrolled_face_id,
                     'workout_eligible' => (bool) $member->has_active_coach_membership,
                     // Lets the Security Monitor flag members who need to renew.
-                    'subscription_status' => $member->has_active_membership
-                        ? 'active'
-                        : ($member->has_any_membership ? 'expired' : 'none'),
+                    'subscription_status' => match (true) {
+                        (bool) $member->has_active_membership => 'active',
+                        (bool) $member->has_paused_membership => 'paused',
+                        (bool) $member->has_any_membership => 'expired',
+                        default => 'none',
+                    },
                 ];
             });
     }

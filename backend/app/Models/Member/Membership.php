@@ -14,6 +14,9 @@ class Membership extends Model
     /** A paused subscription keeps its remaining days until it is resumed. */
     public const PAUSED = 'Paused';
 
+    /** Every status a subscription can have. */
+    public const STATUSES = ['Active', self::PAUSED, 'Expired', 'Cancelled'];
+
     protected $fillable = [
         'member_id',
         'member_name_snapshot',
@@ -25,6 +28,7 @@ class Membership extends Model
         'end_date',
         'status',
         'paused_at',
+        'period_opened_at',
         'auto_renew',
         'payment_method',
         'color',
@@ -44,6 +48,20 @@ class Membership extends Model
     public function transactions()
     {
         return $this->hasMany(Transaction::class);
+    }
+
+    /** The periods that already ended, newest first (the subscription's history). */
+    public function periods()
+    {
+        return $this->hasMany(MembershipPeriod::class)->orderByDesc('start_date')->orderByDesc('id');
+    }
+
+    /** Paused, running or about to start: the member still has this subscription. */
+    public function isOngoing(): bool
+    {
+        return $this->status === self::PAUSED
+            || ($this->status === 'Active' && $this->end_date
+                && \Illuminate\Support\Carbon::parse($this->end_date)->gte(today()));
     }
 
     /** Every pause of this subscription, oldest first. */

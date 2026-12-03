@@ -53,10 +53,27 @@ class MembershipUpgradeHistoryTest extends TestCase
             $table->date('start_date');
             $table->date('end_date');
             $table->string('status')->default('Active');
+            $table->date('paused_at')->nullable();
+            $table->timestamp('period_opened_at')->nullable();
             $table->boolean('auto_renew')->default(false);
             $table->string('payment_method')->nullable();
             $table->string('color')->default('#f59e0b');
             $table->text('notes')->nullable();
+            $table->timestamps();
+            $table->unique('member_id');
+        });
+
+        Schema::create('membership_periods', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('membership_id');
+            $table->unsignedBigInteger('plan_id')->nullable();
+            $table->string('plan_type');
+            $table->date('start_date');
+            $table->date('end_date');
+            $table->string('status');
+            $table->boolean('was_upgraded')->default(false);
+            $table->timestamp('period_opened_at')->nullable();
+            $table->timestamp('closed_at')->nullable();
             $table->timestamps();
         });
 
@@ -77,6 +94,9 @@ class MembershipUpgradeHistoryTest extends TestCase
             $table->string('package_category_snapshot')->nullable();
             $table->string('status')->default('Complete');
             $table->string('reference_number')->nullable();
+            $table->date('period_start')->nullable();
+            $table->date('period_end')->nullable();
+            $table->decimal('list_price', 10, 2)->nullable();
             $table->timestamps();
         });
 
@@ -86,6 +106,18 @@ class MembershipUpgradeHistoryTest extends TestCase
             $table->string('member_name_snapshot')->nullable();
             $table->date('date');
             $table->time('time_in')->nullable();
+        });
+        // A subscription change refreshes the member's training tasks.
+        Schema::create('workout_plan_items', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('member_id');
+            $table->unsignedTinyInteger('weekday');
+            $table->string('exercise');
+            $table->unsignedSmallInteger('sets');
+            $table->unsignedSmallInteger('reps');
+            $table->string('gesture_class')->nullable();
+            $table->unsignedInteger('position')->default(0);
+            $table->timestamps();
         });
         // Read by the Program Monitoring tab of /api/reports.
         Schema::create('workout_logs', function (Blueprint $table) {
@@ -106,6 +138,7 @@ class MembershipUpgradeHistoryTest extends TestCase
     protected function tearDown(): void
     {
         Schema::dropIfExists('workout_logs');
+        Schema::dropIfExists('workout_plan_items');
         Schema::dropIfExists('attendances');
         Schema::dropIfExists('transactions');
         Schema::dropIfExists('memberships');

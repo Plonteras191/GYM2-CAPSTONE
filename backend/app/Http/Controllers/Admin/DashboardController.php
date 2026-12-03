@@ -49,23 +49,25 @@ class DashboardController extends Controller
             ->get();
 
         // 4. Dynamic Sales Chart (Last 6 Months of Revenue)
-        $sixMonthsAgo = Carbon::now()->subMonths(5)->startOfMonth();
+        // By the day it was paid, like Reports. Months are counted from the first
+        // day, because "one month before December 31" is not in November.
+        $thisMonth = Carbon::now()->startOfMonth();
         $txnsForChart = Transaction::where('status', 'Complete')
-            ->where('created_at', '>=', $sixMonthsAgo)
-            ->get();
+            ->where('amount', '>', 0)
+            ->whereBetween('transaction_date', [
+                $thisMonth->copy()->subMonths(5)->toDateString(),
+                $thisMonth->copy()->endOfMonth()->toDateString(),
+            ])
+            ->get(['transaction_date', 'amount']);
 
         $salesData = [];
         for ($i = 5; $i >= 0; $i--) {
-            $month = Carbon::now()->subMonths($i);
-            $monthName = $month->format('M');
-            
-            $monthlyTotal = $txnsForChart->filter(function($txn) use ($month) {
-                return Carbon::parse($txn->created_at)->format('Y-m') === $month->format('Y-m');
-            })->sum('amount');
-
+            $month = $thisMonth->copy()->subMonths($i);
             $salesData[] = [
-                'name' => $monthName,
-                'revenue' => $monthlyTotal
+                'name' => $month->format('M'),
+                'revenue' => $txnsForChart
+                    ->filter(fn ($txn) => str_starts_with((string) $txn->transaction_date, $month->format('Y-m')))
+                    ->sum('amount'),
             ];
         }
 
@@ -89,7 +91,7 @@ class DashboardController extends Controller
                 'revenue' => $totalIncome,
                 'members' => $totalMembers,
                 'activeSubs' => $activeSubs,
-                'reports' => Transaction::count() // Example: showing total lifetime transactions as "reports"
+                'reports' => Transaction::count() // Shown as "Transactions" on the Overview.
             ],
             'salesData' => $salesData,
             'recentMembers' => $recentMembers,
@@ -113,14 +115,14 @@ class DashboardController extends Controller
 
         foreach ($expiringSoon as $sub) {
             if (!$sub->member) continue;
-            $daysLeft = $today->diffInDays(Carbon::parse($sub->end_date), false);
+            $daysLeft = (int) $today->diffInDays(Carbon::parse($sub->end_date), false);
             $alerts->push([
                 'id'          => 'exp_' . $sub->id,
                 'type'        => 'expiring',
                 'member_name' => $sub->member->first_name . ' ' . $sub->member->last_name,
                 'message'     => $daysLeft === 0
                     ? "Subscription expires TODAY — {$sub->plan_type} plan."
-                    : "Subscription expires in {$daysLeft} day(s) — {$sub->plan_type} plan.",
+                    : "Subscription expires in {$daysLeft} " . ($daysLeft === 1 ? 'day' : 'days') . " — {$sub->plan_type} plan.",
                 'days_left'   => $daysLeft,
             ]);
         }

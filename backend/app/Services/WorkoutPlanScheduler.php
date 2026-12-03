@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Http\Controllers\Tracking\WorkoutController;
+use App\Models\Member\Membership;
 use App\Models\Tracking\WorkoutLog;
 use App\Models\Tracking\WorkoutPlanItem;
 use Carbon\Carbon;
@@ -23,6 +24,10 @@ class WorkoutPlanScheduler
      * created again when that exercise already has a task (pending or done)
      * on that date, so running this more than once is harmless.
      *
+     * Tasks are only made on days the member's With Coach subscription runs:
+     * not while it is paused, not after it ends, and not before it starts.
+     * (Tasks nobody can do would count as missed in Reports.)
+     *
      * @return int number of tasks created
      */
     public function fillUpcomingWeek(?int $memberId = null): int
@@ -39,6 +44,8 @@ class WorkoutPlanScheduler
             return 0;
         }
 
+        $coachDays = $this->coachDays($items->pluck('member_id')->unique()->all());
+
         $existing = WorkoutLog::query()
             ->whereIn('member_id', $items->pluck('member_id')->unique())
             ->whereBetween('date', [$today->toDateString(), $today->copy()->addDays(6)->toDateString()])
@@ -50,7 +57,7 @@ class WorkoutPlanScheduler
         foreach ($dates as $date) {
             foreach ($items->where('weekday', $date->dayOfWeekIso) as $item) {
                 $key = $this->key($item->member_id, $date->toDateString(), $item->exercise);
-                if ($existing->has($key)) {
+                if ($existing->has($key) || !$this->coaches($coachDays, $item->member_id, $date->toDateString())) {
                     continue;
                 }
                 WorkoutLog::create([
@@ -83,6 +90,54 @@ class WorkoutPlanScheduler
         }
 
         $this->fillUpcomingWeek();
+    }
+
+    /**
+     * For each member, the days their With Coach subscription runs:
+     * [member_id => [start, end]] (YYYY-MM-DD). A member who has none, or whose
+     * subscription is paused, is left out.
+     */
+    public function coachDays(array $memberIds): array
+    {
+        return Membership::with('plan:id,category')
+            ->whereIn('member_id', $memberIds)
+            ->where('status', 'Active')
+            ->get()
+            ->filter(fn (Membership $sub) => $sub->plan
+                ? $sub->plan->category === 'with_coach'
+                : str_contains(strtolower((string) $sub->plan_type), 'with coach'))
+            ->mapWithKeys(fn (Membership $sub) => [$sub->member_id => [
+                substr((string) $sub->start_date, 0, 10),
+                substr((string) $sub->end_date, 0, 10),
+            ]])
+            ->all();
+    }
+
+    /** True when the member's With Coach subscription runs on that day. */
+    public function coaches(array $coachDays, $memberId, string $date): bool
+    {
+        [$start, $end] = $coachDays[$memberId] ?? [null, null];
+
+        return $start !== null && $start <= $date && $date <= $end;
+    }
+
+    /**
+     * Remove the member's pending tasks from a day on that their With Coach
+     * subscription no longer covers (paused, ended, deleted or changed), so
+     * tasks nobody can do are not counted as missed. Tasks on covered days stay.
+     */
+    public function removePendingOutsideCoachDays(?int $memberId, string $fromDate): void
+    {
+        if (!$memberId) {
+            return;
+        }
+        $coachDays = $this->coachDays([$memberId]);
+        WorkoutLog::where('member_id', $memberId)
+            ->whereDate('date', '>=', $fromDate)
+            ->where('exercise', 'like', WorkoutController::ASSIGNED_PREFIX . '%')
+            ->get(['id', 'date'])
+            ->reject(fn (WorkoutLog $log) => $this->coaches($coachDays, $memberId, substr((string) $log->date, 0, 10)))
+            ->each(fn (WorkoutLog $log) => $log->delete());
     }
 
     private function key($memberId, $date, string $exercise): string

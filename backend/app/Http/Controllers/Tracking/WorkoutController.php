@@ -10,6 +10,7 @@ use App\Services\WorkoutPlanScheduler;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Coach-facing workout routes (Supervisor Mode) used by the React dashboard.
@@ -21,49 +22,24 @@ class WorkoutController extends Controller
 {
     public const ASSIGNED_PREFIX = 'ASSIGNED: ';
 
-    /** Exercise classes the Gesture Engine model can recognise. */
+    /** The 11 Training Plan exercises, as the Gesture Engine labels them. */
     public const GESTURE_CLASSES = [
-        'BURPEE', 'CRUNCH', 'CURL', 'DEADLIFT', 'HIGH KNEE', 'LUNGE',
-        'MOUNTAIN CLIMBER', 'PLANK', 'PUSH UP', 'RUSSIAN TWIST', 'SIT UP', 'SQUAT',
+        'INCLINE DUMBBELL PRESS',
+        'FLAT BENCH DUMBBELL PRESS',
+        'DUMBBELL PULLOVER',
+        'DUMBBELL ROW',
+        'DUMBBELL ROMANIAN DEADLIFT',
+        'STANDING OVERHEAD PRESS',
+        'DUMBBELL KICKBACK',
+        'DUMBBELL HAMMER CURL',
+        'GOBLET SQUAT',
+        'DUMBBELL LUNGE',
+        'DUMBBELL LATERAL RAISE',
     ];
 
     private static function gestureClassRule(): string
     {
         return 'nullable|string|in:' . implode(',', self::GESTURE_CLASSES);
-    }
-
-    /** Coach assigns a single task. */
-    public function assignTask(Request $request, $id)
-    {
-        $request->validate([
-            'exercise' => 'required|string',
-            'sets' => 'nullable|integer|min:1|max:99',
-            'reps' => 'nullable|integer|min:1|max:999',
-            'date' => 'nullable|date_format:Y-m-d|after_or_equal:today',
-            'gesture_class' => self::gestureClassRule(),
-        ]);
-        $exerciseName = strtoupper($request->exercise);
-        $taskDate = $request->input('date', Carbon::today()->toDateString());
-
-        // Prevent assigning the exact same task twice on the same date
-        $alreadyAssigned = WorkoutLog::where('member_id', $id)
-            ->where('date', $taskDate)
-            ->where('exercise', self::ASSIGNED_PREFIX . $exerciseName)
-            ->first();
-
-        if ($alreadyAssigned) {
-            $alreadyAssigned->update($request->only('sets', 'reps'));
-        } else {
-            WorkoutLog::create([
-                'member_id' => $id,
-                'exercise' => self::ASSIGNED_PREFIX . $exerciseName,
-                'date' => $taskDate,
-                'sets' => $request->input('sets'),
-                'reps' => $request->input('reps'),
-                'gesture_class' => $request->input('gesture_class'),
-            ]);
-        }
-        return response()->json(['message' => 'Task assigned successfully!']);
     }
 
     /** The member's 7-day plan: pending tasks plus completed sets/reps tasks. */
@@ -95,8 +71,12 @@ class WorkoutController extends Controller
      * date in the next 7 days) become the weekly template, so the same plan is
      * scheduled again every week; the pending tasks in the next 7 days are
      * replaced with the submitted ones.
+     *
+     * An exercise is planned once a day; a task already done today is not
+     * assigned again; and tasks are only made on days the member's With Coach
+     * subscription runs (the weekly template is saved either way).
      */
-    public function syncPlan(Request $request, $id)
+    public function syncPlan(Request $request, $id, WorkoutPlanScheduler $scheduler)
     {
         abort_unless(Member::whereKey($id)->exists(), 404);
 
@@ -111,9 +91,23 @@ class WorkoutController extends Controller
             'tasks.*.gesture_class' => self::gestureClassRule(),
         ]);
 
+        // Each exercise once a day: the camera could verify neither of two copies.
+        $seen = [];
+        foreach ($validated['tasks'] as $index => $task) {
+            $key = $task['date'] . '|' . strtoupper(trim($task['exercise']));
+            if (isset($seen[$key])) {
+                throw ValidationException::withMessages([
+                    "tasks.{$index}.exercise" => [strtoupper(trim($task['exercise'])) . ' is already planned on ' . Carbon::parse($task['date'])->format('D, M j') . '. Plan each exercise once a day.'],
+                ]);
+            }
+            $seen[$key] = true;
+        }
+
         $startDate = $today->toDateString();
         $endDate = $lastDate->toDateString();
-        DB::transaction(function () use ($id, $validated, $startDate, $endDate) {
+        $coachDays = $scheduler->coachDays([(int) $id]);
+        $scheduled = 0;
+        DB::transaction(function () use ($id, $validated, $startDate, $endDate, $scheduler, $coachDays, &$scheduled) {
             WorkoutLog::where('member_id', $id)
                 ->whereBetween('date', [$startDate, $endDate])
                 ->where('exercise', 'like', self::ASSIGNED_PREFIX . '%')
@@ -133,7 +127,20 @@ class WorkoutController extends Controller
                 ]);
             }
 
+            // Tasks already done in these days stay done: they are not assigned again.
+            $done = WorkoutLog::where('member_id', $id)
+                ->whereBetween('date', [$startDate, $endDate])
+                ->where('exercise', 'not like', self::ASSIGNED_PREFIX . '%')
+                ->get(['date', 'exercise'])
+                ->map(fn ($log) => substr((string) $log->date, 0, 10) . '|' . strtoupper(trim($log->exercise)))
+                ->flip();
+
             foreach ($validated['tasks'] as $task) {
+                $key = $task['date'] . '|' . strtoupper(trim($task['exercise']));
+                if ($done->has($key) || !$scheduler->coaches($coachDays, (int) $id, $task['date'])) {
+                    continue;
+                }
+                $scheduled++;
                 WorkoutLog::create([
                     'member_id' => $id,
                     'exercise' => self::ASSIGNED_PREFIX . strtoupper($task['exercise']),
@@ -145,7 +152,13 @@ class WorkoutController extends Controller
             }
         });
 
-        return response()->json(['message' => 'Workout plan synchronized.', 'task_count' => count($validated['tasks'])]);
+        return response()->json([
+            'message' => 'Workout plan synchronized.',
+            'task_count' => count($validated['tasks']),
+            // Tasks made now: only on days the With Coach subscription runs, and not again when done today.
+            'scheduled_count' => $scheduled,
+            'has_coach_subscription' => !empty($coachDays),
+        ]);
     }
 
     /** A member's 50 most recent workout logs. */
@@ -161,6 +174,11 @@ class WorkoutController extends Controller
     public function manualVerify($id)
     {
         $log = WorkoutLog::findOrFail($id);
+        if (!str_starts_with((string) $log->exercise, self::ASSIGNED_PREFIX)) {
+            throw ValidationException::withMessages([
+                'task' => ['This task is already verified' . ($log->verified_by === WorkoutLog::VERIFIED_BY_AI ? ' by the camera.' : '.')],
+            ]);
+        }
 
         // Strip the "ASSIGNED: " tag to officially mark it as complete
         $cleanExerciseName = str_replace(self::ASSIGNED_PREFIX, '', $log->exercise);
@@ -205,7 +223,7 @@ class WorkoutController extends Controller
                     'id' => $log->id,
                     'member_id' => $log->member_id,
                     'time' => $isPending ? Carbon::parse($log->date)->format('M j') : Carbon::parse($log->created_at)->format('h:i:s A'),
-                    'name' => $log->member ? $log->member->first_name . ' ' . $log->member->last_name : 'Unknown Athlete',
+                    'name' => $log->member ? $log->member->first_name . ' ' . $log->member->last_name : 'Unknown Member',
                     'event' => "{$status} · {$exerciseName}{$target}{$counted}",
                 ];
             });

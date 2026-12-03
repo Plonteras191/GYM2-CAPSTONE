@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Foundation\Inspiring;
+use App\Models\Auth\Admin;
 use App\Services\MemberStatusService;
 use App\Services\WorkoutPlanScheduler;
 use App\Support\MemberMediaStorage;
@@ -30,6 +31,31 @@ Artisan::command('workouts:schedule-week', function (WorkoutPlanScheduler $sched
 })->purpose('Schedule the next 7 days of each member weekly training plan');
 
 Schedule::command('workouts:schedule-week')->dailyAt('00:05');
+
+// Logins that ended more than a day ago are no use to anyone.
+Schedule::command('sanctum:prune-expired --hours=24')->dailyAt('00:15');
+
+// For when the reset PIN cannot be emailed. Only someone at this computer can run it.
+Artisan::command('admin:password', function () {
+    $admin = Admin::query()->first();
+    if (! $admin) {
+        $this->error('There is no admin account yet.');
+
+        return 1;
+    }
+    $password = (string) $this->secret('New password (at least 8 characters)');
+    $again = (string) $this->secret('Type it again');
+    if (mb_strlen($password) < 8 || $password !== $again) {
+        $this->error(mb_strlen($password) < 8 ? 'The password is too short.' : 'The two passwords are not the same.');
+
+        return 1;
+    }
+    $admin->update(['password' => $password]);
+    $admin->tokens()->delete();
+    $this->info("The password of {$admin->email} was changed.");
+
+    return 0;
+})->purpose('Change the admin password on this computer');
 
 // Face photos are biometric data. This moves photos saved by older versions
 // out of public/faces (reachable by URL) into storage/app/private/faces.

@@ -5,29 +5,58 @@ namespace App\Http\Controllers\Member;
 use App\Http\Controllers\Controller;
 use App\Models\Member\Membership;
 use App\Models\Member\MembershipPause;
+use App\Models\Member\MembershipPeriod;
 use App\Models\Member\Member;
 use App\Models\Member\Transaction;
 use App\Models\Gym\Plan;
+use App\Services\SubscriptionPricing;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class MembershipController extends Controller
 {
+    /** The plan of a member who has no subscription (same as the registration form). */
+    private const NO_SUBSCRIPTION_PLAN = 'Walk-in';
+
+    private const VALIDATION_MESSAGES = [
+        'status.in' => 'That is not a valid subscription status.',
+        'end_date.after_or_equal' => 'The end date must be on or after the start date.',
+        'start_date.after_or_equal' => self::START_DATE_MESSAGE,
+        'start_date.before_or_equal' => self::START_DATE_MESSAGE,
+    ];
+
+    /** How far from today a start date may be: a late entry, or a sale paid ahead. */
+    private const START_DAYS_BACK = 30;
+
+    private const START_DAYS_AHEAD = 60;
+
+    private const START_DATE_MESSAGE = 'The start date must be within 30 days before or 60 days after today.';
+
     public function index()
     {
-        $memberships = Membership::with(['member:id,first_name,last_name,email,profile_pic', 'plan'])
+        $memberships = Membership::with([
+                'member:id,first_name,last_name,email,profile_pic',
+                'plan',
+                'periods:id,membership_id,plan_id,plan_type,start_date,end_date,status,was_upgraded',
+            ])
             ->withSum(['transactions as amount_paid' => function ($query) {
-                // Early renewals pay for a later period, so they are not
-                // upgrade credit for the current one.
-                $query->where('status', 'Complete')
-                    ->where('type', '!=', 'Subscription Renewal')
-                    ->where('amount', '>', 0);
+                // Everything paid in the current period, early renewals too:
+                // an upgrade starts over, so all of it counts as upgrade credit.
+                $this->inCurrentPeriod($query->where('status', 'Complete')->where('amount', '>', 0));
             }], 'amount')
             ->withExists(['transactions as has_upgraded' => function ($query) {
-                $query->where('type', 'Subscription Upgrade')
-                    ->where('status', 'Complete');
+                $this->inCurrentPeriod($query->where('type', 'Subscription Upgrade')->where('status', 'Complete'));
+            }])
+            // The loyalty discount counts the months bought (see SubscriptionPricing).
+            // A member's subscription payments are all on their one subscription.
+            ->withCount(['transactions as loyalty_count' => function ($query) {
+                $this->purchases($query);
+            }])
+            ->withCount(['transactions as loyalty_count_before_period' => function ($query) {
+                $this->purchases($query)->whereRaw('transactions.created_at < COALESCE(memberships.period_opened_at, memberships.created_at)');
             }])
             ->whereNotNull('member_id')
             ->orderBy('created_at', 'desc')
@@ -52,14 +81,19 @@ class MembershipController extends Controller
             'member_id' => 'required|exists:members,id',
             'plan_id' => 'nullable|exists:plans,id',
             'plan_type' => 'nullable|string',
-            'start_date' => 'required|date',
-            'end_date' => 'nullable|date',
-            'status' => 'required|string',
+            'start_date' => [
+                'required', 'date',
+                'after_or_equal:' . today()->subDays(self::START_DAYS_BACK)->toDateString(),
+                'before_or_equal:' . today()->addDays(self::START_DAYS_AHEAD)->toDateString(),
+            ],
+            'end_date' => 'nullable|date|after_or_equal:start_date',
+            // A new subscription always starts as Active.
+            'status' => ['required', Rule::in(['Active'])],
             'auto_renew' => 'boolean',
             'payment_method' => 'required|string',
             'color' => 'required|string',
             'notes' => 'nullable|string'
-        ]);
+        ], self::VALIDATION_MESSAGES);
 
         // Payment fields go to the Transaction, not the Membership, so they are
         // validated separately (blocks negative or non-numeric payments).
@@ -68,89 +102,91 @@ class MembershipController extends Controller
             'reference_number' => 'nullable|string|max:100',
         ]);
 
-        // If plan_id is provided, resolve Plan catalog entity & auto-calculate end_date if missing
-        $plan = null;
-        if (!empty($request->plan_id)) {
-            $plan = Plan::find($request->plan_id);
-        } elseif (!empty($request->plan_type)) {
-            $plan = Plan::where('name', $request->plan_type)->first();
-        }
+        // A subscription needs a subscription package (not a walk-in one). The
+        // package decides how long it lasts, whatever end date was sent.
+        $plan = !empty($request->plan_id)
+            ? Plan::find($request->plan_id)
+            : (!empty($request->plan_type) ? Plan::where('name', $request->plan_type)->first() : null);
+        $plan = $this->pricing()->ensureSubscriptionPackage($plan);
+        $validatedData['plan_id'] = $plan->id;
+        $validatedData['plan_type'] = $plan->name;
+        $validatedData['end_date'] = Carbon::parse($request->start_date)->addDays($plan->duration_days ?: 30)->toDateString();
+        $validatedData['payment_method'] = $this->pricing()->paymentMethod($request->payment_method);
 
-        if ($plan) {
-            $validatedData['plan_id'] = $plan->id;
-            $validatedData['plan_type'] = $plan->name;
-            if (empty($validatedData['end_date']) && $plan->duration_days) {
-                $validatedData['end_date'] = Carbon::parse($request->start_date)->addDays($plan->duration_days)->toDateString();
+        // The subscription, the member's plan and the payment are saved together,
+        // or not at all. Locking the member stops two sales at the same moment.
+        $membership = DB::transaction(function () use ($request, $validatedData, $plan, &$price) {
+            Member::whereKey($validatedData['member_id'])->lockForUpdate()->first();
+
+            // A member has one subscription record. If it is still going, this
+            // is not a new sale; if it has ended, it starts a new period.
+            $this->ensureNoPausedSubscription($validatedData['member_id']);
+            $existing = Membership::where('member_id', $validatedData['member_id'])->lockForUpdate()->first();
+            if ($existing && $existing->isOngoing()) {
+                throw ValidationException::withMessages([
+                    'member_id' => ['This member already has an active subscription. Upgrade the existing subscription instead.'],
+                ]);
             }
-        }
 
-        // Fallback for end_date if still missing
-        if (empty($validatedData['end_date'])) {
-            $validatedData['end_date'] = Carbon::parse($request->start_date)->addDays(30)->toDateString();
-        }
+            $validatedData['period_opened_at'] = now();
+            if ($existing) {
+                $this->archiveCurrentPeriod($existing);
+                if (empty($validatedData['notes'])) {
+                    unset($validatedData['notes']);
+                }
+                $existing->update($validatedData + ['paused_at' => null]);
+                $membership = $existing;
+            } else {
+                $membership = Membership::create($validatedData);
+            }
 
-        // Fallback for plan_type if missing
-        if (empty($validatedData['plan_type'])) {
-            $validatedData['plan_type'] = 'General Pass';
-        }
-
-        $activeMembership = Membership::query()
-            ->where('member_id', $validatedData['member_id'])
-            ->where('status', 'Active')
-            ->whereDate('end_date', '>=', today())
-            ->first();
-        if ($activeMembership) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'member_id' => ['This member already has an active subscription. Upgrade the existing subscription instead.'],
+            // 🚨 CAPSTONE RULE: Auto-Update the Member's Profile Plan & Status!
+            $member = Member::find($request->member_id);
+            $memberNameSnapshot = $member ? trim($member->first_name . ' ' . $member->last_name) : null;
+            $membership->update([
+                'member_name_snapshot' => $memberNameSnapshot,
+                'member_profile_pic_snapshot' => $member?->profile_pic,
+                'member_email_snapshot' => $member?->email,
             ]);
-        }
-        $this->ensureNoPausedSubscription($validatedData['member_id']);
+            if ($member) {
+                $member->update([
+                    'plan' => $validatedData['plan_type'],
+                    'status' => 'Active'
+                ]);
+            }
 
-        $membership = Membership::create($validatedData);
-        Membership::where('member_id', $validatedData['member_id'])
-            ->where('id', '!=', $membership->id)
-            ->where('status', 'Active')
-            ->update(['status' => 'Expired']);
+            $latest = Transaction::latest('id')->first();
+            $nextId = $latest ? $latest->id + 1 : 1;
+            // The price is decided here (with the loyalty discount), not by the page.
+            $price = $this->pricing()->priceFor($plan, $this->pricing()->loyaltyCount((int) $validatedData['member_id']))['price'];
 
-        // 🚨 CAPSTONE RULE: Auto-Update the Member's Profile Plan & Status!
-        $member = Member::find($request->member_id);
-        $memberNameSnapshot = $member ? trim($member->first_name . ' ' . $member->last_name) : null;
-        $membership->update([
-            'member_name_snapshot' => $memberNameSnapshot,
-            'member_profile_pic_snapshot' => $member?->profile_pic,
-            'member_email_snapshot' => $member?->email,
-        ]);
-        if ($member) {
-            $member->update([
-                'plan' => $validatedData['plan_type'],
-                'status' => 'Active'
+            Transaction::create([
+                'transaction_id' => 'TXN-' . str_pad($nextId, 3, '0', STR_PAD_LEFT),
+                // The day it was paid, even when the subscription starts later.
+                'transaction_date' => today()->toDateString(),
+                'period_start' => Carbon::parse($membership->start_date)->toDateString(),
+                'period_end' => Carbon::parse($membership->end_date)->toDateString(),
+                'list_price' => $plan?->price,
+                'member_id' => $request->member_id,
+                'member_name_snapshot' => $memberNameSnapshot,
+                'member_profile_pic_snapshot' => $member?->profile_pic,
+                'member_email_snapshot' => $member?->email,
+                'membership_id' => $membership->id,  // Link to exact subscription period
+                'type' => 'Subscription Payment',
+                'description' => $plan->name . ' Plan Payment',
+                'payment_method' => $validatedData['payment_method'],
+                'amount' => $price,
+                'package_name_snapshot' => $plan->name,
+                'package_category_snapshot' => $plan->category,
+                'status' => 'Complete',
+                'reference_number' => $request->reference_number
             ]);
-        }
+            $this->afterChange($membership->member_id);
 
-        $latest = Transaction::latest('id')->first();
-        $nextId = $latest ? $latest->id + 1 : 1;
-        $isDailyPlan = str_contains(strtolower($validatedData['plan_type']), 'daily');
-        
-        Transaction::create([
-            'transaction_id' => 'TXN-' . str_pad($nextId, 3, '0', STR_PAD_LEFT),
-            'transaction_date' => $validatedData['start_date'],
-            'member_id' => $request->member_id,
-            'member_name_snapshot' => $memberNameSnapshot,
-            'member_profile_pic_snapshot' => $member?->profile_pic,
-            'member_email_snapshot' => $member?->email,
-            'membership_id' => $membership->id,  // Link to exact subscription period
-            'type' => $isDailyPlan ? 'Walk-in Guest' : 'Subscription Payment',
-            'description' => $isDailyPlan ? 'Walk-in Guest' : $validatedData['plan_type'] . ' Plan Payment',
-            'payment_method' => $request->payment_method,
-            'amount' => $request->amount ?? ($plan ? $plan->price : 0),
-            'package_name_snapshot' => $plan?->name ?: $validatedData['plan_type'],
-            'package_category_snapshot' => $plan?->category,
-            'status' => 'Complete',
-            'reference_number' => $request->reference_number
-        ]);
-        $this->attendance()->refreshTodaysSubscription($membership->member_id);
+            return $membership;
+        });
 
-        return response()->json(['message' => 'Subscription and Transaction created', 'membership' => $membership], 201);
+        return response()->json(['message' => 'Subscription and Transaction created', 'membership' => $membership, 'amount_charged' => $price], 201);
     }
 
     public function update(Request $request, $id)
@@ -162,14 +198,25 @@ class MembershipController extends Controller
             'plan_type' => 'sometimes|required|string',
             'start_date' => 'sometimes|required|date',
             'end_date' => 'sometimes|required|date',
-            'status' => 'sometimes|required|string',
+            'status' => ['sometimes', 'required', Rule::in(Membership::STATUSES)],
             'auto_renew' => 'boolean',
             'payment_method' => 'sometimes|required|string',
             'color' => 'sometimes|required|string',
             'notes' => 'nullable|string'
             ,'reference_number' => 'nullable|string'
-        ]);
+        ], self::VALIDATION_MESSAGES);
 
+        // A subscription belongs to one member for good (a wrong member is fixed
+        // by deleting the sale and selling to the right member).
+        if ($request->filled('member_id') && (string) $request->member_id !== (string) $membership->member_id) {
+            throw ValidationException::withMessages([
+                'member_id' => ['The member of a subscription cannot be changed. If it was sold to the wrong member, delete it and sell it again to the right one.'],
+            ]);
+        }
+        if ($request->filled('payment_method')) {
+            $validatedData['payment_method'] = $this->pricing()->paymentMethod($request->payment_method);
+            $request->merge(['payment_method' => $validatedData['payment_method']]);
+        }
         $oldPlan = $membership->plan;
         $newPlan = null;
         if (!empty($request->plan_id)) {
@@ -186,7 +233,30 @@ class MembershipController extends Controller
             }
         }
 
-        if ($newPlan && $membership->plan_id !== $newPlan->id && $membership->status === 'Active') {
+        $isRunning = $membership->status === 'Active'
+            && (!$membership->end_date || Carbon::parse($membership->end_date)->gte(Carbon::today()));
+        // Editing never changes the status. Pages opened before this rule still
+        // send "Active", so that one is left out instead of refused.
+        if (isset($validatedData['status']) && !in_array($validatedData['status'], ['Active', $membership->status], true)) {
+            throw ValidationException::withMessages([
+                'status' => ['The status cannot be changed by editing. Use Pause, Resume, Renew or Delete.'],
+            ]);
+        }
+        unset($validatedData['status']);
+
+        // Editing never turns a paused or ended subscription back on, and never
+        // changes its package: Resume and Renew do that, with the days or the
+        // payment that go with it.
+        if (!$isRunning) {
+            $this->ensureEditKeepsItOff($membership, $newPlan, $validatedData);
+            unset($validatedData['plan_id'], $validatedData['plan_type']);
+            if ($membership->status === Membership::PAUSED) {
+                unset($validatedData['start_date'], $validatedData['end_date']);
+            }
+        }
+
+        if ($isRunning && $newPlan && $membership->plan_id !== $newPlan->id) {
+            $this->pricing()->ensureSubscriptionPackage($newPlan);
             return DB::transaction(function () use ($membership, $newPlan, $validatedData, $request, $oldPlan) {
                 $membership = Membership::whereKey($membership->id)->lockForUpdate()->firstOrFail();
                 $oldPlan = $membership->plan;
@@ -197,12 +267,17 @@ class MembershipController extends Controller
                     ]);
                 }
 
-                $paid = (float) Transaction::where('membership_id', $membership->id)
-                    ->where('type', '!=', 'Subscription Renewal')
+                // Everything paid on this subscription counts, early renewals
+                // too: the upgrade starts over today, so days bought in advance
+                // would otherwise be lost.
+                $paid = (float) $this->inCurrentPeriod(Transaction::where('membership_id', $membership->id), $membership)
                     ->where('status', 'Complete')
                     ->where('amount', '>', 0)
                     ->sum('amount');
-                $difference = max(0, (float) $newPlan->price - $paid);
+                // The new package costs what it would for this member (the same
+                // loyalty discount this period was bought with), minus what they paid.
+                $target = $this->pricing()->priceFor($newPlan, $this->pricing()->loyaltyCount($membership->member_id, $membership))['price'];
+                $difference = max(0, $target - $paid);
                 $upgradeStartDate = today();
                 $membership->update([
                     'plan_id' => $newPlan->id,
@@ -237,12 +312,14 @@ class MembershipController extends Controller
                     'description' => 'Upgrade from ' . $oldPlanName . ' to ' . $newPlan->name,
                     'payment_method' => $request->payment_method ?? $membership->payment_method,
                     'amount' => $difference,
+                    'period_start' => $membership->start_date,
+                    'period_end' => $membership->end_date,
                     'package_name_snapshot' => $newPlan->name,
                     'package_category_snapshot' => $newPlan->category,
                     'status' => 'Complete',
                     'reference_number' => $request->reference_number,
                 ]);
-                $this->attendance()->refreshTodaysSubscription($membership->member_id);
+                $this->afterChange($membership->member_id);
                 return response()->json([
                     'message' => 'Subscription upgraded. Only the remaining balance was charged.',
                     'amount_charged' => $difference,
@@ -251,14 +328,37 @@ class MembershipController extends Controller
             });
         }
 
-        $membership->update($validatedData);
-        if ($membership->member_id && $membership->status === 'Active') {
-            Membership::where('member_id', $membership->member_id)
-                ->where('id', '!=', $membership->id)
-                ->where('status', 'Active')
-                ->update(['status' => 'Expired']);
+        if ($isRunning) {
+            $validatedData = $this->keepDaysOfRunning($membership, $validatedData);
         }
-        $this->attendance()->refreshTodaysSubscription($membership->member_id);
+        $start = $validatedData['start_date'] ?? $membership->start_date;
+        $end = $validatedData['end_date'] ?? $membership->end_date;
+        if ($start && $end && Carbon::parse($end)->lt(Carbon::parse($start))) {
+            throw ValidationException::withMessages(['end_date' => [self::VALIDATION_MESSAGES['end_date.after_or_equal']]]);
+        }
+
+        DB::transaction(function () use ($membership, $validatedData, $request) {
+            $membership->update($validatedData);
+
+            // The payment method and reference number belong to the payment
+            // too: the one that started this period (the sale or the renewal).
+            $payment = $this->inCurrentPeriod($membership->transactions(), $membership)
+                ->where('status', 'Complete')
+                ->whereIn('type', ['Subscription Payment', 'New Subscription'])
+                ->orderBy('id')
+                ->first();
+            if ($payment) {
+                $changes = [];
+                if ($request->filled('payment_method')) {
+                    $changes['payment_method'] = $request->payment_method;
+                }
+                if ($request->exists('reference_number')) {
+                    $changes['reference_number'] = $request->reference_number ?: null;
+                }
+                $payment->update($changes);
+            }
+        });
+        $this->afterChange($membership->member_id);
         return response()->json(['message' => 'Subscription updated successfully', 'membership' => $membership->load('plan')]);
     }
 
@@ -267,9 +367,11 @@ class MembershipController extends Controller
      *
      * - Still active: the same package is extended from its current end date,
      *   so the member keeps every day already paid for. The payment is a
-     *   "Subscription Renewal" and does not count as upgrade credit.
-     * - Expired (or cancelled): a new subscription starts today, with a
-     *   normal "Subscription Payment" (it is the first payment of that period).
+     *   "Subscription Renewal". If the member upgrades later, it counts as
+     *   already paid (the upgrade starts over today).
+     * - Ended: the same subscription starts a new period today (any package),
+     *   with a normal "Subscription Payment". The period that ended is kept
+     *   in its history.
      *
      * The amount defaults to the package price; the Packages page sends the
      * loyalty-discounted price, as it does for a new subscriber.
@@ -280,8 +382,10 @@ class MembershipController extends Controller
             'plan_id' => 'nullable|exists:plans,id',
             'payment_method' => 'required|string',
             'reference_number' => 'nullable|string|max:100',
+            // Ignored: the price is decided here (see SubscriptionPricing).
             'amount' => 'nullable|numeric|min:0|max:9999999.99',
         ]);
+        $validated['payment_method'] = $this->pricing()->paymentMethod($validated['payment_method']);
 
         return DB::transaction(function () use ($id, $validated) {
             $membership = Membership::whereKey($id)->lockForUpdate()->firstOrFail();
@@ -301,6 +405,7 @@ class MembershipController extends Controller
                     'plan_id' => ['The package of this subscription no longer exists. Choose a package to renew with.'],
                 ]);
             }
+            $this->pricing()->ensureSubscriptionPackage($plan);
 
             $today = Carbon::today();
             $isActive = $membership->status === 'Active'
@@ -322,8 +427,8 @@ class MembershipController extends Controller
             } else {
                 $periodStart = $today->copy();
                 $periodEnd = $today->copy()->addDays($days);
-                $target = Membership::create([
-                    'member_id' => $member->id,
+                $this->archiveCurrentPeriod($membership);
+                $membership->update([
                     'member_name_snapshot' => trim($member->first_name . ' ' . $member->last_name),
                     'member_profile_pic_snapshot' => $member->profile_pic,
                     'member_email_snapshot' => $member->email,
@@ -332,14 +437,13 @@ class MembershipController extends Controller
                     'start_date' => $periodStart->toDateString(),
                     'end_date' => $periodEnd->toDateString(),
                     'status' => 'Active',
+                    'paused_at' => null,
+                    'period_opened_at' => now(),
                     'auto_renew' => false,
                     'payment_method' => $validated['payment_method'],
                     'color' => $plan->color ?: ($membership->color ?: '#10b981'),
                 ]);
-                Membership::where('member_id', $member->id)
-                    ->where('id', '!=', $target->id)
-                    ->where('status', 'Active')
-                    ->update(['status' => 'Expired']);
+                $target = $membership;
                 $type = 'Subscription Payment';
             }
 
@@ -352,7 +456,9 @@ class MembershipController extends Controller
             }
             $member->save();
 
-            $amount = $validated['amount'] ?? $plan->price;
+            // Every month already bought counts: renewing early is not more
+            // expensive than letting the subscription lapse.
+            $amount = $this->pricing()->priceFor($plan, $this->pricing()->loyaltyCount($member->id))['price'];
             $latest = Transaction::latest('id')->first();
             Transaction::create([
                 'transaction_id' => 'TXN-' . str_pad(($latest?->id ?? 0) + 1, 3, '0', STR_PAD_LEFT),
@@ -366,17 +472,20 @@ class MembershipController extends Controller
                 'description' => $plan->name . ' renewal (' . $periodStart->format('M j, Y') . ' to ' . $periodEnd->format('M j, Y') . ')',
                 'payment_method' => $validated['payment_method'],
                 'amount' => $amount,
+                'period_start' => $periodStart->toDateString(),
+                'period_end' => $periodEnd->toDateString(),
+                'list_price' => $plan->price,
                 'package_name_snapshot' => $plan->name,
                 'package_category_snapshot' => $plan->category,
                 'status' => 'Complete',
                 'reference_number' => $validated['reference_number'] ?? null,
             ]);
-            $this->attendance()->refreshTodaysSubscription($member->id);
+            $this->afterChange($member->id);
 
             return response()->json([
                 'message' => $isActive
                     ? 'Subscription renewed. The new end date is ' . $periodEnd->format('M j, Y') . '.'
-                    : 'Subscription renewed. A new subscription starts today.',
+                    : 'Subscription renewed. A new period starts today.',
                 'amount_charged' => (float) $amount,
                 'period_start' => $periodStart->toDateString(),
                 'period_end' => $periodEnd->toDateString(),
@@ -418,6 +527,8 @@ class MembershipController extends Controller
                 'paused_on' => $today->toDateString(),
                 'paused_by_admin_id' => $request->user()?->getKey(),
             ]);
+            // No training tasks while paused (they would count as missed).
+            $this->afterChange($membership->member_id);
 
             $daysLeft = (int) $today->diffInDays(Carbon::parse($membership->end_date));
 
@@ -463,7 +574,7 @@ class MembershipController extends Controller
             if ($member) {
                 $member->forceFill(['status' => 'Active', 'status_updated_at' => Carbon::now()])->save();
             }
-            $this->attendance()->refreshTodaysSubscription($membership->member_id);
+            $this->afterChange($membership->member_id);
 
             return response()->json([
                 'message' => $days > 0
@@ -476,13 +587,100 @@ class MembershipController extends Controller
         });
     }
 
+    /**
+     * The dates an edit may save for an active subscription. Once it has started
+     * they stay as they are. Before that, the start date may move to a later or
+     * earlier coming day, and the end date moves with it, so the member always
+     * has the same number of days.
+     */
+    private function keepDaysOfRunning(Membership $membership, array $data): array
+    {
+        $day = fn ($value) => Carbon::parse($value)->startOfDay();
+        $start = $day($membership->start_date);
+        $end = $day($membership->end_date);
+        $newStart = isset($data['start_date']) ? $day($data['start_date']) : $start->copy();
+        $newEnd = isset($data['end_date']) ? $day($data['end_date']) : $end->copy();
+
+        if ($start->lte(Carbon::today())) {
+            if (!$newStart->equalTo($start) || !$newEnd->equalTo($end)) {
+                throw ValidationException::withMessages([
+                    'start_date' => ['This subscription has already started, so its dates cannot be changed. Use Renew to add days.'],
+                ]);
+            }
+            unset($data['start_date'], $data['end_date']);
+
+            return $data;
+        }
+
+        if ($newStart->lt(Carbon::today())) {
+            throw ValidationException::withMessages(['start_date' => ['The start date cannot be in the past.']]);
+        }
+        if ($newStart->gt(Carbon::today()->addDays(self::START_DAYS_AHEAD))) {
+            throw ValidationException::withMessages(['start_date' => [self::START_DATE_MESSAGE]]);
+        }
+        $data['start_date'] = $newStart->toDateString();
+        $data['end_date'] = $end->addDays((int) $start->diffInDays($newStart, false))->toDateString();
+
+        return $data;
+    }
+
+    /** Stops an edit that would give a paused or ended subscription a new package or new days for free. */
+    private function ensureEditKeepsItOff(Membership $membership, ?Plan $newPlan, array $data): void
+    {
+        $isPaused = $membership->status === Membership::PAUSED;
+        // Older records have no package id: those are compared by name.
+        $changesPlan = $newPlan && ($membership->plan_id
+            ? (int) $membership->plan_id !== (int) $newPlan->id
+            : $membership->plan_type !== $newPlan->name);
+
+        if ($changesPlan) {
+            throw ValidationException::withMessages([
+                'plan_id' => [$isPaused
+                    ? 'This subscription is paused. Resume it first, then change its package so the balance is charged.'
+                    : 'This subscription has ended. Use Renew to choose a package and record the payment.'],
+            ]);
+        }
+        if (!$isPaused && isset($data['end_date']) && Carbon::parse($data['end_date'])->gte(Carbon::today())) {
+            throw ValidationException::withMessages([
+                'end_date' => ['This subscription has ended. Use Renew to start a new one and record the payment.'],
+            ]);
+        }
+    }
+
+    private function pricing(): SubscriptionPricing
+    {
+        return app(SubscriptionPricing::class);
+    }
+
+    /** The payments that are a month bought (what the loyalty discount counts). */
+    private function purchases($query)
+    {
+        return $query->where('status', 'Complete')->where('amount', '>', 0)
+            ->whereIn('type', SubscriptionPricing::PURCHASE_TYPES);
+    }
+
+    /**
+     * After a subscription changes: today's check-in shows the new subscription,
+     * and the member's training tasks follow it (tasks only while a With Coach
+     * subscription runs; a pause or a delete removes the pending ones).
+     */
+    private function afterChange(?int $memberId): void
+    {
+        $this->attendance()->refreshTodaysSubscription($memberId);
+        if ($memberId) {
+            $scheduler = app(\App\Services\WorkoutPlanScheduler::class);
+            $scheduler->removePendingOutsideCoachDays((int) $memberId, today()->toDateString());
+            $scheduler->fillUpcomingWeek($memberId);
+        }
+    }
+
     /** Updates today's check-in when the member subscribes after checking in. */
     private function attendance(): \App\Services\AttendanceService
     {
         return app(\App\Services\AttendanceService::class);
     }
 
-    /** A member with a paused subscription must resume it before buying or renewing another. */
+    /** A paused subscription goes on with Resume, not with a new sale or a renewal. */
     private function ensureNoPausedSubscription(int|string $memberId): void
     {
         if (Membership::where('member_id', $memberId)->where('status', Membership::PAUSED)->exists()) {
@@ -492,10 +690,98 @@ class MembershipController extends Controller
         }
     }
 
+    /**
+     * Keep the period that is ending in the subscription's history, before the
+     * same record starts a new one.
+     */
+    private function archiveCurrentPeriod(Membership $membership): void
+    {
+        MembershipPeriod::create([
+            'membership_id' => $membership->id,
+            'plan_id' => $membership->plan_id,
+            'plan_type' => $membership->plan_type,
+            'start_date' => $membership->start_date,
+            'end_date' => $membership->end_date,
+            'status' => $membership->status === 'Cancelled' ? 'Cancelled' : 'Expired',
+            'was_upgraded' => $this->inCurrentPeriod($membership->transactions(), $membership)
+                ->where('type', 'Subscription Upgrade')->where('status', 'Complete')->exists(),
+            'period_opened_at' => $membership->period_opened_at,
+            'closed_at' => now(),
+        ]);
+    }
+
+    /**
+     * Only the payments of the current period: those made since it began.
+     * With $membership the period is that subscription's; without, the query
+     * runs inside a memberships query (withSum / withExists).
+     */
+    private function inCurrentPeriod($query, ?Membership $membership = null)
+    {
+        if ($membership) {
+            return $membership->period_opened_at
+                ? $query->where('created_at', '>=', $membership->period_opened_at)
+                : $query;
+        }
+
+        return $query->where(function ($inPeriod) {
+            $inPeriod->whereNull('memberships.period_opened_at')
+                ->orWhereColumn('transactions.created_at', '>=', 'memberships.period_opened_at');
+        });
+    }
+
+    /**
+     * Delete the current period of a subscription (only for a mistake).
+     *
+     * If the subscription has history, it goes back to the period before; if
+     * not, the record is removed. The payments of the deleted period stay in
+     * the list as "Voided" and no longer count as income (not a refund: the
+     * sale was recorded by mistake).
+     */
     public function destroy($id)
     {
-        $membership = Membership::findOrFail($id);
-        $membership->delete();
-        return response()->json(['message' => 'Subscription deleted successfully']);
+        $restored = DB::transaction(function () use ($id) {
+            $membership = Membership::whereKey($id)->lockForUpdate()->firstOrFail();
+            $memberId = $membership->member_id;
+            $previous = $membership->periods()->first();
+
+            $this->inCurrentPeriod($membership->transactions(), $membership)
+                ->where('status', 'Complete')
+                ->update([
+                    'status' => Transaction::VOIDED,
+                    'void_reason' => 'The subscription was deleted as a mistake.',
+                    'voided_at' => now(),
+                ]);
+
+            if ($previous) {
+                $membership->update([
+                    'plan_id' => $previous->plan_id,
+                    'plan_type' => $previous->plan_type,
+                    'start_date' => $previous->start_date,
+                    'end_date' => $previous->end_date,
+                    'status' => $previous->status,
+                    'paused_at' => null,
+                    'period_opened_at' => $previous->period_opened_at,
+                ]);
+                $previous->delete();
+            } else {
+                $membership->delete();
+            }
+
+            // The member's plan follows the subscription they still have, if any.
+            // Their Active / Inactive status is about attendance, so it stays.
+            if ($memberId) {
+                $stillGoing = $previous && $membership->fresh()->isOngoing();
+                Member::whereKey($memberId)->update([
+                    'plan' => $stillGoing ? $membership->plan_type : self::NO_SUBSCRIPTION_PLAN,
+                ]);
+                $this->afterChange($memberId);
+            }
+
+            return (bool) $previous;
+        });
+
+        return response()->json(['message' => ($restored
+            ? 'The latest period was deleted. The subscription is back to its previous period.'
+            : 'Subscription deleted.') . ' Its payment is marked Voided and no longer counts as income.']);        return response()->json(['message' => 'Subscription deleted successfully']);
     }
 }

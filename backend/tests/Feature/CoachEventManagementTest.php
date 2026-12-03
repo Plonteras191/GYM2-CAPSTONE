@@ -40,6 +40,24 @@ class CoachEventManagementTest extends TestCase
             $table->integer('duration_days');
             $table->string('category')->default('normal');
             $table->string('category_detail')->nullable();
+            $table->string('color')->nullable();
+            $table->timestamps();
+        });
+
+        // Package changes look at the subscriptions that use the package.
+        Schema::create('members', function (Blueprint $table) {
+            $table->id();
+            $table->string('plan')->nullable();
+            $table->timestamps();
+        });
+        Schema::create('memberships', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('member_id')->nullable();
+            $table->unsignedBigInteger('plan_id')->nullable();
+            $table->string('plan_type');
+            $table->date('start_date');
+            $table->date('end_date');
+            $table->string('status')->default('Active');
             $table->timestamps();
         });
 
@@ -152,7 +170,7 @@ class CoachEventManagementTest extends TestCase
         ];
         $event = $this->postJson('/api/coach-events', $eventData)->assertCreated()->json();
 
-        // The UI warns: "Delete <category> and all coach events inside it?"
+        // The UI warns: "Delete <category> and all classes and events inside it?"
         $this->deleteJson("/api/coach-event-categories/{$event['category']['id']}")->assertOk();
         $this->assertDatabaseMissing('coach_event_categories', ['id' => $event['category']['id']]);
         $this->assertDatabaseMissing('coach_events', ['id' => $event['id']]);

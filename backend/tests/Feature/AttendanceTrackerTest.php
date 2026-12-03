@@ -106,14 +106,13 @@ class AttendanceTrackerTest extends TestCase
         $response->assertJsonPath('summary.absent', 2);
     }
 
-    public function test_walk_ins_are_left_out_and_each_member_shows_their_latest_subscription(): void
+    public function test_walk_ins_are_left_out_and_an_ended_subscription_shows_as_expired(): void
     {
         $guest = $this->member('Dana', 'dana@example.com');
         $this->subscribe($guest, $this->plan('Walk-In', 'walk_in'), '2026-11-25', '2026-11-25');
 
         $eve = $this->member('Eve', 'eve@example.com');
         $monthly = $this->plan('Monthly');
-        $this->subscribe($eve, $monthly, '2026-09-01', '2026-10-01', 'Expired');
         $latest = $this->subscribe($eve, $monthly, '2026-11-01', '2026-11-20'); // ended, still saved as Active
 
         $response = $this->getJson('/api/attendance/subscribers')->assertOk();

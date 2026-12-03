@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Member\Transaction;
 use App\Models\Member\Membership;
+use App\Models\Member\MembershipPeriod;
 use App\Models\Member\Member;
 use App\Models\Tracking\Attendance;
 use App\Models\Tracking\WorkoutLog;
@@ -17,9 +18,18 @@ class ReportController extends Controller
 {
     public function index(Request $request)
     {
+        $request->validate([
+            'start' => 'nullable|date_format:Y-m-d',
+            'end' => 'nullable|date_format:Y-m-d|after_or_equal:start',
+        ], [
+            'start.date_format' => 'The start date is not a valid date.',
+            'end.date_format' => 'The end date is not a valid date.',
+            'end.after_or_equal' => 'The end date must be on or after the start date.',
+        ]);
+
         // Get dates from React, or default to this month
-        $start = $request->query('start', Carbon::now()->startOfMonth()->toDateString());
-        $end   = $request->query('end',   Carbon::now()->toDateString());
+        $start = $request->query('start') ?: Carbon::now()->startOfMonth()->toDateString();
+        $end   = $request->query('end') ?: Carbon::now()->toDateString();
 
         $startDateTime = $start . ' 00:00:00';
         $endDateTime   = $end   . ' 23:59:59';
@@ -39,37 +49,53 @@ class ReportController extends Controller
             ->orderBy('transaction_date', 'desc')
             ->get();
 
-        // 2. Memberships created in date range
+        // 2. Subscription periods that began in the date range. A member has one
+        // subscription; each time it starts again, a new period begins. The
+        // current periods are in memberships, the ended ones in its history.
+        $periodOpened = DB::raw('COALESCE(period_opened_at, created_at)');
         $memberships = Membership::select(
                 'id', 'member_id', 'member_name_snapshot', 'member_profile_pic_snapshot', 'member_email_snapshot', 'plan_id', 'plan_type', 'start_date', 'end_date',
-                'status', 'created_at'
+                'status', 'created_at', 'period_opened_at'
             )
             ->with(['member:id,first_name,last_name,email,profile_pic', 'plan:id,name,category,category_detail'])
             ->withExists(['transactions as has_upgraded' => function ($query) {
-                $query->where('type', 'Subscription Upgrade')->where('status', 'Complete');
+                // Upgrades of the current period only (older ones are in its history).
+                $query->where('type', 'Subscription Upgrade')->where('status', 'Complete')
+                    ->where(fn ($inPeriod) => $inPeriod->whereNull('memberships.period_opened_at')
+                        ->orWhereColumn('transactions.created_at', '>=', 'memberships.period_opened_at'));
             }])
-            ->where(function ($query) use ($startDateTime, $endDateTime, $start, $end) {
-                $query->whereBetween('created_at', [$startDateTime, $endDateTime])
+            ->where(function ($query) use ($startDateTime, $endDateTime, $start, $end, $periodOpened) {
+                $query->whereBetween($periodOpened, [$startDateTime, $endDateTime])
                     ->orWhereHas('transactions', function ($transactionQuery) use ($start, $end) {
                         $transactionQuery->where('type', 'Subscription Upgrade')
                             ->where('status', 'Complete')
-                            ->whereBetween('transaction_date', [$start, $end]);
+                            ->whereBetween('transaction_date', [$start, $end])
+                            ->where(fn ($inPeriod) => $inPeriod->whereNull('memberships.period_opened_at')
+                                ->orWhereColumn('transactions.created_at', '>=', 'memberships.period_opened_at'));
                     });
             })
-            ->orderBy('created_at', 'desc')
+            ->get();
+        $pastPeriods = MembershipPeriod::with([
+                'membership:id,member_id,member_name_snapshot,member_profile_pic_snapshot,member_email_snapshot',
+                'membership.member:id,first_name,last_name,email,profile_pic',
+                'plan:id,name,category,category_detail',
+            ])
+            ->whereBetween($periodOpened, [$startDateTime, $endDateTime])
             ->get();
 
         // 3. New member signups count
         $newSignups = Member::whereBetween('created_at', [$startDateTime, $endDateTime])->count();
 
-        // 4. Active / Paused / Expired membership counts
-        $statusCounts = Membership::select('status', DB::raw('COUNT(*) as total'))
-            ->whereIn('status', ['Active', Membership::PAUSED, 'Expired'])
-            ->groupBy('status')
-            ->pluck('total', 'status');
-        $activeCount  = $statusCounts['Active']  ?? 0;
-        $expiredCount = $statusCounts['Expired'] ?? 0;
-        $pausedCount  = $statusCounts[Membership::PAUSED] ?? 0;
+        // 4. Active / Paused / Expired right now, with the same rules as the
+        // Overview and Packages pages: one that is past its end date has expired,
+        // and one that has not started yet is not running.
+        $today = Carbon::today()->toDateString();
+        $ofMembers = fn () => Membership::whereNotNull('member_id');
+        $activeCount = $ofMembers()->activeOn($today)->count();
+        $pausedCount = $ofMembers()->where('status', Membership::PAUSED)->count();
+        $expiredCount = $ofMembers()->where(fn ($query) => $query
+            ->where('status', 'Expired')
+            ->orWhere(fn ($ended) => $ended->where('status', 'Active')->whereDate('end_date', '<', $today)))->count();
 
         // 5. Attendance records in date range
         $attendances = Attendance::select(
@@ -95,6 +121,11 @@ class ReportController extends Controller
 
         // Build KPIs
         $totalIncome   = $txns->where('status', 'Complete')->where('amount', '>', 0)->sum('amount');
+        // Every payment is either for a subscription or a one-time visit, so
+        // the two always add up to the total.
+        $subscriptionIncome = $txns->where('status', 'Complete')->where('amount', '>', 0)
+            ->filter(fn ($t) => str_starts_with((string) $t->type, 'Subscription'))->sum('amount');
+        $walkInIncome  = $totalIncome - $subscriptionIncome;
         $totalCheckIns = $attendances->count();
 
         // Map rows
@@ -106,56 +137,42 @@ class ReportController extends Controller
         ];
 
         $plans = \App\Models\Gym\Plan::select('id', 'name', 'category', 'category_detail')->get();
-        $paymentDetails = function ($transaction) use ($plans) {
-            $package = $transaction->membership?->plan;
-            $planName = trim((string) ($transaction->package_name_snapshot ?: $package?->name ?: $transaction->membership?->plan_type));
-            if (!$package && $planName === '') {
-                $description = trim((string) $transaction->description);
-                $package = $plans->first(fn($plan) => str_contains(strtolower($description), strtolower($plan->name)));
-                $planName = trim((string) ($package?->name ?: $description));
-            }
-
-            $category = match ($transaction->package_category_snapshot ?: $package?->category) {
-                'with_coach' => 'With Coach Subscription',
-                'walk_in' => 'Walk-In Package',
-                default => 'Normal Subscription',
-            };
-
-            return [
-                'title' => ($planName ?: 'Unknown') . ' Package Payment'
-                    . match ($transaction->type) {
-                        'Subscription Upgrade' => ' + Upgraded',
-                        'Subscription Renewal' => ' + Renewed',
-                        default => '',
-                    },
-                'category' => $category,
-            ];
-        };
-
         $paymentRows = $txns->map(fn($t) => [
             $t->transaction_id,
             $t->transaction_date,
             $memberDetails($t->member, 'Walk-in Guest', $t->member_name_snapshot, $t->member_profile_pic_snapshot, $t->member_email_snapshot),
-            $paymentDetails($t),
+            $t->packageDetails($plans),
             $t->payment_method,
             (float) $t->amount,
             $t->status,
         ]);
 
-        $membershipRows = $memberships->map(fn($m) => [
-            $memberDetails($m->member, 'Unknown Member', $m->member_name_snapshot, $m->member_profile_pic_snapshot, $m->member_email_snapshot),
-            [
-                'title' => $m->plan_type,
-                'category' => match ($m->plan?->category) {
-                    'with_coach' => 'With Coach Subscription',
-                    'walk_in' => 'Walk-In Package',
-                    default => 'Normal Subscription',
-                } . ($m->has_upgraded ? ' + Upgraded' : ''),
+        $categoryLabel = fn ($plan, bool $upgraded) => match ($plan?->category) {
+            'with_coach' => 'With Coach Subscription',
+            'walk_in' => 'Walk-In Package',
+            default => 'Normal Subscription',
+        } . ($upgraded ? ' + Upgraded' : '');
+        $currentRows = $memberships->map(fn ($m) => [
+            'opened' => (string) ($m->period_opened_at ?? $m->created_at),
+            'row' => [
+                $memberDetails($m->member, 'Unknown Member', $m->member_name_snapshot, $m->member_profile_pic_snapshot, $m->member_email_snapshot),
+                ['title' => $m->plan_type, 'category' => $categoryLabel($m->plan, (bool) $m->has_upgraded)],
+                $m->start_date,
+                $m->end_date,
+                $m->status === 'Active' && $m->end_date && $m->end_date < $today ? 'Expired' : $m->status,
             ],
-            $m->start_date,
-            $m->end_date,
-            $m->status,
         ]);
+        $pastRows = $pastPeriods->map(fn ($p) => [
+            'opened' => (string) ($p->period_opened_at ?? $p->created_at),
+            'row' => [
+                $memberDetails($p->membership?->member, 'Unknown Member', $p->membership?->member_name_snapshot, $p->membership?->member_profile_pic_snapshot, $p->membership?->member_email_snapshot),
+                ['title' => $p->plan_type, 'category' => $categoryLabel($p->plan, $p->was_upgraded)],
+                Carbon::parse($p->start_date)->toDateString(),
+                Carbon::parse($p->end_date)->toDateString(),
+                $p->status,
+            ],
+        ]);
+        $membershipRows = $currentRows->concat($pastRows)->sortByDesc('opened')->pluck('row')->values();
 
         // Each row shows what was true at check-in (plan, subscription), not
         // the member's current data, so past reports do not change over time.
@@ -241,6 +258,8 @@ class ReportController extends Controller
             'Payments' => [
                 'kpis' => [
                     ['label' => 'Total Income',  'value' => '₱ ' . $this->formatAmount($totalIncome),   'trend' => 'Live'],
+                    ['label' => 'Subscription Income', 'value' => '₱ ' . $this->formatAmount($subscriptionIncome), 'trend' => 'Live'],
+                    ['label' => 'Walk-in Income', 'value' => '₱ ' . $this->formatAmount($walkInIncome), 'trend' => 'Live'],
                     ['label' => 'Payments',      'value' => (string) $txns->where('status', 'Complete')->count(), 'trend' => 'Live'],
                 ],
                 'columns' => ['Txn ID', 'Date', 'Member Details', 'Details', 'Method', 'Amount', 'Payment Status'],
