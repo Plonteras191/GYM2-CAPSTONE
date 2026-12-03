@@ -108,6 +108,7 @@ Route::middleware('auth:sanctum')->group(function () {
 // =====================================================================
 Route::middleware('ai.engine')->group(function () {
     Route::get('/ai/members-faces', [AiBridgeController::class, 'memberFaces']);
+    Route::get('/ai/members/{member}/face', [AiBridgeController::class, 'memberFace']);
     Route::get('/ai/workout-plans', [AiBridgeController::class, 'workoutPlans']);
     Route::post('/ai/log-attendance', [AttendanceController::class, 'logAttendance']);
     Route::post('/ai/log-workout', [AiBridgeController::class, 'logWorkout']);

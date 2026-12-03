@@ -65,10 +65,12 @@ from small_face_sweep import sweep_due
 from face_enrollment import (
     EncodingCache,
     detect_face_box,
+    download_face,
     encode_at,
     face_region,
     faces_signature,
     missing_face_models,
+    prune_downloaded_faces,
     resolve_face_path,
 )
 from face_encoder_pool import FaceEncoderPool
@@ -89,6 +91,8 @@ if not AI_ENGINE_TOKEN:
     print("[WARNING] AI_ENGINE_TOKEN is not set. Laravel will reject attendance and workout updates.")
 LARAVEL_HEADERS = {"X-AI-Engine-Token": AI_ENGINE_TOKEN, "Accept": "application/json"}
 BACKEND_DIR = os.path.abspath(os.path.join(BASE_DIR, '..', 'backend'))
+# Face photos downloaded from a hosted backend (git-ignored: biometric data).
+FACE_DOWNLOAD_DIR = os.path.join(BASE_DIR, 'data', 'faces')
 
 # Camera URLs contain passwords, so they come only from the environment or
 # the git-ignored "Gesture Engine/.env" (see .env.example). Only the cameras
@@ -382,8 +386,13 @@ if ml_model is not None:
         pass
 
 def member_face_path(member):
-    """Path of the member's enrolled face photo, or None if it is missing."""
-    return resolve_face_path(BACKEND_DIR, member['image_file'])
+    """Path of the member's enrolled face photo, or None if it is missing.
+
+    Read from the local backend folder when Laravel runs on this computer;
+    otherwise (backend on Railway) downloaded into data/faces.
+    """
+    return (resolve_face_path(BACKEND_DIR, member['image_file'])
+            or download_face(requests.get, LARAVEL_API, LARAVEL_HEADERS, member, FACE_DOWNLOAD_DIR))
 
 
 def load_registered_faces():
@@ -457,6 +466,7 @@ def load_registered_faces():
                                    'status': status.lower()})
 
         cache.prune(seen_paths)
+        prune_downloaded_faces(FACE_DOWNLOAD_DIR, members)
         try:
             cache.save()
         except OSError as cache_err:

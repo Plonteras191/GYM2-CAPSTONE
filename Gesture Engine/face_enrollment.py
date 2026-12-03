@@ -107,6 +107,63 @@ def resolve_face_path(backend_dir, image_file):
     return None
 
 
+def downloaded_face_path(download_dir, image_file):
+    """Where a face downloaded from a hosted backend is kept, or None.
+
+    Only the file name is used (Laravel generates it, e.g. "/faces/1795_face_x.png"),
+    so a crafted path can never point outside download_dir.
+    """
+    name = os.path.basename(str(image_file or '').replace('\\', '/'))
+    if not name or name in ('.', '..') or name.endswith('.tmp'):
+        return None
+    return os.path.join(os.path.abspath(download_dir), name)
+
+
+def download_face(get, api_url, headers, member, download_dir, timeout=15):
+    """Path of the member's face photo, downloaded from Laravel if needed.
+
+    Used when the backend runs on another computer (Railway), so its face
+    photos are not on this disk. A file name is never reused for a new photo,
+    so a file already downloaded is kept. get is requests.get. Returns None
+    when the photo cannot be fetched (retried on the next face load).
+    """
+    target = downloaded_face_path(download_dir, member.get('image_file'))
+    if target is None:
+        return None
+    if os.path.isfile(target):
+        return target
+    try:
+        response = get(f"{api_url}/ai/members/{member['id']}/face", headers=headers, timeout=timeout)
+    except Exception:
+        return None
+    if getattr(response, 'status_code', None) != 200 or not response.content:
+        return None
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    temporary = target + '.tmp'
+    with open(temporary, 'wb') as handle:
+        handle.write(response.content)
+    os.replace(temporary, target)
+    return target
+
+
+def prune_downloaded_faces(download_dir, members):
+    """Delete downloaded face photos of members no longer enrolled (biometric data)."""
+    if not os.path.isdir(download_dir):
+        return 0
+    keep = {
+        os.path.basename(path)
+        for path in (downloaded_face_path(download_dir, m.get('image_file')) for m in members)
+        if path
+    }
+    removed = 0
+    for name in os.listdir(download_dir):
+        path = os.path.join(download_dir, name)
+        if name not in keep and os.path.isfile(path):
+            os.remove(path)
+            removed += 1
+    return removed
+
+
 def faces_signature(members):
     """Changes whenever the enrolled faces, names or coach eligibility change."""
     return sorted(

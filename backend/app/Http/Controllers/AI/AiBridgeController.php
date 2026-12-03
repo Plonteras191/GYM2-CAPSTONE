@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Tracking\WorkoutController;
 use App\Models\Member\Member;
 use App\Models\Tracking\WorkoutLog;
+use App\Support\MemberMediaStorage;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -48,6 +49,18 @@ class AiBridgeController extends Controller
                     },
                 ];
             });
+    }
+
+    /**
+     * The member's enrolled face photo. The engine downloads it when the
+     * backend is hosted elsewhere (Railway) and the file is not on its disk.
+     */
+    public function memberFace(Member $member, MemberMediaStorage $media)
+    {
+        $path = $media->facePath($member->enrolled_face_id);
+        abort_if($path === null, 404, 'This member has no face photo.');
+
+        return response()->file($path, ['Cache-Control' => 'private, no-store']);
     }
 
     /** Today's pending tasks for active members with a coach membership. */

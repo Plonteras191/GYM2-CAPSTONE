@@ -6,7 +6,14 @@ from types import SimpleNamespace
 import cv2
 import numpy as np
 
-from face_enrollment import EncodingCache, faces_signature, resolve_face_path
+from face_enrollment import (
+    EncodingCache,
+    download_face,
+    downloaded_face_path,
+    faces_signature,
+    prune_downloaded_faces,
+    resolve_face_path,
+)
 
 
 class FakeDetector:
@@ -109,6 +116,71 @@ class EncodingCacheTests(unittest.TestCase):
         _, _, from_cache = EncodingCache(self.cache_path).get_or_encode(
             self.photo, FakeDetector(), encode=lambda view, box: None)
         self.assertTrue(from_cache)
+
+
+class FakeResponse:
+    def __init__(self, status_code, content=b''):
+        self.status_code = status_code
+        self.content = content
+
+
+class DownloadFaceTests(unittest.TestCase):
+    """Backend on Railway: face photos are downloaded, not read from disk."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.downloads = os.path.join(self.dir.name, 'faces')
+        self.calls = []
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def get(self, response):
+        def fake_get(url, headers=None, timeout=None):
+            self.calls.append((url, headers))
+            return response
+        return fake_get
+
+    def test_a_face_is_downloaded_once_and_then_reused(self):
+        member = {'id': 7, 'image_file': '/faces/1795_face_a.png'}
+        get = self.get(FakeResponse(200, b'png-bytes'))
+
+        path = download_face(get, 'https://api.example/api', {'X-AI-Engine-Token': 't'}, member, self.downloads)
+
+        self.assertEqual(path, os.path.join(os.path.abspath(self.downloads), '1795_face_a.png'))
+        with open(path, 'rb') as handle:
+            self.assertEqual(handle.read(), b'png-bytes')
+        self.assertEqual(self.calls, [('https://api.example/api/ai/members/7/face', {'X-AI-Engine-Token': 't'})])
+
+        self.assertEqual(download_face(get, 'https://api.example/api', {}, member, self.downloads), path)
+        self.assertEqual(len(self.calls), 1)
+
+    def test_a_failed_download_gives_none_and_leaves_no_file(self):
+        member = {'id': 7, 'image_file': '/faces/missing.png'}
+        self.assertIsNone(download_face(self.get(FakeResponse(404)), 'u', {}, member, self.downloads))
+
+        def offline(*_args, **_kwargs):
+            raise OSError('no network')
+        self.assertIsNone(download_face(offline, 'u', {}, member, self.downloads))
+        self.assertFalse(os.path.exists(self.downloads) and os.listdir(self.downloads))
+
+    def test_a_crafted_path_stays_inside_the_download_folder(self):
+        root = os.path.abspath(self.downloads)
+        self.assertEqual(downloaded_face_path(self.downloads, '/faces/../../secret.png'), os.path.join(root, 'secret.png'))
+        self.assertEqual(downloaded_face_path(self.downloads, '..\\..\\x.png'), os.path.join(root, 'x.png'))
+        for bad in (None, '', '/faces/', '..', '/faces/a.png.tmp'):
+            self.assertIsNone(downloaded_face_path(self.downloads, bad))
+
+    def test_faces_of_removed_members_are_deleted(self):
+        os.makedirs(self.downloads)
+        for name in ('kept.png', 'removed.png'):
+            with open(os.path.join(self.downloads, name), 'wb') as handle:
+                handle.write(b'x')
+
+        removed = prune_downloaded_faces(self.downloads, [{'id': 1, 'image_file': '/faces/kept.png'}])
+
+        self.assertEqual(removed, 1)
+        self.assertEqual(os.listdir(self.downloads), ['kept.png'])
 
 
 if __name__ == '__main__':

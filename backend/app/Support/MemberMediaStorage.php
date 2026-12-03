@@ -129,27 +129,41 @@ class MemberMediaStorage
     }
 
     /**
-     * Delete $storedPath only if it is a regular file located directly inside
-     * $root/$directory. Anything else (traversal, other folders, symlinked
-     * escapes, nested paths) is ignored.
+     * Absolute path of an enrolled face photo (private folder first, then the
+     * legacy public one), or null when there is no such file. Lets the Gesture
+     * Engine download faces when the backend runs on another computer.
      */
+    public function facePath(?string $storedPath): ?string
+    {
+        return $this->fileInside(dirname($this->privateFacesPath()), self::FACES_DIR, $storedPath)
+            ?? $this->fileInside(public_path(), self::FACES_DIR, $storedPath);
+    }
+
     private function deleteInside(string $root, string $directory, ?string $storedPath): bool
     {
+        $target = $this->fileInside($root, $directory, $storedPath);
+
+        return $target !== null && File::delete($target);
+    }
+
+    /**
+     * $storedPath only if it is a regular file located directly inside
+     * $root/$directory. Anything else (traversal, other folders, symlinked
+     * escapes, nested paths) gives null.
+     */
+    private function fileInside(string $root, string $directory, ?string $storedPath): ?string
+    {
         if (!is_string($storedPath) || $storedPath === '') {
-            return false;
+            return null;
         }
 
         $baseDir = realpath($root . DIRECTORY_SEPARATOR . $directory);
         $target = realpath($root . DIRECTORY_SEPARATOR . ltrim($storedPath, '/\\'));
 
-        if ($baseDir === false || $target === false || !is_file($target)) {
-            return false;
+        if ($baseDir === false || $target === false || !is_file($target) || dirname($target) !== $baseDir) {
+            return null;
         }
 
-        if (dirname($target) !== $baseDir) {
-            return false;
-        }
-
-        return File::delete($target);
+        return $target;
     }
 }
