@@ -32,4 +32,14 @@ class ExerciseSeederTest extends TestCase
             $this->assertContains($exercise->gesture_class, WorkoutController::GESTURE_CLASSES);
         }
     }
+
+    public function test_the_backend_copy_matches_the_frontend_library(): void
+    {
+        // Railway deploys only the backend folder and seeds from this copy.
+        $this->assertJsonFileEqualsJsonFile(
+            base_path(ExerciseSeeder::FRONTEND_LIBRARY),
+            base_path(ExerciseSeeder::BACKEND_COPY),
+            'Copy frontend/public/dataset/data/exercises.json to backend/database/data/exercises.json.'
+        );
+    }
 }

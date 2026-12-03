@@ -10,12 +10,21 @@ use Illuminate\Support\Facades\File;
 /**
  * Makes the exercises table match the Training Plan library the frontend uses
  * (frontend/public/dataset/data/exercises.json). Safe to run again.
+ *
+ * A hosted backend (Railway) only has the backend folder, so it reads the
+ * copy in database/data/exercises.json. A test keeps the two files equal.
  */
 class ExerciseSeeder extends Seeder
 {
+    public const FRONTEND_LIBRARY = '../frontend/public/dataset/data/exercises.json';
+
+    public const BACKEND_COPY = 'database/data/exercises.json';
+
     public function run()
     {
-        $jsonPath = base_path('../frontend/public/dataset/data/exercises.json');
+        $jsonPath = File::exists(base_path(self::FRONTEND_LIBRARY))
+            ? base_path(self::FRONTEND_LIBRARY)
+            : base_path(self::BACKEND_COPY);
 
         if (!File::exists($jsonPath)) {
             $this->command?->error('JSON file not found at: ' . $jsonPath);

@@ -1,0 +1,1206 @@
+[
+  {
+    "id": "0314",
+    "name": "incline dumbbell press",
+    "source_name": "dumbbell incline bench press",
+    "label": "INCLINE DUMBBELL PRESS",
+    "gesture_class": "INCLINE DUMBBELL PRESS",
+    "category": "chest",
+    "body_part": "chest",
+    "equipment": "dumbbell",
+    "instructions": {
+      "en": "Set up an incline bench at a 45-degree angle. Sit on the bench with your feet flat on the ground and your back pressed firmly against the bench. Hold a dumbbell in each hand, palms facing forward, and lift them to shoulder height. Slowly lower the dumbbells to the sides of your chest, keeping your elbows at a 90-degree angle. Push the dumbbells back up to the starting position, fully extending your arms. Repeat for the desired number of repetitions.",
+      "it": "Installa una panca inclinata con un angolo di 45 gradi. Siediti sulla panca con i piedi piatti a terra e la schiena premuta saldamente contro la panca. Tieni un manubrio in ogni mano, palmi rivolti in avanti, e sollevali all'altezza delle spalle. Abbassa lentamente i manubri ai lati del petto, mantenendo i gomiti a 90 gradi. Spingi i manubri di nuovo alla posizione iniziale, estendendo completamente le braccia. Ripeti per il numero desiderato di ripetizioni.",
+      "tr": "45 derecelik bir açıyla eğimli bir tezgah kurun. Ayaklarınız yere düz basacak ve sırtınız bankta sıkıca bastırılacak şekilde bankta oturun. Her iki elinize de birer dambıl tutun, avuçlarınız öne bakacak şekilde, omuz hizanıza kadar kaldırın. Dirseklerinizi 90 derecelik bir açıda tutarak dambılları yavaşça göğsünüzün yanlarına doğru indirin. Kollarınızı tamamen uzatarak dambılları başlangıç ​​pozisyonuna doğru itin. İstenilen sayıda tekrar için tekrarlayın.",
+      "es": "Coloca un banco inclinado a un ángulo de 45 grados. Siéntate en el banco con los pies apoyados en el suelo y la espalda firmemente apoyada contra el banco. Sostén una mancuerna en cada mano, con las palmas hacia adelante, y levántalas hasta la altura de los hombros. Baja lentamente las mancuernas hacia los lados del pecho, manteniendo los codos en un ángulo de 90 grados. Empuja las mancuernas de nuevo hacia arriba hasta la posición inicial, extendiendo completamente los brazos. Repite el número de repeticiones deseado.",
+      "ru": "Установите наклонную скамью под углом 45 градусов. Сядьте на скамью, поставьте ноги на землю и плотно прижмите спину к скамье. Возьмите по гантели в каждую руку ладонями вперед и поднимите их на высоту плеч. Медленно опустите гантели по бокам груди, держа локти под углом 90 градусов. Верните гантели в исходное положение, полностью выпрямив руки. Повторите необходимое количество повторений.",
+      "zh": "设置一个 45 度角的上斜凳。 坐在长凳上，双脚平放在地上，背部紧贴长凳。 双手各握一个哑铃，掌心向前，将哑铃举至肩高。 慢慢地将哑铃降低到胸部两侧，保持肘部呈 90 度角。 将哑铃推回起始位置，充分伸展手臂。 重复所需的重复次数。",
+      "hi": "45 डिग्री के कोण पर एक झुकी हुई बेंच स्थापित करें। बेंच पर अपने पैरों को ज़मीन पर सपाट करके बैठें और आपकी पीठ बेंच से मजबूती से चिपकी हुई हो। प्रत्येक हाथ में डम्बल पकड़ें, हथेलियाँ आगे की ओर हों और उन्हें कंधे की ऊँचाई तक उठाएँ। अपनी कोहनियों को 90 डिग्री के कोण पर रखते हुए धीरे-धीरे डम्बल को अपनी छाती के किनारों तक नीचे लाएँ। अपनी भुजाओं को पूरी तरह फैलाते हुए, डम्बल को वापस प्रारंभिक स्थिति में धकेलें। दोहराव की वांछित संख्या के लिए दोहराएँ।",
+      "pl": "Ustaw ławkę skośną pod kątem 45 stopni. Usiądź na ławce, stopy oprzyj płasko na podłodze, plecy mocno oparte o ławkę. Chwyć hantle w obie ręce, dłonie skierowane do przodu, i unieś je na wysokość barków. Powoli opuść hantle po bokach klatki piersiowej, utrzymując łokcie pod kątem 90 stopni. Wypchnij hantle z powrotem do pozycji wyjściowej, w pełni prostując ramiona. Powtórz zalecaną liczbę powtórzeń.",
+      "ko": "인클라인 벤치를 45도 각도로 설정합니다. 벤치에 앉아 발을 땅에 딛고 등을 벤치에 꼭 붙입니다. 각 손에 덤벨을 들되 손바닥이 앞을 향하도록 하며 어깨 높이까지 올립니다. 덤벨을 가슴 옆으로 천천히 내리되 팔꿈치를 90도 각도로 유지합니다. 덤벨을 시작 위치로 밀어 올려 팔을 완전히 펴집니다. 원하는 횟수만큼 반복합니다.",
+      "fr": "Installe un banc incliné à un angle de 45 degrés. Assieds-toi sur le banc, les pieds à plat sur le sol et le dos pressé fermement contre le banc. Tiens un haltère dans chaque main, les paumes tournées vers l'avant, et lève-les à hauteur des épaules. Abaisse lentement les haltères vers les côtés de ta poitrine, en gardant tes coudes à un angle de 90 degrés. Repousse les haltères vers le haut jusqu'à la position de départ en tendant complètement tes bras. Répète le nombre de répétitions souhaité."
+    },
+    "instruction_steps": {
+      "en": [
+        "Set up an incline bench at a 45-degree angle.",
+        "Sit on the bench with your feet flat on the ground and your back pressed firmly against the bench.",
+        "Hold a dumbbell in each hand, palms facing forward, and lift them to shoulder height.",
+        "Slowly lower the dumbbells to the sides of your chest, keeping your elbows at a 90-degree angle.",
+        "Push the dumbbells back up to the starting position, fully extending your arms.",
+        "Repeat for the desired number of repetitions."
+      ],
+      "it": [
+        "Installa una panca inclinata con un angolo di 45 gradi.",
+        "Siediti sulla panca con i piedi piatti a terra e la schiena premuta saldamente contro la panca.",
+        "Tieni un manubrio in ogni mano, palmi rivolti in avanti, e sollevali all'altezza delle spalle.",
+        "Abbassa lentamente i manubri ai lati del petto, mantenendo i gomiti a 90 gradi.",
+        "Spingi i manubri di nuovo alla posizione iniziale, estendendo completamente le braccia.",
+        "Ripeti per il numero desiderato di ripetizioni."
+      ],
+      "tr": [
+        "45 derecelik bir açıyla eğimli bir tezgah kurun.",
+        "Ayaklarınız yere düz basacak ve sırtınız bankta sıkıca bastırılacak şekilde bankta oturun.",
+        "Her iki elinize de birer dambıl tutun, avuçlarınız öne bakacak şekilde, omuz hizanıza kadar kaldırın.",
+        "Dirseklerinizi 90 derecelik bir açıda tutarak dambılları yavaşça göğsünüzün yanlarına doğru indirin.",
+        "Kollarınızı tamamen uzatarak dambılları başlangıç ​​pozisyonuna doğru itin.",
+        "İstenilen sayıda tekrar için tekrarlayın."
+      ],
+      "es": [
+        "Coloca un banco inclinado a un ángulo de 45 grados.",
+        "Siéntate en el banco con los pies apoyados en el suelo y la espalda firmemente apoyada contra el banco.",
+        "Sostén una mancuerna en cada mano, con las palmas hacia adelante, y levántalas hasta la altura de los hombros.",
+        "Baja lentamente las mancuernas hacia los lados del pecho, manteniendo los codos en un ángulo de 90 grados.",
+        "Empuja las mancuernas de nuevo hacia arriba hasta la posición inicial, extendiendo completamente los brazos.",
+        "Repite el número de repeticiones deseado."
+      ],
+      "ru": [
+        "Установите наклонную скамью под углом 45 градусов.",
+        "Сядьте на скамью, поставьте ноги на землю и плотно прижмите спину к скамье.",
+        "Возьмите по гантели в каждую руку ладонями вперед и поднимите их на высоту плеч.",
+        "Медленно опустите гантели по бокам груди, держа локти под углом 90 градусов.",
+        "Верните гантели в исходное положение, полностью выпрямив руки.",
+        "Повторите необходимое количество повторений."
+      ],
+      "zh": [
+        "设置一个 45 度角的上斜凳。",
+        "坐在长凳上，双脚平放在地上，背部紧贴长凳。",
+        "双手各握一个哑铃，掌心向前，将哑铃举至肩高。",
+        "慢慢地将哑铃降低到胸部两侧，保持肘部呈 90 度角。",
+        "将哑铃推回起始位置，充分伸展手臂。",
+        "重复所需的重复次数。"
+      ],
+      "hi": [
+        "45 डिग्री के कोण पर एक झुकी हुई बेंच स्थापित करें।",
+        "बेंच पर अपने पैरों को ज़मीन पर सपाट करके बैठें और आपकी पीठ बेंच से मजबूती से चिपकी हुई हो।",
+        "प्रत्येक हाथ में डम्बल पकड़ें, हथेलियाँ आगे की ओर हों और उन्हें कंधे की ऊँचाई तक उठाएँ।",
+        "अपनी कोहनियों को 90 डिग्री के कोण पर रखते हुए धीरे-धीरे डम्बल को अपनी छाती के किनारों तक नीचे लाएँ।",
+        "अपनी भुजाओं को पूरी तरह फैलाते हुए, डम्बल को वापस प्रारंभिक स्थिति में धकेलें।",
+        "दोहराव की वांछित संख्या के लिए दोहराएँ।"
+      ],
+      "pl": [
+        "Ustaw ławkę skośną pod kątem 45 stopni.",
+        "Usiądź na ławce, stopy oprzyj płasko na podłodze, plecy mocno oparte o ławkę.",
+        "Chwyć hantle w obie ręce, dłonie skierowane do przodu, i unieś je na wysokość barków.",
+        "Powoli opuść hantle po bokach klatki piersiowej, utrzymując łokcie pod kątem 90 stopni.",
+        "Wypchnij hantle z powrotem do pozycji wyjściowej, w pełni prostując ramiona.",
+        "Powtórz zalecaną liczbę powtórzeń."
+      ],
+      "ko": [
+        "인클라인 벤치를 45도 각도로 설정합니다.",
+        "벤치에 앉아 발을 땅에 딛고 등을 벤치에 꼭 붙입니다.",
+        "각 손에 덤벨을 들되 손바닥이 앞을 향하도록 하며 어깨 높이까지 올립니다.",
+        "덤벨을 가슴 옆으로 천천히 내리되 팔꿈치를 90도 각도로 유지합니다.",
+        "덤벨을 시작 위치로 밀어 올려 팔을 완전히 펴집니다.",
+        "원하는 횟수만큼 반복합니다."
+      ],
+      "fr": [
+        "Installe un banc incliné à un angle de 45 degrés.",
+        "Assieds-toi sur le banc, les pieds à plat sur le sol et le dos pressé fermement contre le banc.",
+        "Tiens un haltère dans chaque main, les paumes tournées vers l'avant, et lève-les à hauteur des épaules.",
+        "Abaisse lentement les haltères vers les côtés de ta poitrine, en gardant tes coudes à un angle de 90 degrés.",
+        "Repousse les haltères vers le haut jusqu'à la position de départ en tendant complètement tes bras.",
+        "Répète le nombre de répétitions souhaité."
+      ]
+    },
+    "muscle_group": "shoulders",
+    "secondary_muscles": [
+      "shoulders",
+      "triceps"
+    ],
+    "target": "pectorals",
+    "image": "images/0314-ns0SIbU.jpg",
+    "gif_url": "videos/0314-ns0SIbU.gif",
+    "media_id": "ns0SIbU",
+    "created_at": "2026-03-18T12:31:32.878538+00:00",
+    "attribution": "© Gym visual — https://gymvisual.com/"
+  },
+  {
+    "id": "0289",
+    "name": "flat bench dumbbell press",
+    "source_name": "dumbbell bench press",
+    "label": "FLAT BENCH DUMBBELL PRESS",
+    "gesture_class": "FLAT BENCH DUMBBELL PRESS",
+    "category": "chest",
+    "body_part": "chest",
+    "equipment": "dumbbell",
+    "instructions": {
+      "en": "Lie flat on a bench with your feet flat on the ground and your back pressed against the bench. Hold a dumbbell in each hand, with your palms facing forward and your arms extended above your chest. Lower the dumbbells slowly to the sides of your chest, keeping your elbows at a 90-degree angle. Pause for a moment, then push the dumbbells back up to the starting position, fully extending your arms. Repeat for the desired number of repetitions.",
+      "it": "Sdraiati disteso su una panca con i piedi piatti a terra e la schiena premuta contro la panca. Tieni un manubrio in ogni mano, con i palmi rivolti in avanti e le braccia estese sopra il petto. Abbassa lentamente i manubri ai lati del petto, mantenendo i gomiti a 90 gradi. Fermati un attimo, poi spingi i manubri di nuovo alla posizione iniziale, estendendo completamente le braccia. Ripeti per il numero desiderato di ripetizioni.",
+      "tr": "Ayaklarınız yere düz basacak ve sırtınız banka yaslanacak şekilde bir bankın üzerine düz bir şekilde uzanın. Avuç içleriniz öne bakacak ve kollarınız göğsünüzün üzerine uzatılacak şekilde her iki elinize de birer dambıl tutun. Dirseklerinizi 90 derecelik bir açıda tutarak dambılları yavaşça göğsünüzün yanlarına doğru indirin. Bir an duraklayın, ardından kollarınızı tamamen uzatarak dambılları başlangıç ​​pozisyonuna doğru itin. İstenilen sayıda tekrar için tekrarlayın.",
+      "es": "Túmbate sobre un banco con los pies apoyados en el suelo y la espalda presionada contra el banco. Sujeta una mancuerna en cada mano, con las palmas hacia adelante y los brazos extendidos por encima del pecho. Baja lentamente las mancuernas hacia los lados del pecho, manteniendo los codos en un ángulo de 90 grados. Haz una pausa breve, luego empuja las mancuernas de vuelta hacia arriba hasta la posición inicial, extendiendo completamente los brazos. Repite el número de repeticiones deseado.",
+      "ru": "Лягте на скамью, поставьте ступни на землю и прижмите спину к скамье. Возьмите в каждую руку по гантели ладонями вперед и руками, вытянутыми над грудью. Медленно опустите гантели по бокам груди, держа локти под углом 90 градусов. Сделайте паузу на мгновение, затем верните гантели в исходное положение, полностью выпрямляя руки. Повторите необходимое количество повторений.",
+      "zh": "平躺在长凳上，双脚平放在地上，背部紧贴长凳。 双手各握一个哑铃，手掌朝前，双臂伸至胸部上方。 慢慢地将哑铃降低到胸部两侧，保持肘部呈 90 度角。 暂停片刻，然后将哑铃推回起始位置，完全伸展双臂。 重复所需的重复次数。",
+      "hi": "एक बेंच पर सीधे लेट जाएं और आपके पैर जमीन पर सपाट हों और आपकी पीठ बेंच से सटी हुई हो। प्रत्येक हाथ में एक डम्बल पकड़ें, आपकी हथेलियाँ आगे की ओर हों और आपकी भुजाएँ आपकी छाती के ऊपर फैली हुई हों। अपनी कोहनियों को 90 डिग्री के कोण पर रखते हुए, डम्बल को धीरे-धीरे अपनी छाती के किनारों तक नीचे लाएँ। एक पल के लिए रुकें, फिर अपनी बाहों को पूरी तरह फैलाते हुए डम्बल को वापस प्रारंभिक स्थिति में धकेलें। दोहराव की वांछित संख्या के लिए दोहराएँ।",
+      "pl": "Połóż się płasko na ławce, stopy płasko na podłodze, plecy dociśnięte do ławki. Trzymaj hantlę w każdej dłoni, dłonie skierowane do przodu, ramiona wyprostowane nad klatką piersiową. Powoli opuść hantle po bokach klatki piersiowej, trzymając łokcie pod kątem 90 stopni. Zatrzymaj się na chwilę, a następnie wypchnij hantle z powrotem do pozycji wyjściowej, w pełni prostując ramiona. Powtórz zalecaną liczbę powtórzeń.",
+      "ko": "벤치에 누워 발을 바닥에 붙이고 등을 벤치에 기대십시오. 양손에 덤벨을 들고 손바닥이 앞을 향하며 팔이 가슴 위로 펼쳐진 상태입니다. 덤벨을 천천히 가슴 옆으로 내리고 팔꿈치를 90도로 유지합니다. 잠시 멈춘 후 덤벨을 처음 위치로 밀어 올리며 팔을 완전히 펼칩니다. 원하는 반복 횟수만큼 반복합니다.",
+      "fr": "Allonge-toi à plat sur un banc, les pieds à plat au sol et le dos plaqué contre le banc. Tiens un haltère dans chaque main, les paumes tournées vers l'avant et les bras étendus au-dessus de ta poitrine. Abaisse lentement les haltères sur les côtés de ta poitrine, en gardant tes coudes à un angle de 90 degrés. Marque une pause, puis repousse les haltères vers le haut jusqu'à la position de départ, en tendant complètement tes bras. Répète le nombre de répétitions souhaité."
+    },
+    "instruction_steps": {
+      "en": [
+        "Lie flat on a bench with your feet flat on the ground and your back pressed against the bench.",
+        "Hold a dumbbell in each hand, with your palms facing forward and your arms extended above your chest.",
+        "Lower the dumbbells slowly to the sides of your chest, keeping your elbows at a 90-degree angle.",
+        "Pause for a moment, then push the dumbbells back up to the starting position, fully extending your arms.",
+        "Repeat for the desired number of repetitions."
+      ],
+      "it": [
+        "Sdraiati disteso su una panca con i piedi piatti a terra e la schiena premuta contro la panca.",
+        "Tieni un manubrio in ogni mano, con i palmi rivolti in avanti e le braccia estese sopra il petto.",
+        "Abbassa lentamente i manubri ai lati del petto, mantenendo i gomiti a 90 gradi.",
+        "Fermati un attimo, poi spingi i manubri di nuovo alla posizione iniziale, estendendo completamente le braccia.",
+        "Ripeti per il numero desiderato di ripetizioni."
+      ],
+      "tr": [
+        "Ayaklarınız yere düz basacak ve sırtınız banka yaslanacak şekilde bir bankın üzerine düz bir şekilde uzanın.",
+        "Avuç içleriniz öne bakacak ve kollarınız göğsünüzün üzerine uzatılacak şekilde her iki elinize de birer dambıl tutun.",
+        "Dirseklerinizi 90 derecelik bir açıda tutarak dambılları yavaşça göğsünüzün yanlarına doğru indirin.",
+        "Bir an duraklayın, ardından kollarınızı tamamen uzatarak dambılları başlangıç ​​pozisyonuna doğru itin.",
+        "İstenilen sayıda tekrar için tekrarlayın."
+      ],
+      "es": [
+        "Túmbate sobre un banco con los pies apoyados en el suelo y la espalda presionada contra el banco.",
+        "Sujeta una mancuerna en cada mano, con las palmas hacia adelante y los brazos extendidos por encima del pecho.",
+        "Baja lentamente las mancuernas hacia los lados del pecho, manteniendo los codos en un ángulo de 90 grados.",
+        "Haz una pausa breve, luego empuja las mancuernas de vuelta hacia arriba hasta la posición inicial, extendiendo completamente los brazos.",
+        "Repite el número de repeticiones deseado."
+      ],
+      "ru": [
+        "Лягте на скамью, поставьте ступни на землю и прижмите спину к скамье.",
+        "Возьмите по гантели в каждую руку ладонями вперед и руками, вытянутыми над грудью.",
+        "Медленно опустите гантели по бокам груди, держа локти под углом 90 градусов.",
+        "Сделайте паузу на мгновение, затем верните гантели в исходное положение, полностью выпрямляя руки.",
+        "Повторите необходимое количество повторений."
+      ],
+      "zh": [
+        "平躺在长凳上，双脚平放在地上，背部紧贴长凳。",
+        "双手各握一个哑铃，手掌朝前，双臂伸至胸部上方。",
+        "慢慢地将哑铃降低到胸部两侧，保持肘部呈 90 度角。",
+        "暂停片刻，然后将哑铃推回起始位置，完全伸展双臂。",
+        "重复所需的重复次数。"
+      ],
+      "hi": [
+        "एक बेंच पर सीधे लेट जाएं और आपके पैर जमीन पर सपाट हों और आपकी पीठ बेंच से सटी हुई हो।",
+        "प्रत्येक हाथ में एक डम्बल पकड़ें, आपकी हथेलियाँ आगे की ओर हों और आपकी भुजाएँ आपकी छाती के ऊपर फैली हुई हों।",
+        "अपनी कोहनियों को 90 डिग्री के कोण पर रखते हुए, डम्बल को धीरे-धीरे अपनी छाती के किनारों तक नीचे लाएँ।",
+        "एक पल के लिए रुकें, फिर अपनी बाहों को पूरी तरह फैलाते हुए डम्बल को वापस प्रारंभिक स्थिति में धकेलें।",
+        "दोहराव की वांछित संख्या के लिए दोहराएँ।"
+      ],
+      "pl": [
+        "Połóż się płasko na ławce, stopy płasko na podłodze, plecy dociśnięte do ławki.",
+        "Trzymaj hantlę w każdej dłoni, dłonie skierowane do przodu, ramiona wyprostowane nad klatką piersiową.",
+        "Powoli opuść hantle po bokach klatki piersiowej, trzymając łokcie pod kątem 90 stopni.",
+        "Zatrzymaj się na chwilę, a następnie wypchnij hantle z powrotem do pozycji wyjściowej, w pełni prostując ramiona.",
+        "Powtórz zalecaną liczbę powtórzeń."
+      ],
+      "ko": [
+        "벤치에 누워 발을 바닥에 붙이고 등을 벤치에 기대십시오.",
+        "양손에 덤벨을 들고 손바닥이 앞을 향하며 팔이 가슴 위로 펼쳐진 상태입니다.",
+        "덤벨을 천천히 가슴 옆으로 내리고 팔꿈치를 90도로 유지합니다.",
+        "잠시 멈춘 후 덤벨을 처음 위치로 밀어 올리며 팔을 완전히 펼칩니다.",
+        "원하는 반복 횟수만큼 반복합니다."
+      ],
+      "fr": [
+        "Allonge-toi à plat sur un banc, les pieds à plat au sol et le dos plaqué contre le banc.",
+        "Tiens un haltère dans chaque main, les paumes tournées vers l'avant et les bras étendus au-dessus de ta poitrine.",
+        "Abaisse lentement les haltères sur les côtés de ta poitrine, en gardant tes coudes à un angle de 90 degrés.",
+        "Marque une pause, puis repousse les haltères vers le haut jusqu'à la position de départ, en tendant complètement tes bras.",
+        "Répète le nombre de répétitions souhaité."
+      ]
+    },
+    "muscle_group": "triceps",
+    "secondary_muscles": [
+      "triceps",
+      "shoulders"
+    ],
+    "target": "pectorals",
+    "image": "images/0289-SpYC0Kp.jpg",
+    "gif_url": "videos/0289-SpYC0Kp.gif",
+    "media_id": "SpYC0Kp",
+    "created_at": "2026-03-18T12:31:32.877684+00:00",
+    "attribution": "© Gym visual — https://gymvisual.com/"
+  },
+  {
+    "id": "0375",
+    "name": "dumbbell pullover",
+    "source_name": "dumbbell pullover",
+    "label": "DUMBBELL PULLOVER",
+    "gesture_class": "DUMBBELL PULLOVER",
+    "category": "chest",
+    "body_part": "chest",
+    "equipment": "dumbbell",
+    "instructions": {
+      "en": "Lie flat on a bench with your head at one end and your feet on the floor. Hold a dumbbell with both hands and extend your arms straight above your chest. Keeping a slight bend in your elbows, slowly lower the dumbbell behind your head until you feel a stretch in your chest and shoulders. Pause for a moment, then raise the dumbbell back to the starting position. Repeat for the desired number of repetitions.",
+      "it": "Sdraiati su una panchina con la testa a un'estremità e i piedi a terra. Tieni un manubrio con entrambe le mani e estendi le braccia dritte sopra il petto. Mantenendo una leggera piega dei gomiti, abbassa lentamente il manubrio dietro la testa finché non senti uno stiramento al petto e alle spalle. Fermati un attimo, poi solleva il manubrio di nuovo alla posizione di partenza. Ripeti per il numero desiderato di ripetizioni.",
+      "tr": "Başınız bir ucunda ve ayaklarınız yerde olacak şekilde bir bankın üzerine düz bir şekilde uzanın. İki elinizle bir dambılı tutun ve kollarınızı göğsünüzün üzerine düz bir şekilde uzatın. Dirseklerinizi hafif bükerek, göğsünüzde ve omuzlarınızda bir gerginlik hissedene kadar dambılı başınızın arkasına yavaşça indirin. Bir an duraklayın ve dambılı tekrar başlangıç ​​pozisyonuna kaldırın. İstenilen sayıda tekrar için tekrarlayın.",
+      "es": "Túmbate boca arriba en un banco con la cabeza en un extremo y los pies en el suelo. Sujeta una mancuerna con ambas manos y extiende los brazos rectos por encima del pecho. Manteniendo una ligera flexión en los codos, baja lentamente la mancuerna detrás de la cabeza hasta sentir un estiramiento en el pecho y los hombros. Haz una pausa por un momento, luego levanta la mancuerna de vuelta a la posición inicial. Repite el número de repeticiones deseado.",
+      "ru": "Лягте на скамью, положив голову на один конец и поставив ноги на пол. Возьмите гантель обеими руками и вытяните руки прямо над грудью. Сохраняя небольшой изгиб в локтях, медленно опускайте гантель за голову, пока не почувствуете растяжение в груди и плечах. Сделайте паузу на мгновение, затем поднимите гантель обратно в исходное положение. Повторите необходимое количество повторений.",
+      "zh": "平躺在长凳上，头放在一端，双脚放在地板上。 双手握住哑铃，将手臂伸直至胸部上方。 保持肘部轻微弯曲，慢慢地将哑铃放到脑后，直到感觉胸部和肩膀有拉伸感。 暂停片刻，然后将哑铃举回到起始位置。 重复所需的重复次数。",
+      "hi": "एक बेंच पर अपने सिर को एक छोर पर और अपने पैरों को फर्श पर रखकर सीधे लेट जाएं। दोनों हाथों से डम्बल पकड़ें और अपनी बाहों को सीधे अपनी छाती के ऊपर फैलाएँ। अपनी कोहनियों को हल्का सा मोड़ते हुए धीरे-धीरे डंबल को अपने सिर के पीछे तब तक नीचे लाएं जब तक आपको अपनी छाती और कंधों में खिंचाव महसूस न हो। एक पल के लिए रुकें, फिर डम्बल को वापस प्रारंभिक स्थिति में उठाएं। दोहराव की वांछित संख्या के लिए दोहराएँ।",
+      "pl": "Połóż się na ławce, głową na jednym końcu, a stopy oprzyj na podłodze. Trzymaj hantlę obiema rękami i wyprostuj ręce prosto nad klatką piersiową. Utrzymując lekkie ugięcie w łokciach, powoli opuszczaj hantlę za głowę, aż poczujesz rozciąganie w klatce piersiowej i barkach. Zatrzymaj się na chwilę, a następnie unieś hantlę z powrotem do pozycji wyjściowej. Powtórz zalecaną liczbę powtórzeń.",
+      "ko": "벤치에 누워 한쪽 끝에 머리를 놓고 발을 바닥에 놓습니다. 양손으로 덤벨을 잡고 팔을 가슴 위로 곧게 펼칩니다. 팔꿈치에 약간의 굽힘을 유지하면서 천천히 덤벨을 머리 뒤로 내려 가슴과 어깨에 스트레칭을 느낍니다. 잠시 멈춘 후 덤벨을 시작 위치로 올립니다. 원하는 반복 횟수만큼 반복합니다.",
+      "fr": "Allonge-toi à plat sur un banc, la tête à une extrémité et les pieds au sol. Tiens un haltère des deux mains et étends les bras droit au-dessus de ta poitrine. En gardant une légère flexion des coudes, abaisse lentement l'haltère derrière ta tête jusqu'à ressentir un étirement dans la poitrine et les épaules. Marque une pause, puis ramène l'haltère à la position de départ. Répète le nombre de répétitions souhaité."
+    },
+    "instruction_steps": {
+      "en": [
+        "Lie flat on a bench with your head at one end and your feet on the floor.",
+        "Hold a dumbbell with both hands and extend your arms straight above your chest.",
+        "Keeping a slight bend in your elbows, slowly lower the dumbbell behind your head until you feel a stretch in your chest and shoulders.",
+        "Pause for a moment, then raise the dumbbell back to the starting position.",
+        "Repeat for the desired number of repetitions."
+      ],
+      "it": [
+        "Sdraiati su una panchina con la testa a un'estremità e i piedi a terra.",
+        "Tieni un manubrio con entrambe le mani e estendi le braccia dritte sopra il petto.",
+        "Mantenendo una leggera piega dei gomiti, abbassa lentamente il manubrio dietro la testa finché non senti uno stiramento al petto e alle spalle.",
+        "Fermati un attimo, poi solleva il manubrio di nuovo alla posizione di partenza.",
+        "Ripeti per il numero desiderato di ripetizioni."
+      ],
+      "tr": [
+        "Başınız bir ucunda ve ayaklarınız yerde olacak şekilde bir bankın üzerine düz bir şekilde uzanın.",
+        "İki elinizle bir dambılı tutun ve kollarınızı göğsünüzün üzerine düz bir şekilde uzatın.",
+        "Dirseklerinizi hafif bükerek, göğsünüzde ve omuzlarınızda bir gerginlik hissedene kadar dambılı başınızın arkasına yavaşça indirin.",
+        "Bir an duraklayın ve dambılı tekrar başlangıç ​​pozisyonuna kaldırın.",
+        "İstenilen sayıda tekrar için tekrarlayın."
+      ],
+      "es": [
+        "Túmbate boca arriba en un banco con la cabeza en un extremo y los pies en el suelo.",
+        "Sujeta una mancuerna con ambas manos y extiende los brazos rectos por encima del pecho.",
+        "Manteniendo una ligera flexión en los codos, baja lentamente la mancuerna detrás de la cabeza hasta sentir un estiramiento en el pecho y los hombros.",
+        "Haz una pausa por un momento, luego levanta la mancuerna de vuelta a la posición inicial.",
+        "Repite el número de repeticiones deseado."
+      ],
+      "ru": [
+        "Лягте на скамью, положив голову на один конец и поставив ноги на пол.",
+        "Возьмите гантель обеими руками и вытяните руки прямо над грудью.",
+        "Сохраняя небольшой изгиб в локтях, медленно опускайте гантель за голову, пока не почувствуете растяжение в груди и плечах.",
+        "Сделайте паузу на мгновение, затем поднимите гантель обратно в исходное положение.",
+        "Повторите необходимое количество повторений."
+      ],
+      "zh": [
+        "平躺在长凳上，头放在一端，双脚放在地板上。",
+        "双手握住哑铃，将手臂伸直至胸部上方。",
+        "保持肘部轻微弯曲，慢慢地将哑铃放到脑后，直到感觉胸部和肩膀有拉伸感。",
+        "暂停片刻，然后将哑铃举回到起始位置。",
+        "重复所需的重复次数。"
+      ],
+      "hi": [
+        "एक बेंच पर अपने सिर को एक छोर पर और अपने पैरों को फर्श पर रखकर सीधे लेट जाएं।",
+        "दोनों हाथों से डम्बल पकड़ें और अपनी बाहों को सीधे अपनी छाती के ऊपर फैलाएँ।",
+        "अपनी कोहनियों को हल्का सा मोड़ते हुए धीरे-धीरे डंबल को अपने सिर के पीछे तब तक नीचे लाएं जब तक आपको अपनी छाती और कंधों में खिंचाव महसूस न हो।",
+        "एक पल के लिए रुकें, फिर डम्बल को वापस प्रारंभिक स्थिति में उठाएं।",
+        "दोहराव की वांछित संख्या के लिए दोहराएँ।"
+      ],
+      "pl": [
+        "Połóż się na ławce, głową na jednym końcu, a stopy oprzyj na podłodze.",
+        "Trzymaj hantlę obiema rękami i wyprostuj ręce prosto nad klatką piersiową.",
+        "Utrzymując lekkie ugięcie w łokciach, powoli opuszczaj hantlę za głowę, aż poczujesz rozciąganie w klatce piersiowej i barkach.",
+        "Zatrzymaj się na chwilę, a następnie unieś hantlę z powrotem do pozycji wyjściowej.",
+        "Powtórz zalecaną liczbę powtórzeń."
+      ],
+      "ko": [
+        "벤치에 누워 한쪽 끝에 머리를 놓고 발을 바닥에 놓습니다.",
+        "양손으로 덤벨을 잡고 팔을 가슴 위로 곧게 펼칩니다.",
+        "팔꿈치에 약간의 굽힘을 유지하면서 천천히 덤벨을 머리 뒤로 내려 가슴과 어깨에 스트레칭을 느낍니다.",
+        "잠시 멈춘 후 덤벨을 시작 위치로 올립니다.",
+        "원하는 반복 횟수만큼 반복합니다."
+      ],
+      "fr": [
+        "Allonge-toi à plat sur un banc, la tête à une extrémité et les pieds au sol.",
+        "Tiens un haltère des deux mains et étends les bras droit au-dessus de ta poitrine.",
+        "En gardant une légère flexion des coudes, abaisse lentement l'haltère derrière ta tête jusqu'à ressentir un étirement dans la poitrine et les épaules.",
+        "Marque une pause, puis ramène l'haltère à la position de départ.",
+        "Répète le nombre de répétitions souhaité."
+      ]
+    },
+    "muscle_group": "latissimus dorsi",
+    "secondary_muscles": [
+      "latissimus dorsi",
+      "triceps"
+    ],
+    "target": "pectorals",
+    "image": "images/0375-9XjtHvS.jpg",
+    "gif_url": "videos/0375-9XjtHvS.gif",
+    "media_id": "9XjtHvS",
+    "created_at": "2026-03-18T12:31:32.880608+00:00",
+    "attribution": "© Gym visual — https://gymvisual.com/"
+  },
+  {
+    "id": "0293",
+    "name": "dumbbell row",
+    "source_name": "dumbbell bent over row",
+    "label": "DUMBBELL ROW",
+    "gesture_class": "DUMBBELL ROW",
+    "category": "back",
+    "body_part": "back",
+    "equipment": "dumbbell",
+    "instructions": {
+      "en": "Stand with your feet shoulder-width apart, knees slightly bent, and hold a dumbbell in each hand with your palms facing your body. Bend forward at the hips, keeping your back straight and your core engaged. Let your arms hang straight down towards the floor, with your elbows slightly bent. Pull the dumbbells up towards your chest, squeezing your shoulder blades together. Pause for a moment at the top, then slowly lower the dumbbells back down to the starting position. Repeat for the desired number of repetitions.",
+      "it": "Stai con i piedi a larghezza delle spalle, le ginocchia leggermente piegate, e tieni un manubrio in ciascuna mano con i palmi rivolti verso il corpo. Piegati in avanti sui fianchi, mantenendo la schiena dritta e il core attivo. Lascia che le braccia pendano dritte verso il pavimento, con i gomiti leggermente piegati. Tira i manubri verso il petto, stringendo le scapole insieme. Fermati un attimo in cima, poi abbassa lentamente i manubri fino alla posizione iniziale. Ripeti per il numero desiderato di ripetizioni.",
+      "tr": "Ayaklarınızı omuz genişliğinde açın, dizlerinizi hafifçe bükün ve avuçlarınız vücudunuza bakacak şekilde her iki elinizde birer dambıl tutun. Kalçalarınızı öne doğru eğin, sırtınızı düz ve merkez bölgenizi meşgul tutun. Dirsekleriniz hafifçe bükülmüş halde kollarınızın yere doğru düz bir şekilde sarkmasına izin verin. Dambılları göğsünüze doğru çekin, kürek kemiklerinizi birbirine doğru sıkıştırın. Tepe noktasında bir süre duraklayın, ardından dambılları yavaşça başlangıç ​​pozisyonuna indirin. İstenilen sayıda tekrar için tekrarlayın.",
+      "es": "Ponte de pie con los pies separados a la altura de los hombros, las rodillas ligeramente flexionadas, y sujeta una mancuerna en cada mano con las palmas hacia tu cuerpo. Inclínate hacia adelante desde las caderas, manteniendo la espalda recta y el core activado. Deja que los brazos cuelguen rectos hacia el suelo, con los codos ligeramente flexionados. Tira de las mancuernas hacia arriba, hacia el pecho, apretando los omóplatos entre sí. Haz una pausa breve en la parte alta, luego baja lentamente las mancuernas de vuelta a la posición inicial. Repite el número de repeticiones deseado.",
+      "ru": "Встаньте, ноги на ширине плеч, колени слегка согнуты, в каждой руке держите по гантели ладонями к телу. Наклонитесь вперед в бедрах, сохраняя спину прямой и напряженный корпус. Пусть ваши руки свисают прямо к полу, слегка согнутые в локтях. Подтяните гантели к груди, сведя лопатки вместе. Задержитесь на мгновение в верхней точке, затем медленно опустите гантели обратно в исходное положение. Повторите необходимое количество повторений.",
+      "zh": "双脚分开与肩同宽站立，膝盖稍微弯曲，双手各握一个哑铃，手掌朝向身体。 臀部向前弯曲，保持背部挺直，核心肌群参与。 让你的手臂垂直垂向地板，肘部稍微弯曲。 将哑铃拉向胸部，将肩胛骨挤压在一起。 在顶部停顿片刻，然后慢慢将哑铃放回起始位置。 重复所需的重复次数。",
+      "hi": "अपने पैरों को कंधे की चौड़ाई पर फैलाकर खड़े हो जाएं, घुटने थोड़े मुड़े हुए हों और अपनी हथेलियों को अपने शरीर की ओर रखते हुए प्रत्येक हाथ में डंबल पकड़ें। अपनी पीठ को सीधा रखते हुए और अपने कोर को व्यस्त रखते हुए, कूल्हों के बल आगे की ओर झुकें। अपनी भुजाओं को फर्श की ओर सीधा लटका रहने दें, आपकी कोहनियाँ थोड़ी मुड़ी हुई हों। अपने कंधे के ब्लेड को एक साथ दबाते हुए, डम्बल को अपनी छाती की ओर खींचें। शीर्ष पर एक पल के लिए रुकें, फिर धीरे-धीरे डम्बल को वापस प्रारंभिक स्थिति में ले आएं। दोहराव की वांछित संख्या के लिए दोहराएँ।",
+      "pl": "Stań w rozkroku na szerokość barków, lekko ugnij kolana i chwyć hantle w obie ręce, dłonie skierowane do ciała. Pochyl tułów w biodrach, utrzymując proste plecy i napięty brzuch. Pozwól, aby ręce swobodnie zwisały w kierunku podłogi, z lekko ugiętymi łokciami. Przyciągnij hantle w stronę klatki piersiowej, ściągając łopatki. Zatrzymaj się na chwilę w górnej pozycji, a następnie powoli opuść hantle do pozycji wyjściowej. Powtórz zalecaną liczbę powtórzeń.",
+      "ko": "발을 어깨 너비로 벌리고 무릎을 약간 구부린 상태에서 섭니다. 각 손에 덤벨을 하나씩 들고 손바닥이 신체를 향하도록 합니다. 엉덩이 부분에서 구부려 앞으로 숙입니다. 등을 곧게 유지하고 코어에 힘을 줍니다. 팔을 바닥을 향해 곧게 내립니다. 팔꿈치는 약간 구부립니다. 덤벨을 가슴 쪽으로 당기면서 어깨뼈를 함께 조여줍니다. 정점에서 잠시 멈추고 천천히 덤벨을 시작 자세로 내립니다. 원하는 반복 횟수만큼 반복합니다.",
+      "fr": "Tiens-toi debout, les pieds écartés à la largeur des épaules, les genoux légèrement fléchis, et tiens un haltère dans chaque main, paumes tournées vers ton corps. Penche-toi vers l'avant au niveau des hanches en gardant ton dos droit et ta sangle abdominale gainée. Laisse tes bras pendre droit vers le bas en direction du sol, les coudes légèrement fléchis. Tire les haltères vers ta poitrine en contractant tes omoplates l'une vers l'autre. Marque une pause en haut, puis abaisse lentement les haltères pour revenir à la position de départ. Répète le nombre de répétitions souhaité."
+    },
+    "instruction_steps": {
+      "en": [
+        "Stand with your feet shoulder-width apart, knees slightly bent, and hold a dumbbell in each hand with your palms facing your body.",
+        "Bend forward at the hips, keeping your back straight and your core engaged.",
+        "Let your arms hang straight down towards the floor, with your elbows slightly bent.",
+        "Pull the dumbbells up towards your chest, squeezing your shoulder blades together.",
+        "Pause for a moment at the top, then slowly lower the dumbbells back down to the starting position.",
+        "Repeat for the desired number of repetitions."
+      ],
+      "it": [
+        "Stai con i piedi a larghezza delle spalle, le ginocchia leggermente piegate, e tieni un manubrio in ciascuna mano con i palmi rivolti verso il corpo.",
+        "Piegati in avanti sui fianchi, mantenendo la schiena dritta e il core attivo.",
+        "Lascia che le braccia pendano dritte verso il pavimento, con i gomiti leggermente piegati.",
+        "Tira i manubri verso il petto, stringendo le scapole insieme.",
+        "Fermati un attimo in cima, poi abbassa lentamente i manubri fino alla posizione iniziale.",
+        "Ripeti per il numero desiderato di ripetizioni."
+      ],
+      "tr": [
+        "Ayaklarınızı omuz genişliğinde açın, dizlerinizi hafifçe bükün ve avuçlarınız vücudunuza bakacak şekilde her iki elinizde birer dambıl tutun.",
+        "Kalçalarınızı öne doğru eğin, sırtınızı düz ve merkez bölgenizi meşgul tutun.",
+        "Dirsekleriniz hafifçe bükülmüş halde kollarınızın yere doğru düz bir şekilde sarkmasına izin verin.",
+        "Dambılları göğsünüze doğru çekin, kürek kemiklerinizi birbirine doğru sıkıştırın.",
+        "Tepe noktasında bir süre duraklayın, ardından dambılları yavaşça başlangıç ​​pozisyonuna indirin.",
+        "İstenilen sayıda tekrar için tekrarlayın."
+      ],
+      "es": [
+        "Ponte de pie con los pies separados a la altura de los hombros, las rodillas ligeramente flexionadas, y sujeta una mancuerna en cada mano con las palmas hacia tu cuerpo.",
+        "Inclínate hacia adelante desde las caderas, manteniendo la espalda recta y el core activado.",
+        "Deja que los brazos cuelguen rectos hacia el suelo, con los codos ligeramente flexionados.",
+        "Tira de las mancuernas hacia arriba, hacia el pecho, apretando los omóplatos entre sí.",
+        "Haz una pausa breve en la parte alta, luego baja lentamente las mancuernas de vuelta a la posición inicial.",
+        "Repite el número de repeticiones deseado."
+      ],
+      "ru": [
+        "Встаньте, ноги на ширине плеч, колени слегка согнуты, в каждой руке держите по гантели ладонями к телу.",
+        "Наклонитесь вперед в бедрах, сохраняя спину прямой и напряженный корпус.",
+        "Пусть ваши руки свисают прямо к полу, слегка согнутые в локтях.",
+        "Подтяните гантели к груди, сведя лопатки вместе.",
+        "Задержитесь на мгновение в верхней точке, затем медленно опустите гантели обратно в исходное положение.",
+        "Повторите необходимое количество повторений."
+      ],
+      "zh": [
+        "双脚分开与肩同宽站立，膝盖稍微弯曲，双手各握一个哑铃，手掌朝向身体。",
+        "臀部向前弯曲，保持背部挺直，核心肌群参与。",
+        "让你的手臂垂直垂向地板，肘部稍微弯曲。",
+        "将哑铃拉向胸部，将肩胛骨挤压在一起。",
+        "在顶部停顿片刻，然后慢慢将哑铃放回起始位置。",
+        "重复所需的重复次数。"
+      ],
+      "hi": [
+        "अपने पैरों को कंधे की चौड़ाई पर फैलाकर खड़े हो जाएं, घुटने थोड़े मुड़े हुए हों और अपनी हथेलियों को अपने शरीर की ओर रखते हुए प्रत्येक हाथ में डंबल पकड़ें।",
+        "अपनी पीठ को सीधा रखते हुए और अपने कोर को व्यस्त रखते हुए, कूल्हों के बल आगे की ओर झुकें।",
+        "अपनी भुजाओं को फर्श की ओर सीधा लटका रहने दें, आपकी कोहनियाँ थोड़ी मुड़ी हुई हों।",
+        "अपने कंधे के ब्लेड को एक साथ दबाते हुए, डम्बल को अपनी छाती की ओर खींचें।",
+        "शीर्ष पर एक पल के लिए रुकें, फिर धीरे-धीरे डम्बल को वापस प्रारंभिक स्थिति में ले आएं।",
+        "दोहराव की वांछित संख्या के लिए दोहराएँ।"
+      ],
+      "pl": [
+        "Stań w rozkroku na szerokość barków, lekko ugnij kolana i chwyć hantle w obie ręce, dłonie skierowane do ciała.",
+        "Pochyl tułów w biodrach, utrzymując proste plecy i napięty brzuch.",
+        "Pozwól, aby ręce swobodnie zwisały w kierunku podłogi, z lekko ugiętymi łokciami.",
+        "Przyciągnij hantle w stronę klatki piersiowej, ściągając łopatki.",
+        "Zatrzymaj się na chwilę w górnej pozycji, a następnie powoli opuść hantle do pozycji wyjściowej.",
+        "Powtórz zalecaną liczbę powtórzeń."
+      ],
+      "ko": [
+        "발을 어깨 너비로 벌리고 무릎을 약간 구부린 상태에서 섭니다. 각 손에 덤벨을 하나씩 들고 손바닥이 신체를 향하도록 합니다.",
+        "엉덩이 부분에서 구부려 앞으로 숙입니다. 등을 곧게 유지하고 코어에 힘을 줍니다.",
+        "팔을 바닥을 향해 곧게 내립니다. 팔꿈치는 약간 구부립니다.",
+        "덤벨을 가슴 쪽으로 당기면서 어깨뼈를 함께 조여줍니다.",
+        "정점에서 잠시 멈추고 천천히 덤벨을 시작 자세로 내립니다.",
+        "원하는 반복 횟수만큼 반복합니다."
+      ],
+      "fr": [
+        "Tiens-toi debout, les pieds écartés à la largeur des épaules, les genoux légèrement fléchis, et tiens un haltère dans chaque main, paumes tournées vers ton corps.",
+        "Penche-toi vers l'avant au niveau des hanches en gardant ton dos droit et ta sangle abdominale gainée.",
+        "Laisse tes bras pendre droit vers le bas en direction du sol, les coudes légèrement fléchis.",
+        "Tire les haltères vers ta poitrine en contractant tes omoplates l'une vers l'autre.",
+        "Marque une pause en haut, puis abaisse lentement les haltères pour revenir à la position de départ.",
+        "Répète le nombre de répétitions souhaité."
+      ]
+    },
+    "muscle_group": "biceps",
+    "secondary_muscles": [
+      "biceps",
+      "forearms"
+    ],
+    "target": "upper back",
+    "image": "images/0293-BJ0Hz5L.jpg",
+    "gif_url": "videos/0293-BJ0Hz5L.gif",
+    "media_id": "BJ0Hz5L",
+    "created_at": "2026-03-18T12:31:32.877733+00:00",
+    "attribution": "© Gym visual — https://gymvisual.com/"
+  },
+  {
+    "id": "1459",
+    "name": "dumbbell romanian deadlift",
+    "source_name": "dumbbell romanian deadlift",
+    "label": "DUMBBELL ROMANIAN DEADLIFT",
+    "gesture_class": "DUMBBELL ROMANIAN DEADLIFT",
+    "category": "upper legs",
+    "body_part": "upper legs",
+    "equipment": "dumbbell",
+    "instructions": {
+      "en": "Stand with your feet shoulder-width apart, holding a dumbbell in each hand with an overhand grip. Keeping your back straight and your core engaged, hinge at the hips and lower the dumbbells towards the ground, allowing your knees to bend slightly. Lower the dumbbells until you feel a stretch in your hamstrings, then push through your heels and engage your glutes to return to the starting position. Repeat for the desired number of repetitions.",
+      "it": "Stai con i piedi a larghezza delle spalle, tenendo un manubrio in ogni mano con una presa sopra la testa. Tenendo la schiena dritta e il core attivo, incurvati ai fianchi e abbassa i manubri verso terra, permettendo alle ginocchia di piegarsi leggermente. Abbassa i manubri finché non senti uno stiramento ai muscoli femorale, poi spingi attraverso i talloni e attiva i glutei per tornare alla posizione iniziale. Ripeti per il numero desiderato di ripetizioni.",
+      "tr": "Ayaklarınızı omuz genişliğinde açın, her iki elinizde de birer dambıl tutun ve üstten kavrayın. Sırtınızı düz ve merkez bölgenizi meşgul tutarak, kalçalarınıza yaslanın ve dambılları yere doğru indirerek dizlerinizin hafifçe bükülmesine izin verin. Diz arkası kirişlerinizde bir gerginlik hissedene kadar dambılları indirin, ardından topuklarınızı itin ve başlangıç ​​pozisyonuna dönmek için kalça kaslarınızı çalıştırın. İstenilen sayıda tekrar için tekrarlayın.",
+      "es": "Ponte de pie con los pies separados a la altura de los hombros, sujetando una mancuerna en cada mano con un agarre prono. Manteniendo la espalda recta y el core activado, inclínate desde las caderas y baja las mancuernas hacia el suelo, permitiendo que las rodillas se flexionen ligeramente. Baja las mancuernas hasta sentir un estiramiento en los isquiotibiales, luego empuja con los talones y activa los glúteos para volver a la posición inicial. Repite el número de repeticiones deseado.",
+      "ru": "Встаньте, ноги на ширине плеч, держите по гантели в каждой руке хватом сверху. Удерживая спину прямой, а корпус напряженным, наклонитесь в бедрах и опустите гантели к земле, слегка согнув колени. Опускайте гантели до тех пор, пока не почувствуете растяжение подколенных сухожилий, затем надавите на пятки и задействуйте ягодицы, чтобы вернуться в исходное положение. Повторите необходимое количество повторений.",
+      "zh": "双脚分开与肩同宽站立，双手各握一个哑铃，正握。 保持背部挺直，核心收紧，以臀部为铰链，将哑铃向地面降低，让膝盖稍微弯曲。 降低哑铃，直到感觉到腿筋拉伸，然后推动脚后跟并收紧臀肌，回到起始位置。 重复所需的重复次数。",
+      "hi": "अपने पैरों को कंधे की चौड़ाई पर फैलाकर खड़े हो जाएं, प्रत्येक हाथ में डंबल को ओवरहैंड पकड़ के साथ पकड़ें। अपनी पीठ को सीधा और अपने कोर को व्यस्त रखते हुए, कूल्हों पर टिकाएं और डम्बल को जमीन की ओर झुकाएं, जिससे आपके घुटने थोड़े मुड़ जाएं। जब तक आप अपनी हैमस्ट्रिंग में खिंचाव महसूस न करें तब तक डम्बल को नीचे रखें, फिर अपनी एड़ियों से धक्का दें और अपने ग्लूट्स को जोड़कर प्रारंभिक स्थिति में लौट आएं। दोहराव की वांछित संख्या के लिए दोहराएँ।",
+      "pl": "Stań w rozkroku na szerokość barków, trzymając w każdej dłoni hantlę chwytem nachwytem. Utrzymując proste plecy i napięty brzuch, pochyl się w biodrach i opuszczaj hantle w stronę podłogi, pozwalając kolanom lekko się ugiąć. Opuszczaj hantle, aż poczujesz rozciąganie w mięśniach dwugłowych uda, a następnie odepchnij się piętami i napnij pośladki, aby wrócić do pozycji wyjściowej. Powtórz zalecaną liczbę powtórzeń.",
+      "ko": "어깨너비로 발을 벌리고 각 손에 덤벨을 들되 오버핸드 그립으로 잡는다. 등을 곧게 유지하고 복부에 힘을 준 채 엉덩이에서 몸을 구부려 덤벨을 땅 쪽으로 낮춘다. 무릎이 약간 구부러지도록 허용한다. 햄스트링에서 스트레칭을 느낄 때까지 덤벨을 낮춘 후 발뒤꿈치를 통해 힘을 주고 둔근을 수축시켜 시작 위치로 돌아온다. 원하는 반복 횟수만큼 반복합니다.",
+      "fr": "Tiens-toi debout, les pieds écartés à la largeur des épaules, en tenant un haltère dans chaque main en prise pronation. En gardant le dos droit et ta sangle abdominale gainée, bascule au niveau des hanches et abaisse les haltères vers le sol, en laissant tes genoux se fléchir légèrement. Abaisse les haltères jusqu'à ce que tu ressentes un étirement dans tes ischio-jambiers, puis pousse sur tes talons et gaine tes fessiers pour revenir à la position de départ. Répète le nombre de répétitions souhaité."
+    },
+    "instruction_steps": {
+      "en": [
+        "Stand with your feet shoulder-width apart, holding a dumbbell in each hand with an overhand grip.",
+        "Keeping your back straight and your core engaged, hinge at the hips and lower the dumbbells towards the ground, allowing your knees to bend slightly.",
+        "Lower the dumbbells until you feel a stretch in your hamstrings, then push through your heels and engage your glutes to return to the starting position.",
+        "Repeat for the desired number of repetitions."
+      ],
+      "it": [
+        "Stai con i piedi a larghezza delle spalle, tenendo un manubrio in ogni mano con una presa sopra la testa.",
+        "Tenendo la schiena dritta e il core attivo, incurvati ai fianchi e abbassa i manubri verso terra, permettendo alle ginocchia di piegarsi leggermente.",
+        "Abbassa i manubri finché non senti uno stiramento ai muscoli femorale, poi spingi attraverso i talloni e attiva i glutei per tornare alla posizione iniziale.",
+        "Ripeti per il numero desiderato di ripetizioni."
+      ],
+      "tr": [
+        "Ayaklarınızı omuz genişliğinde açın, her iki elinizde de birer dambıl tutun ve üstten kavrayın.",
+        "Sırtınızı düz ve merkez bölgenizi meşgul tutarak, kalçalarınıza yaslanın ve dambılları yere doğru indirerek dizlerinizin hafifçe bükülmesine izin verin.",
+        "Diz arkası kirişlerinizde bir gerginlik hissedene kadar dambılları indirin, ardından topuklarınızı itin ve başlangıç ​​pozisyonuna dönmek için kalça kaslarınızı çalıştırın.",
+        "İstenilen sayıda tekrar için tekrarlayın."
+      ],
+      "es": [
+        "Ponte de pie con los pies separados a la altura de los hombros, sujetando una mancuerna en cada mano con un agarre prono.",
+        "Manteniendo la espalda recta y el core activado, inclínate desde las caderas y baja las mancuernas hacia el suelo, permitiendo que las rodillas se flexionen ligeramente.",
+        "Baja las mancuernas hasta sentir un estiramiento en los isquiotibiales, luego empuja con los talones y activa los glúteos para volver a la posición inicial.",
+        "Repite el número de repeticiones deseado."
+      ],
+      "ru": [
+        "Встаньте, ноги на ширине плеч, держите по гантели в каждой руке хватом сверху.",
+        "Удерживая спину прямой, а корпус напряженным, наклонитесь в бедрах и опустите гантели к земле, слегка согнув колени.",
+        "Опускайте гантели до тех пор, пока не почувствуете растяжение подколенных сухожилий, затем надавите на пятки и задействуйте ягодицы, чтобы вернуться в исходное положение.",
+        "Повторите необходимое количество повторений."
+      ],
+      "zh": [
+        "双脚分开与肩同宽站立，双手各握一个哑铃，正握。",
+        "保持背部挺直，核心收紧，以臀部为铰链，将哑铃向地面降低，让膝盖稍微弯曲。",
+        "降低哑铃，直到感觉到腿筋拉伸，然后推动脚后跟并收紧臀肌，回到起始位置。",
+        "重复所需的重复次数。"
+      ],
+      "hi": [
+        "अपने पैरों को कंधे की चौड़ाई पर फैलाकर खड़े हो जाएं, प्रत्येक हाथ में डंबल को ओवरहैंड पकड़ के साथ पकड़ें।",
+        "अपनी पीठ को सीधा और अपने कोर को व्यस्त रखते हुए, कूल्हों पर टिकाएं और डम्बल को जमीन की ओर झुकाएं, जिससे आपके घुटने थोड़े मुड़ जाएं।",
+        "जब तक आप अपनी हैमस्ट्रिंग में खिंचाव महसूस न करें तब तक डम्बल को नीचे रखें, फिर अपनी एड़ियों से धक्का दें और अपने ग्लूट्स को जोड़कर प्रारंभिक स्थिति में लौट आएं।",
+        "दोहराव की वांछित संख्या के लिए दोहराएँ।"
+      ],
+      "pl": [
+        "Stań w rozkroku na szerokość barków, trzymając w każdej dłoni hantlę chwytem nachwytem.",
+        "Utrzymując proste plecy i napięty brzuch, pochyl się w biodrach i opuszczaj hantle w stronę podłogi, pozwalając kolanom lekko się ugiąć.",
+        "Opuszczaj hantle, aż poczujesz rozciąganie w mięśniach dwugłowych uda, a następnie odepchnij się piętami i napnij pośladki, aby wrócić do pozycji wyjściowej.",
+        "Powtórz zalecaną liczbę powtórzeń."
+      ],
+      "ko": [
+        "어깨너비로 발을 벌리고 각 손에 덤벨을 들되 오버핸드 그립으로 잡는다.",
+        "등을 곧게 유지하고 복부에 힘을 준 채 엉덩이에서 몸을 구부려 덤벨을 땅 쪽으로 낮춘다. 무릎이 약간 구부러지도록 허용한다.",
+        "햄스트링에서 스트레칭을 느낄 때까지 덤벨을 낮춘 후 발뒤꿈치를 통해 힘을 주고 둔근을 수축시켜 시작 위치로 돌아온다.",
+        "원하는 반복 횟수만큼 반복합니다."
+      ],
+      "fr": [
+        "Tiens-toi debout, les pieds écartés à la largeur des épaules, en tenant un haltère dans chaque main en prise pronation.",
+        "En gardant le dos droit et ta sangle abdominale gainée, bascule au niveau des hanches et abaisse les haltères vers le sol, en laissant tes genoux se fléchir légèrement.",
+        "Abaisse les haltères jusqu'à ce que tu ressentes un étirement dans tes ischio-jambiers, puis pousse sur tes talons et gaine tes fessiers pour revenir à la position de départ.",
+        "Répète le nombre de répétitions souhaité."
+      ]
+    },
+    "muscle_group": "hamstrings",
+    "secondary_muscles": [
+      "hamstrings",
+      "lower back"
+    ],
+    "target": "glutes",
+    "image": "images/1459-rR0LJzx.jpg",
+    "gif_url": "videos/1459-rR0LJzx.gif",
+    "media_id": "rR0LJzx",
+    "created_at": "2026-03-18T12:31:32.880954+00:00",
+    "attribution": "© Gym visual — https://gymvisual.com/"
+  },
+  {
+    "id": "0426",
+    "name": "standing overhead press",
+    "source_name": "dumbbell standing overhead press",
+    "label": "STANDING OVERHEAD PRESS",
+    "gesture_class": "STANDING OVERHEAD PRESS",
+    "category": "shoulders",
+    "body_part": "shoulders",
+    "equipment": "dumbbell",
+    "instructions": {
+      "en": "Stand with your feet shoulder-width apart, holding a dumbbell in each hand at shoulder level with your palms facing forward. Press the dumbbells upward until your arms are fully extended overhead. Pause for a moment at the top, then slowly lower the dumbbells back down to shoulder level. Repeat for the desired number of repetitions.",
+      "it": "Stai con i piedi alla larghezza delle spalle, tenendo un manubrio in ogni mano all'altezza delle spalle con i palmi rivolti in avanti. Premi i manubri verso l'alto finché le braccia non sono completamente estese sopra la testa. Fermati un attimo in cima, poi abbassa lentamente i manubri fino all'altezza delle spalle. Ripeti per il numero desiderato di ripetizioni.",
+      "tr": "Ayaklarınız omuz genişliğinde açık durun, avuçlarınız öne bakacak şekilde her iki elinizde de omuz hizasında birer dambıl tutun. Kollarınız başınızın üzerine tamamen uzatılıncaya kadar dambılları yukarıya doğru bastırın. Tepe noktasında bir süre duraklayın, ardından dambılları yavaşça omuz seviyesine indirin. İstenilen sayıda tekrar için tekrarlayın.",
+      "es": "Ponte de pie con los pies separados a la altura de los hombros, sujetando una mancuerna en cada mano a la altura de los hombros, con las palmas hacia adelante. Presiona las mancuernas hacia arriba hasta que los brazos queden completamente extendidos por encima de la cabeza. Haz una pausa por un momento en la parte superior, luego baja lentamente las mancuernas de vuelta a la altura de los hombros. Repite el número de repeticiones deseado.",
+      "ru": "Встаньте, поставив ноги на ширине плеч, держа в каждой руке по гантели на уровне плеч ладонями вперед. Выжмите гантели вверх, пока руки полностью не выпрямятся над головой. Задержитесь на мгновение в верхней точке, затем медленно опустите гантели обратно до уровня плеч. Повторите необходимое количество повторений.",
+      "zh": "双脚分开与肩同宽站立，双手各握一个哑铃，与肩同高，手掌朝前。 向上推哑铃，直到手臂完全伸过头顶。 在顶部停顿片刻，然后慢慢将哑铃放回至肩部水平。 重复所需的重复次数。",
+      "hi": "अपने पैरों को कंधे की चौड़ाई पर फैलाकर खड़े हो जाएं, अपनी हथेलियों को आगे की ओर रखते हुए प्रत्येक हाथ में कंधे के स्तर पर डंबल पकड़ें। डम्बल को तब तक ऊपर की ओर दबाएँ जब तक कि आपकी बाहें पूरी तरह से ऊपर की ओर न फैल जाएँ। शीर्ष पर एक पल के लिए रुकें, फिर धीरे-धीरे डम्बल को वापस कंधे के स्तर तक नीचे लाएँ। दोहराव की वांछित संख्या के लिए दोहराएँ।",
+      "pl": "Stań w rozkroku na szerokość barków, trzymając hantle w obu dłoniach na wysokości barków, dłonie skierowane do przodu. Wypchnij hantle do góry, aż ramiona będą całkowicie wyprostowane nad głową. Zatrzymaj się na chwilę na górze, a następnie powoli opuść hantle z powrotem do wysokości barków. Powtórz zalecaną liczbę powtórzeń.",
+      "ko": "어깨 너비로 발을 벌리고 어깨 높이에서 손바닥이 앞을 향하도록 양손에 덤벨을 들고 섭니다. 덤벨을 위로 프레스하여 팔을 완전히 펼칩니다. 위에서 잠시 멈춘 후 덤벨을 천천히 어깨 높이로 다시 내립니다. 원하는 반복 횟수만큼 반복합니다.",
+      "fr": "Tiens-toi debout, les pieds écartés à la largeur des épaules, en tenant un haltère dans chaque main à hauteur d'épaule, paumes tournées vers l'avant. Pousse les haltères vers le haut jusqu'à ce que tes bras soient complètement tendus au-dessus de ta tête. Marque une pause en haut, puis abaisse lentement les haltères à hauteur des épaules. Répète le nombre de répétitions souhaité."
+    },
+    "instruction_steps": {
+      "en": [
+        "Stand with your feet shoulder-width apart, holding a dumbbell in each hand at shoulder level with your palms facing forward.",
+        "Press the dumbbells upward until your arms are fully extended overhead.",
+        "Pause for a moment at the top, then slowly lower the dumbbells back down to shoulder level.",
+        "Repeat for the desired number of repetitions."
+      ],
+      "it": [
+        "Stai con i piedi alla larghezza delle spalle, tenendo un manubrio in ogni mano all'altezza delle spalle con i palmi rivolti in avanti.",
+        "Premi i manubri verso l'alto finché le braccia non sono completamente estese sopra la testa.",
+        "Fermati un attimo in cima, poi abbassa lentamente i manubri fino all'altezza delle spalle.",
+        "Ripeti per il numero desiderato di ripetizioni."
+      ],
+      "tr": [
+        "Ayaklarınız omuz genişliğinde açık durun, avuçlarınız öne bakacak şekilde her iki elinizde de omuz hizasında birer dambıl tutun.",
+        "Kollarınız başınızın üzerine tamamen uzatılıncaya kadar dambılları yukarıya doğru bastırın.",
+        "Tepe noktasında bir süre duraklayın, ardından dambılları yavaşça omuz seviyesine indirin.",
+        "İstenilen sayıda tekrar için tekrarlayın."
+      ],
+      "es": [
+        "Ponte de pie con los pies separados a la altura de los hombros, sujetando una mancuerna en cada mano a la altura de los hombros, con las palmas hacia adelante.",
+        "Presiona las mancuernas hacia arriba hasta que los brazos queden completamente extendidos por encima de la cabeza.",
+        "Haz una pausa por un momento en la parte superior, luego baja lentamente las mancuernas de vuelta a la altura de los hombros.",
+        "Repite el número de repeticiones deseado."
+      ],
+      "ru": [
+        "Встаньте, поставив ноги на ширине плеч, держа в каждой руке по гантели на уровне плеч ладонями вперед.",
+        "Выжмите гантели вверх, пока руки полностью не выпрямятся над головой.",
+        "Задержитесь на мгновение в верхней точке, затем медленно опустите гантели обратно до уровня плеч.",
+        "Повторите необходимое количество повторений."
+      ],
+      "zh": [
+        "双脚分开与肩同宽站立，双手各握一个哑铃，与肩同高，手掌朝前。",
+        "向上推哑铃，直到手臂完全伸过头顶。",
+        "在顶部停顿片刻，然后慢慢将哑铃放回至肩部水平。",
+        "重复所需的重复次数。"
+      ],
+      "hi": [
+        "अपने पैरों को कंधे की चौड़ाई पर फैलाकर खड़े हो जाएं, अपनी हथेलियों को आगे की ओर रखते हुए प्रत्येक हाथ में कंधे के स्तर पर डंबल पकड़ें।",
+        "डम्बल को तब तक ऊपर की ओर दबाएँ जब तक कि आपकी बाहें पूरी तरह से ऊपर की ओर न फैल जाएँ।",
+        "शीर्ष पर एक पल के लिए रुकें, फिर धीरे-धीरे डम्बल को वापस कंधे के स्तर तक नीचे लाएँ।",
+        "दोहराव की वांछित संख्या के लिए दोहराएँ।"
+      ],
+      "pl": [
+        "Stań w rozkroku na szerokość barków, trzymając hantle w obu dłoniach na wysokości barków, dłonie skierowane do przodu.",
+        "Wypchnij hantle do góry, aż ramiona będą całkowicie wyprostowane nad głową.",
+        "Zatrzymaj się na chwilę na górze, a następnie powoli opuść hantle z powrotem do wysokości barków.",
+        "Powtórz zalecaną liczbę powtórzeń."
+      ],
+      "ko": [
+        "어깨 너비로 발을 벌리고 어깨 높이에서 손바닥이 앞을 향하도록 양손에 덤벨을 들고 섭니다.",
+        "덤벨을 위로 프레스하여 팔을 완전히 펼칩니다.",
+        "위에서 잠시 멈춘 후 덤벨을 천천히 어깨 높이로 다시 내립니다.",
+        "원하는 반복 횟수만큼 반복합니다."
+      ],
+      "fr": [
+        "Tiens-toi debout, les pieds écartés à la largeur des épaules, en tenant un haltère dans chaque main à hauteur d'épaule, paumes tournées vers l'avant.",
+        "Pousse les haltères vers le haut jusqu'à ce que tes bras soient complètement tendus au-dessus de ta tête.",
+        "Marque une pause en haut, puis abaisse lentement les haltères à hauteur des épaules.",
+        "Répète le nombre de répétitions souhaité."
+      ]
+    },
+    "muscle_group": "triceps",
+    "secondary_muscles": [
+      "triceps",
+      "upper back"
+    ],
+    "target": "delts",
+    "image": "images/0426-A6wtbuL.jpg",
+    "gif_url": "videos/0426-A6wtbuL.gif",
+    "media_id": "A6wtbuL",
+    "created_at": "2026-03-18T12:31:32.882104+00:00",
+    "attribution": "© Gym visual — https://gymvisual.com/"
+  },
+  {
+    "id": "0333",
+    "name": "dumbbell kickback",
+    "source_name": "dumbbell kickback",
+    "label": "DUMBBELL KICKBACK",
+    "gesture_class": "DUMBBELL KICKBACK",
+    "category": "upper arms",
+    "body_part": "upper arms",
+    "equipment": "dumbbell",
+    "instructions": {
+      "en": "Stand with your feet shoulder-width apart and hold a dumbbell in each hand. Bend your knees slightly and hinge forward at the hips, keeping your back straight. Bring your upper arms close to your sides, with your elbows bent at a 90-degree angle. Extend your arms straight back, squeezing your triceps at the top of the movement. Pause for a moment, then slowly lower the dumbbells back to the starting position. Repeat for the desired number of repetitions.",
+      "it": "Stai con i piedi distanti alla larghezza delle spalle e tieni un manubrio in ciascuna mano. Piega leggermente le ginocchia e piega in avanti ai fianchi, mantenendo la schiena dritta. Avvicina le braccia superiori ai fianchi, con i gomiti piegati a 90 gradi. Allunga le braccia dritte, stringendo i tricipiti nella parte superiore del movimento. Fermati un attimo, poi abbassa lentamente i manubri alla posizione iniziale. Ripeti per il numero desiderato di ripetizioni.",
+      "tr": "Ayaklarınızı omuz genişliğinde açın ve her iki elinize de birer dambıl alın. Dizlerinizi hafifçe bükün ve sırtınızı düz tutarak kalçalarınızdan öne doğru eğilin. Dirsekleriniz 90 derecelik bir açıyla bükülmüş halde üst kollarınızı yanlarınıza yaklaştırın. Kollarınızı düz bir şekilde geriye doğru uzatın ve hareketin en üst noktasında trisepsinizi sıkın. Bir süre duraklayın, ardından dambılları yavaşça başlangıç ​​pozisyonuna indirin. İstenilen sayıda tekrar için tekrarlayın.",
+      "es": "Ponte de pie con los pies separados a la altura de los hombros y sostén una mancuerna en cada mano. Flexiona ligeramente las rodillas e inclínate hacia adelante desde las caderas, manteniendo la espalda recta. Acerca los brazos superiores a los costados, con los codos flexionados en un ángulo de 90 grados. Extiende los brazos rectos hacia atrás, contrayendo los tríceps en la parte superior del movimiento. Haz una pausa por un momento, luego baja lentamente las mancuernas de vuelta a la posición inicial. Repite el número de repeticiones deseado.",
+      "ru": "Встаньте, ноги на ширине плеч, возьмите в каждую руку по гантели. Слегка согните колени и наклонитесь вперед в бедрах, сохраняя спину прямой. Поднесите плечи к бокам, согнув локти под углом 90 градусов. Вытяните руки прямо назад, сжимая трицепсы в верхней точке движения. Сделайте паузу на мгновение, затем медленно опустите гантели обратно в исходное положение. Повторите необходимое количество повторений.",
+      "zh": "双脚分开与肩同宽站立，每只手各握一个哑铃。 稍微弯曲膝盖，髋部向前转动，保持背部挺直。 将上臂靠近身体两侧，肘部弯曲成 90 度角。 将手臂向后伸直，在动作的最高点挤压三头肌。 暂停片刻，然后慢慢将哑铃放回起始位置。 重复所需的重复次数。",
+      "hi": "अपने पैरों को कंधे की चौड़ाई पर फैलाकर खड़े हो जाएं और प्रत्येक हाथ में डंबल पकड़ लें। अपने घुटनों को थोड़ा मोड़ें और अपनी पीठ को सीधा रखते हुए कूल्हों पर आगे की ओर झुकें। अपनी ऊपरी भुजाओं को अपनी भुजाओं के करीब लाएँ, अपनी कोहनियों को 90 डिग्री के कोण पर मोड़ें। अपनी भुजाओं को पीछे की ओर सीधा फैलाएँ, अपनी ट्राइसेप्स को गति के शीर्ष पर दबाएँ। एक पल के लिए रुकें, फिर धीरे-धीरे डम्बल को वापस प्रारंभिक स्थिति में ले आएं। दोहराव की वांछित संख्या के लिए दोहराएँ।",
+      "pl": "Stań w rozkroku na szerokość barków i chwyć hantle w obie ręce. Ugnij lekko kolana i pochyl tułów w biodrach, utrzymując proste plecy. Przybliż ramiona do tułowia, uginając łokcie pod kątem 90 stopni. Wyprostuj ramiona prosto do tyłu, napinając tricepsy w górnej pozycji ruchu. Zatrzymaj się na chwilę, a następnie powoli opuść hantle do pozycji wyjściowej. Powtórz zalecaną liczbę powtórzeń.",
+      "ko": "어깨 너비만큼 발을 벌리고 각 손에 덤벨을 들어 시작합니다. 무릎을 살짝 구부리고 엉덩이를 뒤로 빼며 앞으로 숙이면서 등을 쭉 펴 유지합니다. 상완을 옆으로 가깝게 붙이고 팔꿈치를 90도 각도로 구부립니다. 팔을 뒤로 쭉 펴면서 삼두근을 수축시킵니다. 잠시 멈추었다가 덤벨을 천천히 시작 위치로 낮춥니다. 원하는 횟수만큼 반복합니다.",
+      "fr": "Tiens-toi debout, les pieds écartés à la largeur des épaules et tiens un haltère dans chaque main. Fléchis légèrement les genoux et bascule vers l'avant au niveau des hanches en gardant le dos droit. Amène tes bras près de tes côtés, tes coudes fléchis à un angle de 90 degrés. Étends les bras droit vers l'arrière, en contractant tes triceps en haut du mouvement. Marque une pause, puis abaisse lentement les haltères jusqu'à la position de départ. Répète le nombre de répétitions souhaité."
+    },
+    "instruction_steps": {
+      "en": [
+        "Stand with your feet shoulder-width apart and hold a dumbbell in each hand.",
+        "Bend your knees slightly and hinge forward at the hips, keeping your back straight.",
+        "Bring your upper arms close to your sides, with your elbows bent at a 90-degree angle.",
+        "Extend your arms straight back, squeezing your triceps at the top of the movement.",
+        "Pause for a moment, then slowly lower the dumbbells back to the starting position.",
+        "Repeat for the desired number of repetitions."
+      ],
+      "it": [
+        "Stai con i piedi distanti alla larghezza delle spalle e tieni un manubrio in ciascuna mano.",
+        "Piega leggermente le ginocchia e piega in avanti ai fianchi, mantenendo la schiena dritta.",
+        "Avvicina le braccia superiori ai fianchi, con i gomiti piegati a 90 gradi.",
+        "Allunga le braccia dritte, stringendo i tricipiti nella parte superiore del movimento.",
+        "Fermati un attimo, poi abbassa lentamente i manubri alla posizione iniziale.",
+        "Ripeti per il numero desiderato di ripetizioni."
+      ],
+      "tr": [
+        "Ayaklarınızı omuz genişliğinde açın ve her iki elinize de birer dambıl alın.",
+        "Dizlerinizi hafifçe bükün ve sırtınızı düz tutarak kalçalarınızdan öne doğru eğilin.",
+        "Dirsekleriniz 90 derecelik bir açıyla bükülmüş halde üst kollarınızı yanlarınıza yaklaştırın.",
+        "Kollarınızı düz bir şekilde geriye doğru uzatın ve hareketin en üst noktasında trisepsinizi sıkın.",
+        "Bir süre duraklayın, ardından dambılları yavaşça başlangıç ​​pozisyonuna indirin.",
+        "İstenilen sayıda tekrar için tekrarlayın."
+      ],
+      "es": [
+        "Ponte de pie con los pies separados a la altura de los hombros y sostén una mancuerna en cada mano.",
+        "Flexiona ligeramente las rodillas e inclínate hacia adelante desde las caderas, manteniendo la espalda recta.",
+        "Acerca los brazos superiores a los costados, con los codos flexionados en un ángulo de 90 grados.",
+        "Extiende los brazos rectos hacia atrás, contrayendo los tríceps en la parte superior del movimiento.",
+        "Haz una pausa por un momento, luego baja lentamente las mancuernas de vuelta a la posición inicial.",
+        "Repite el número de repeticiones deseado."
+      ],
+      "ru": [
+        "Встаньте, ноги на ширине плеч, возьмите в каждую руку по гантели.",
+        "Слегка согните колени и наклонитесь вперед в бедрах, сохраняя спину прямой.",
+        "Поднесите плечи к бокам, согнув локти под углом 90 градусов.",
+        "Вытяните руки прямо назад, сжимая трицепсы в верхней точке движения.",
+        "Сделайте паузу на мгновение, затем медленно опустите гантели обратно в исходное положение.",
+        "Повторите необходимое количество повторений."
+      ],
+      "zh": [
+        "双脚分开与肩同宽站立，每只手各握一个哑铃。",
+        "稍微弯曲膝盖，髋部向前转动，保持背部挺直。",
+        "将上臂靠近身体两侧，肘部弯曲成 90 度角。",
+        "将手臂向后伸直，在动作的最高点挤压三头肌。",
+        "暂停片刻，然后慢慢将哑铃放回起始位置。",
+        "重复所需的重复次数。"
+      ],
+      "hi": [
+        "अपने पैरों को कंधे की चौड़ाई पर फैलाकर खड़े हो जाएं और प्रत्येक हाथ में डंबल पकड़ लें।",
+        "अपने घुटनों को थोड़ा मोड़ें और अपनी पीठ को सीधा रखते हुए कूल्हों पर आगे की ओर झुकें।",
+        "अपनी ऊपरी भुजाओं को अपनी भुजाओं के करीब लाएँ, अपनी कोहनियों को 90 डिग्री के कोण पर मोड़ें।",
+        "अपनी भुजाओं को पीछे की ओर सीधा फैलाएँ, अपनी ट्राइसेप्स को गति के शीर्ष पर दबाएँ।",
+        "एक पल के लिए रुकें, फिर धीरे-धीरे डम्बल को वापस प्रारंभिक स्थिति में ले आएं।",
+        "दोहराव की वांछित संख्या के लिए दोहराएँ।"
+      ],
+      "pl": [
+        "Stań w rozkroku na szerokość barków i chwyć hantle w obie ręce.",
+        "Ugnij lekko kolana i pochyl tułów w biodrach, utrzymując proste plecy.",
+        "Przybliż ramiona do tułowia, uginając łokcie pod kątem 90 stopni.",
+        "Wyprostuj ramiona prosto do tyłu, napinając tricepsy w górnej pozycji ruchu.",
+        "Zatrzymaj się na chwilę, a następnie powoli opuść hantle do pozycji wyjściowej.",
+        "Powtórz zalecaną liczbę powtórzeń."
+      ],
+      "ko": [
+        "어깨 너비만큼 발을 벌리고 각 손에 덤벨을 들어 시작합니다.",
+        "무릎을 살짝 구부리고 엉덩이를 뒤로 빼며 앞으로 숙이면서 등을 쭉 펴 유지합니다.",
+        "상완을 옆으로 가깝게 붙이고 팔꿈치를 90도 각도로 구부립니다.",
+        "팔을 뒤로 쭉 펴면서 삼두근을 수축시킵니다.",
+        "잠시 멈추었다가 덤벨을 천천히 시작 위치로 낮춥니다.",
+        "원하는 횟수만큼 반복합니다."
+      ],
+      "fr": [
+        "Tiens-toi debout, les pieds écartés à la largeur des épaules et tiens un haltère dans chaque main.",
+        "Fléchis légèrement les genoux et bascule vers l'avant au niveau des hanches en gardant le dos droit.",
+        "Amène tes bras près de tes côtés, tes coudes fléchis à un angle de 90 degrés.",
+        "Étends les bras droit vers l'arrière, en contractant tes triceps en haut du mouvement.",
+        "Marque une pause, puis abaisse lentement les haltères jusqu'à la position de départ.",
+        "Répète le nombre de répétitions souhaité."
+      ]
+    },
+    "muscle_group": "shoulders",
+    "secondary_muscles": [
+      "shoulders"
+    ],
+    "target": "triceps",
+    "image": "images/0333-W6PxUkg.jpg",
+    "gif_url": "videos/0333-W6PxUkg.gif",
+    "media_id": "W6PxUkg",
+    "created_at": "2026-03-18T12:31:32.879083+00:00",
+    "attribution": "© Gym visual — https://gymvisual.com/"
+  },
+  {
+    "id": "0313",
+    "name": "dumbbell hammer curl",
+    "source_name": "dumbbell hammer curl",
+    "label": "DUMBBELL HAMMER CURL",
+    "gesture_class": "DUMBBELL HAMMER CURL",
+    "category": "upper arms",
+    "body_part": "upper arms",
+    "equipment": "dumbbell",
+    "instructions": {
+      "en": "Stand up straight with a dumbbell in each hand, palms facing your torso. Keep your elbows close to your torso and rotate the palms of your hands until they are facing forward. This will be your starting position. Now, keeping the upper arms stationary, exhale and curl the weights while contracting your biceps. Continue to raise the weights until your biceps are fully contracted and the dumbbells are at shoulder level. Hold the contracted position for a brief pause as you squeeze your biceps. Then, inhale and slowly begin to lower the dumbbells back to the starting position. Repeat for the recommended amount of repetitions.",
+      "it": "Stai dritto con un manubrio in ogni mano, i palmi rivolti verso il busto. Tieni i gomiti vicini al busto e ruota i palmi delle mani finché non sono rivolti in avanti. Questa sarà la tua posizione di partenza. Ora, mantenendo ferme le braccia superiori, espira e arriccia i pesi mentre contrahi i bicipiti. Continua ad alzare i pesi finché i bicipiti non sono completamente contratti e i manubri non sono all'altezza delle spalle. Mantieni la posizione contratta per una breve pausa mentre stringi i bicipiti. Poi, inspira e inizia lentamente ad abbassare i manubri fino alla posizione iniziale. Ripeti per il numero consigliato di ripetizioni.",
+      "tr": "Her iki elinizde de birer dambıl olacak şekilde dik durun, avuçlarınız gövdenize bakacak şekilde. Dirseklerinizi gövdenize yakın tutun ve avuçlarınızı öne bakana kadar döndürün. Bu sizin başlangıç ​​pozisyonunuz olacaktır. Şimdi üst kolları sabit tutarak nefes verin ve bicepslerinizi kasarken ağırlıkları kıvırın. Bisepsleriniz tamamen kasılana ve dambıllar omuz hizasına gelene kadar ağırlıkları kaldırmaya devam edin. Bicepslerinizi sıkarken kasılmış pozisyonu kısa bir süre koruyun. Daha sonra nefes alın ve dambılları yavaşça başlangıç ​​pozisyonuna indirmeye başlayın. Önerilen tekrar sayısı kadar tekrarlayın.",
+      "es": "Ponte de pie con una mancuerna en cada mano, con las palmas mirando hacia el torso. Mantén los codos cerca del torso y gira las palmas de las manos hasta que queden mirando hacia adelante. Esta será tu posición inicial. Ahora, manteniendo los brazos superiores quietos, exhala y flexiona los brazos contrayendo los bíceps. Continúa levantando las pesas hasta que los bíceps estén completamente contraídos y las mancuernas estén a la altura de los hombros. Mantén la posición contraída durante una breve pausa mientras aprietas los bíceps. Luego, inhala y comienza a bajar lentamente las mancuernas de vuelta a la posición inicial. Repite el número de repeticiones recomendado.",
+      "ru": "Встаньте прямо, возьмите в каждую руку по гантели, ладони обращены к туловищу. Держите локти близко к туловищу и поворачивайте ладони рук так, чтобы они смотрели вперед. Это будет ваша исходная позиция. Теперь, удерживая плечи неподвижно, выдохните и согните гантели, одновременно сокращая бицепсы. Продолжайте поднимать гири до тех пор, пока ваши бицепсы полностью не сократятся и гантели не окажутся на уровне плеч. Задержитесь в сокращенном положении на короткую паузу, одновременно сжимая бицепсы. Затем вдохните и медленно начните опускать гантели обратно в исходное положение. Повторите рекомендованное количество повторений.",
+      "zh": "站直，双手各持一个哑铃，手掌朝向躯干。 保持肘部靠近躯干，并旋转手掌，直到手掌朝前。 这将是您的起始位置。 现在，保持上臂静止，呼气并卷曲哑铃，同时收缩二头肌。 继续举重，直到二头肌完全收缩并且哑铃与肩部齐平。 挤压二头肌时，保持收缩位置短暂停顿。 然后，吸气并慢慢开始将哑铃放回起始位置。 重复建议的重复次数。",
+      "hi": "प्रत्येक हाथ में डम्बल लेकर सीधे खड़े हो जाएं, हथेलियाँ आपके धड़ की ओर हों। अपनी कोहनियों को अपने धड़ के पास रखें और अपने हाथों की हथेलियों को तब तक घुमाएँ जब तक वे आगे की ओर न आ जाएँ। यह आपकी प्रारंभिक स्थिति होगी. अब, ऊपरी बांहों को स्थिर रखते हुए, सांस छोड़ें और अपने बाइसेप्स को सिकोड़ते हुए वजन को मोड़ें। जब तक आपके बाइसेप्स पूरी तरह से सिकुड़ न जाएं और डंबल कंधे के स्तर पर न आ जाएं, तब तक वजन उठाना जारी रखें। जब आप अपने बाइसेप्स को निचोड़ते हैं तो थोड़ी देर के लिए अनुबंधित स्थिति में रहें। फिर, सांस लें और धीरे-धीरे डम्बल को वापस प्रारंभिक स्थिति में लाना शुरू करें। दोहराव की अनुशंसित मात्रा के लिए दोहराएँ।",
+      "pl": "Stań prosto, trzymając hantle w obu rękach, dłonie skierowane do tułowia. Trzymaj łokcie blisko tułowia i obróć dłonie tak, aby były skierowane do przodu. To będzie twoja pozycja wyjściowa. Teraz, trzymając ramiona nieruchomo, wydychaj powietrze i uginaj przedramiona, napinając bicepsy. Kontynuuj unoszenie ciężarów, aż bicepsy będą w pełni napięte, a hantle znajdą się na wysokości barków. Zatrzymaj się na chwilę w napiętej pozycji, mocno napinając bicepsy. Następnie wdychaj powietrze i powoli opuszczaj hantle do pozycji wyjściowej. Powtórz zalecaną liczbę powtórzeń.",
+      "ko": "곧게 서서 각 손에 덤벨을 들되 손바닥이 몸을 향하도록 합니다. 팔꿈치를 몸에 가깝게 유지하고 손바닥이 앞을 향할 때까지 손을 회전합니다. 이것이 시작 위치입니다. 상완을 고정한 상태에서 숨을 내쉬면서 이두근을 수축시키며 무게를 들어 올립니다. 이두근이 완전히 수축되고 덤벨이 어깨 높이에 올 때까지 계속 올립니다. 이두근을 수축하면서 짧은 시간 동안 수축된 자세를 유지합니다. 그런 다음 숨을 들이쉬면서 천천히 덤벨을 시작 위치로 내립니다. 권장되는 횟수만큼 반복합니다.",
+      "fr": "Tiens-toi bien droit avec un haltère dans chaque main, les paumes tournées vers ton torse. Garde tes coudes près de ton torse et tourne les paumes de tes mains jusqu'à ce qu'elles soient tournées vers l'avant. Ce sera ta position de départ. Maintenant, en gardant le haut des bras immobile, expire et enroule les poids en contractant tes biceps. Continue à lever les poids jusqu'à ce que tes biceps soient complètement contractés et que les haltères soient à hauteur d'épaule. Maintiens la position contractée pendant une brève pause en contractant tes biceps. Ensuite, inspire et commence lentement à abaisser les haltères vers la position de départ. Répète le nombre de répétitions recommandé."
+    },
+    "instruction_steps": {
+      "en": [
+        "Stand up straight with a dumbbell in each hand, palms facing your torso.",
+        "Keep your elbows close to your torso and rotate the palms of your hands until they are facing forward.",
+        "This will be your starting position.",
+        "Now, keeping the upper arms stationary, exhale and curl the weights while contracting your biceps.",
+        "Continue to raise the weights until your biceps are fully contracted and the dumbbells are at shoulder level.",
+        "Hold the contracted position for a brief pause as you squeeze your biceps.",
+        "Then, inhale and slowly begin to lower the dumbbells back to the starting position.",
+        "Repeat for the recommended amount of repetitions."
+      ],
+      "it": [
+        "Stai dritto con un manubrio in ogni mano, i palmi rivolti verso il busto.",
+        "Tieni i gomiti vicini al busto e ruota i palmi delle mani finché non sono rivolti in avanti.",
+        "Questa sarà la tua posizione di partenza.",
+        "Ora, mantenendo ferme le braccia superiori, espira e arriccia i pesi mentre contrahi i bicipiti.",
+        "Continua ad alzare i pesi finché i bicipiti non sono completamente contratti e i manubri non sono all'altezza delle spalle.",
+        "Mantieni la posizione contratta per una breve pausa mentre stringi i bicipiti.",
+        "Poi, inspira e inizia lentamente ad abbassare i manubri fino alla posizione iniziale.",
+        "Ripeti per il numero consigliato di ripetizioni."
+      ],
+      "tr": [
+        "Her iki elinizde de birer dambıl olacak şekilde dik durun, avuçlarınız gövdenize bakacak şekilde.",
+        "Dirseklerinizi gövdenize yakın tutun ve avuçlarınızı öne bakana kadar döndürün.",
+        "Bu sizin başlangıç ​​pozisyonunuz olacaktır.",
+        "Şimdi üst kolları sabit tutarak nefes verin ve bicepslerinizi kasarken ağırlıkları kıvırın.",
+        "Bisepsleriniz tamamen kasılana ve dambıllar omuz hizasına gelene kadar ağırlıkları kaldırmaya devam edin.",
+        "Bicepslerinizi sıkarken kasılmış pozisyonu kısa bir süre koruyun.",
+        "Daha sonra nefes alın ve dambılları yavaşça başlangıç ​​pozisyonuna indirmeye başlayın.",
+        "Önerilen tekrar sayısı kadar tekrarlayın."
+      ],
+      "es": [
+        "Ponte de pie con una mancuerna en cada mano, con las palmas mirando hacia el torso.",
+        "Mantén los codos cerca del torso y gira las palmas de las manos hasta que queden mirando hacia adelante.",
+        "Esta será tu posición inicial.",
+        "Ahora, manteniendo los brazos superiores quietos, exhala y flexiona los brazos contrayendo los bíceps.",
+        "Continúa levantando las pesas hasta que los bíceps estén completamente contraídos y las mancuernas estén a la altura de los hombros.",
+        "Mantén la posición contraída durante una breve pausa mientras aprietas los bíceps.",
+        "Luego, inhala y comienza a bajar lentamente las mancuernas de vuelta a la posición inicial.",
+        "Repite el número de repeticiones recomendado."
+      ],
+      "ru": [
+        "Встаньте прямо, возьмите в каждую руку по гантели, ладони обращены к туловищу.",
+        "Держите локти близко к туловищу и поворачивайте ладони рук так, чтобы они смотрели вперед.",
+        "Это будет ваша исходная позиция.",
+        "Теперь, удерживая плечи неподвижно, выдохните и согните гантели, одновременно сокращая бицепсы.",
+        "Продолжайте поднимать гири до тех пор, пока ваши бицепсы полностью не сократятся и гантели не окажутся на уровне плеч.",
+        "Задержитесь в сокращенном положении на короткую паузу, одновременно сжимая бицепсы.",
+        "Затем вдохните и медленно начните опускать гантели обратно в исходное положение.",
+        "Повторите рекомендованное количество повторений."
+      ],
+      "zh": [
+        "站直，双手各持一个哑铃，手掌朝向躯干。",
+        "保持肘部靠近躯干，并旋转手掌，直到手掌朝前。",
+        "这将是您的起始位置。",
+        "现在，保持上臂静止，呼气并卷曲哑铃，同时收缩二头肌。",
+        "继续举重，直到二头肌完全收缩并且哑铃与肩部齐平。",
+        "挤压二头肌时，保持收缩位置短暂停顿。",
+        "然后，吸气并慢慢开始将哑铃放回起始位置。",
+        "重复建议的重复次数。"
+      ],
+      "hi": [
+        "प्रत्येक हाथ में डम्बल लेकर सीधे खड़े हो जाएं, हथेलियाँ आपके धड़ की ओर हों।",
+        "अपनी कोहनियों को अपने धड़ के पास रखें और अपने हाथों की हथेलियों को तब तक घुमाएँ जब तक वे आगे की ओर न आ जाएँ।",
+        "यह आपकी प्रारंभिक स्थिति होगी.",
+        "अब, ऊपरी बांहों को स्थिर रखते हुए, सांस छोड़ें और अपने बाइसेप्स को सिकोड़ते हुए वजन को मोड़ें।",
+        "जब तक आपके बाइसेप्स पूरी तरह से सिकुड़ न जाएं और डंबल कंधे के स्तर पर न आ जाएं, तब तक वजन उठाना जारी रखें।",
+        "जब आप अपने बाइसेप्स को निचोड़ते हैं तो थोड़ी देर के लिए अनुबंधित स्थिति में रहें।",
+        "फिर, सांस लें और धीरे-धीरे डम्बल को वापस प्रारंभिक स्थिति में लाना शुरू करें।",
+        "दोहराव की अनुशंसित मात्रा के लिए दोहराएँ।"
+      ],
+      "pl": [
+        "Stań prosto, trzymając hantle w obu rękach, dłonie skierowane do tułowia.",
+        "Trzymaj łokcie blisko tułowia i obróć dłonie tak, aby były skierowane do przodu.",
+        "To będzie twoja pozycja wyjściowa.",
+        "Teraz, trzymając ramiona nieruchomo, wydychaj powietrze i uginaj przedramiona, napinając bicepsy.",
+        "Kontynuuj unoszenie ciężarów, aż bicepsy będą w pełni napięte, a hantle znajdą się na wysokości barków.",
+        "Zatrzymaj się na chwilę w napiętej pozycji, mocno napinając bicepsy.",
+        "Następnie wdychaj powietrze i powoli opuszczaj hantle do pozycji wyjściowej.",
+        "Powtórz zalecaną liczbę powtórzeń."
+      ],
+      "ko": [
+        "곧게 서서 각 손에 덤벨을 들되 손바닥이 몸을 향하도록 합니다.",
+        "팔꿈치를 몸에 가깝게 유지하고 손바닥이 앞을 향할 때까지 손을 회전합니다.",
+        "이것이 시작 위치입니다.",
+        "상완을 고정한 상태에서 숨을 내쉬면서 이두근을 수축시키며 무게를 들어 올립니다.",
+        "이두근이 완전히 수축되고 덤벨이 어깨 높이에 올 때까지 계속 올립니다.",
+        "이두근을 수축하면서 짧은 시간 동안 수축된 자세를 유지합니다.",
+        "그런 다음 숨을 들이쉬면서 천천히 덤벨을 시작 위치로 내립니다.",
+        "권장되는 횟수만큼 반복합니다."
+      ],
+      "fr": [
+        "Tiens-toi bien droit avec un haltère dans chaque main, les paumes tournées vers ton torse.",
+        "Garde tes coudes près de ton torse et tourne les paumes de tes mains jusqu'à ce qu'elles soient tournées vers l'avant.",
+        "Ce sera ta position de départ.",
+        "Maintenant, en gardant le haut des bras immobile, expire et enroule les poids en contractant tes biceps.",
+        "Continue à lever les poids jusqu'à ce que tes biceps soient complètement contractés et que les haltères soient à hauteur d'épaule.",
+        "Maintiens la position contractée pendant une brève pause en contractant tes biceps.",
+        "Ensuite, inspire et commence lentement à abaisser les haltères vers la position de départ.",
+        "Répète le nombre de répétitions recommandé."
+      ]
+    },
+    "muscle_group": "forearms",
+    "secondary_muscles": [
+      "forearms"
+    ],
+    "target": "biceps",
+    "image": "images/0313-slDvUAU.jpg",
+    "gif_url": "videos/0313-slDvUAU.gif",
+    "media_id": "slDvUAU",
+    "created_at": "2026-03-18T12:31:32.87844+00:00",
+    "attribution": "© Gym visual — https://gymvisual.com/"
+  },
+  {
+    "id": "1760",
+    "name": "goblet squat",
+    "source_name": "dumbbell goblet squat",
+    "label": "GOBLET SQUAT",
+    "gesture_class": "GOBLET SQUAT",
+    "category": "upper legs",
+    "body_part": "upper legs",
+    "equipment": "dumbbell",
+    "instructions": {
+      "en": "Stand with your feet shoulder-width apart, holding a dumbbell vertically against your chest with both hands. Keeping your chest up and core engaged, lower your body down into a squat position by pushing your hips back and bending your knees. Continue lowering until your thighs are parallel to the ground, or as low as you can comfortably go. Pause for a moment at the bottom, then push through your heels to return to the starting position. Repeat for the desired number of repetitions.",
+      "it": "Stai con i piedi a larghezza delle spalle, tenendo un manubrio verticalmente contro il petto con entrambe le mani. Mantenendo il petto sollevato e il core attivo, abbassa il corpo in posizione squat spingendo indietro i fianchi e piegando le ginocchia. Continua ad abbassare finché le cosce non sono parallele al suolo, o il più in basso che puoi comodamente. Fermati un attimo in fondo, poi spingi attraverso i talloni per tornare alla posizione di partenza. Ripeti per il numero desiderato di ripetizioni.",
+      "tr": "Ayaklarınızı omuz genişliğinde açın ve iki elinizle dambılı göğsünüze dik olarak tutun. Göğsünüzü yukarıda ve göbek bölgenizi meşgul tutarak, kalçalarınızı geriye doğru iterek ve dizlerinizi bükerek vücudunuzu çömelme pozisyonuna indirin. Uyluklarınız yere paralel veya rahatça gidebileceğiniz kadar alçalana kadar alçaltmaya devam edin. Altta bir an duraklayın, ardından başlangıç ​​pozisyonuna dönmek için topuklarınızı itin. İstenilen sayıda tekrar için tekrarlayın.",
+      "es": "Ponte de pie con los pies separados a la altura de los hombros, sosteniendo una mancuerna verticalmente contra el pecho con ambas manos. Manteniendo el pecho erguido y el core activado, baja el cuerpo a una posición de sentadilla empujando las caderas hacia atrás y flexionando las rodillas. Continúa bajando hasta que los muslos queden paralelos al suelo, o tan abajo como puedas hacerlo cómodamente. Haz una pausa por un momento en la parte inferior, luego empuja con los talones para regresar a la posición inicial. Repite el número de repeticiones deseado.",
+      "ru": "Встаньте, ноги на ширине плеч, удерживая гантель вертикально у груди обеими руками. Удерживая грудь поднятой и напряженным корпус, опустите тело в присед, отведя бедра назад и согнув колени. Продолжайте опускаться до тех пор, пока ваши бедра не станут параллельны земле или настолько низко, насколько вам будет удобно. Задержитесь на мгновение внизу, затем оттолкнитесь пятками, чтобы вернуться в исходное положение. Повторите необходимое количество повторений.",
+      "zh": "双脚分开与肩同宽站立，双手握住哑铃垂直放在胸前。 保持胸部挺直，核心收紧，通过向后推臀部并弯曲膝盖，将身体降低至蹲姿。 继续降低，直到大腿与地面平行，或者尽可能低。 在底部停顿片刻，然后推动脚后跟回到起始位置。 重复所需的重复次数。",
+      "hi": "अपने पैरों को कंधे की चौड़ाई पर फैलाकर खड़े हो जाएं, दोनों हाथों से डंबल को अपनी छाती पर सीधा पकड़ लें। अपनी छाती को ऊपर और कोर को व्यस्त रखते हुए, अपने कूल्हों को पीछे धकेलते हुए और अपने घुटनों को मोड़ते हुए अपने शरीर को स्क्वाट स्थिति में नीचे लाएँ। तब तक नीचे उतरना जारी रखें जब तक कि आपकी जांघें ज़मीन के समानांतर न हो जाएं, या उतना नीचे न आ जाएं जितना आप आराम से जा सकें। नीचे एक पल के लिए रुकें, फिर प्रारंभिक स्थिति में लौटने के लिए अपनी एड़ियों से धक्का दें। दोहराव की वांछित संख्या के लिए दोहराएँ।",
+      "pl": "Stań w rozkroku na szerokość barków, trzymając hantlę pionowo przy klatce piersiowej obiema rękami. Trzymając uniesioną klatkę piersiową i napięty brzuch, opuść ciało do przysiadu, cofając biodra i uginając kolana. Kontynuuj opuszczanie, aż uda będą równoległe do podłogi, lub tak nisko, jak pozwala Ci komfort. Zatrzymaj się na chwilę w najniższym punkcie, a następnie odepchnij się piętami, aby wrócić do pozycji wyjściowej. Powtórz zalecaną liczbę powtórzeń.",
+      "ko": "어깨너비로 발을 벌리고 서서 덤벨을 양손으로 수직으로 잡아 가슴에 안깁니다. 가슴을 위로 유지하고 코어를 조이면서 엉덩이를 뒤로 밀고 무릎을 굽혀 몸을 스쿼트 자세로 내립니다. 허벅지가 지면과 평행해질 때까지 또는 편안한 범위까지 계속 내립니다. 바닥에서 잠깐 멈춘 후 발꿈치를 밀어 시작 위치로 돌아옵니다. 원하는 횟수만큼 반복합니다.",
+      "fr": "Tiens-toi debout, les pieds écartés à la largeur des épaules, en tenant un haltère verticalement contre ta poitrine à deux mains. En gardant la poitrine relevée et la sangle abdominale gainée, abaisse ton corps en position de squat en poussant tes hanches vers l'arrière et en fléchissant tes genoux. Continue à descendre jusqu'à ce que tes cuisses soient parallèles au sol, ou aussi bas que tu peux confortablement aller. Marque une pause en bas, puis pousse sur tes talons pour revenir à la position de départ. Répète le nombre de répétitions souhaité."
+    },
+    "instruction_steps": {
+      "en": [
+        "Stand with your feet shoulder-width apart, holding a dumbbell vertically against your chest with both hands.",
+        "Keeping your chest up and core engaged, lower your body down into a squat position by pushing your hips back and bending your knees.",
+        "Continue lowering until your thighs are parallel to the ground, or as low as you can comfortably go.",
+        "Pause for a moment at the bottom, then push through your heels to return to the starting position.",
+        "Repeat for the desired number of repetitions."
+      ],
+      "it": [
+        "Stai con i piedi a larghezza delle spalle, tenendo un manubrio verticalmente contro il petto con entrambe le mani.",
+        "Mantenendo il petto sollevato e il core attivo, abbassa il corpo in posizione squat spingendo indietro i fianchi e piegando le ginocchia.",
+        "Continua ad abbassare finché le cosce non sono parallele al suolo, o il più in basso che puoi comodamente.",
+        "Fermati un attimo in fondo, poi spingi attraverso i talloni per tornare alla posizione di partenza.",
+        "Ripeti per il numero desiderato di ripetizioni."
+      ],
+      "tr": [
+        "Ayaklarınızı omuz genişliğinde açın ve iki elinizle dambılı göğsünüze dik olarak tutun.",
+        "Göğsünüzü yukarıda ve göbek bölgenizi meşgul tutarak, kalçalarınızı geriye doğru iterek ve dizlerinizi bükerek vücudunuzu çömelme pozisyonuna indirin.",
+        "Uyluklarınız yere paralel veya rahatça gidebileceğiniz kadar alçalana kadar alçaltmaya devam edin.",
+        "Altta bir an duraklayın, ardından başlangıç ​​pozisyonuna dönmek için topuklarınızı itin.",
+        "İstenilen sayıda tekrar için tekrarlayın."
+      ],
+      "es": [
+        "Ponte de pie con los pies separados a la altura de los hombros, sosteniendo una mancuerna verticalmente contra el pecho con ambas manos.",
+        "Manteniendo el pecho erguido y el core activado, baja el cuerpo a una posición de sentadilla empujando las caderas hacia atrás y flexionando las rodillas.",
+        "Continúa bajando hasta que los muslos queden paralelos al suelo, o tan abajo como puedas hacerlo cómodamente.",
+        "Haz una pausa por un momento en la parte inferior, luego empuja con los talones para regresar a la posición inicial.",
+        "Repite el número de repeticiones deseado."
+      ],
+      "ru": [
+        "Встаньте, ноги на ширине плеч, удерживая гантель вертикально у груди обеими руками.",
+        "Удерживая грудь поднятой и напряженным корпус, опустите тело в присед, отведя бедра назад и согнув колени.",
+        "Продолжайте опускаться до тех пор, пока ваши бедра не станут параллельны земле или настолько низко, насколько вам будет удобно.",
+        "Задержитесь на мгновение внизу, затем оттолкнитесь пятками, чтобы вернуться в исходное положение.",
+        "Повторите необходимое количество повторений."
+      ],
+      "zh": [
+        "双脚分开与肩同宽站立，双手握住哑铃垂直放在胸前。",
+        "保持胸部挺直，核心收紧，通过向后推臀部并弯曲膝盖，将身体降低至蹲姿。",
+        "继续降低，直到大腿与地面平行，或者尽可能低。",
+        "在底部停顿片刻，然后推动脚后跟回到起始位置。",
+        "重复所需的重复次数。"
+      ],
+      "hi": [
+        "अपने पैरों को कंधे की चौड़ाई पर फैलाकर खड़े हो जाएं, दोनों हाथों से डंबल को अपनी छाती पर सीधा पकड़ लें।",
+        "अपनी छाती को ऊपर और कोर को व्यस्त रखते हुए, अपने कूल्हों को पीछे धकेलते हुए और अपने घुटनों को मोड़ते हुए अपने शरीर को स्क्वाट स्थिति में नीचे लाएँ।",
+        "तब तक नीचे उतरना जारी रखें जब तक कि आपकी जांघें ज़मीन के समानांतर न हो जाएं, या उतना नीचे न आ जाएं जितना आप आराम से जा सकें।",
+        "नीचे एक पल के लिए रुकें, फिर प्रारंभिक स्थिति में लौटने के लिए अपनी एड़ियों से धक्का दें।",
+        "दोहराव की वांछित संख्या के लिए दोहराएँ।"
+      ],
+      "pl": [
+        "Stań w rozkroku na szerokość barków, trzymając hantlę pionowo przy klatce piersiowej obiema rękami.",
+        "Trzymając uniesioną klatkę piersiową i napięty brzuch, opuść ciało do przysiadu, cofając biodra i uginając kolana.",
+        "Kontynuuj opuszczanie, aż uda będą równoległe do podłogi, lub tak nisko, jak pozwala Ci komfort.",
+        "Zatrzymaj się na chwilę w najniższym punkcie, a następnie odepchnij się piętami, aby wrócić do pozycji wyjściowej.",
+        "Powtórz zalecaną liczbę powtórzeń."
+      ],
+      "ko": [
+        "어깨너비로 발을 벌리고 서서 덤벨을 양손으로 수직으로 잡아 가슴에 안깁니다.",
+        "가슴을 위로 유지하고 코어를 조이면서 엉덩이를 뒤로 밀고 무릎을 굽혀 몸을 스쿼트 자세로 내립니다.",
+        "허벅지가 지면과 평행해질 때까지 또는 편안한 범위까지 계속 내립니다.",
+        "바닥에서 잠깐 멈춘 후 발꿈치를 밀어 시작 위치로 돌아옵니다.",
+        "원하는 횟수만큼 반복합니다."
+      ],
+      "fr": [
+        "Tiens-toi debout, les pieds écartés à la largeur des épaules, en tenant un haltère verticalement contre ta poitrine à deux mains.",
+        "En gardant la poitrine relevée et la sangle abdominale gainée, abaisse ton corps en position de squat en poussant tes hanches vers l'arrière et en fléchissant tes genoux.",
+        "Continue à descendre jusqu'à ce que tes cuisses soient parallèles au sol, ou aussi bas que tu peux confortablement aller.",
+        "Marque une pause en bas, puis pousse sur tes talons pour revenir à la position de départ.",
+        "Répète le nombre de répétitions souhaité."
+      ]
+    },
+    "muscle_group": "glutes",
+    "secondary_muscles": [
+      "glutes",
+      "hamstrings",
+      "calves"
+    ],
+    "target": "quads",
+    "image": "images/1760-yn8yg1r.jpg",
+    "gif_url": "videos/1760-yn8yg1r.gif",
+    "media_id": "yn8yg1r",
+    "created_at": "2026-03-18T12:31:32.878423+00:00",
+    "attribution": "© Gym visual — https://gymvisual.com/"
+  },
+  {
+    "id": "0336",
+    "name": "dumbbell lunge",
+    "source_name": "dumbbell lunge",
+    "label": "DUMBBELL LUNGE",
+    "gesture_class": "DUMBBELL LUNGE",
+    "category": "upper legs",
+    "body_part": "upper legs",
+    "equipment": "dumbbell",
+    "instructions": {
+      "en": "Stand with your feet shoulder-width apart, holding a dumbbell in each hand. Take a step forward with your right foot, lowering your body into a lunge position. Keep your back straight and your chest up as you lower your body. Push through your right heel to return to the starting position. Repeat with your left leg. Alternate legs for the desired number of repetitions.",
+      "it": "Stai con i piedi a larghezza delle spalle, tenendo un manubrio in ciascuna mano. Fai un passo avanti con il piede destro, abbassando il corpo in posizione di affondamento. Tieni la schiena dritta e il petto sollevato mentre abbassi il corpo. Spingi attraverso il tallone destro per tornare alla posizione di partenza. Ripeti con la gamba sinistra. Alterna le gambe per il numero desiderato di ripetizioni.",
+      "tr": "Ayaklarınız omuz genişliğinde açık, her iki elinizde de birer dambıl tutarak ayakta durun. Sağ ayağınızla öne doğru bir adım atın ve vücudunuzu hamle pozisyonuna indirin. Vücudunuzu indirirken sırtınızı düz ve göğsünüzü yukarıda tutun. Başlangıç ​​pozisyonuna dönmek için sağ topuğunuzu itin. Sol bacağınızla tekrarlayın. İstenilen tekrar sayısı için alternatif bacaklar.",
+      "es": "Ponte de pie con los pies separados a la altura de los hombros, sujetando una mancuerna en cada mano. Da un paso adelante con el pie derecho, bajando el cuerpo hasta una posición de zancada. Mantén la espalda recta y el pecho erguido mientras bajas el cuerpo. Empuja con el talón derecho para regresar a la posición inicial. Repite con la pierna izquierda. Alterna las piernas el número de repeticiones deseado.",
+      "ru": "Встаньте, ноги на ширине плеч, держа в каждой руке по гантели. Сделайте шаг вперед правой ногой, опуская тело в положение выпада. При опускании тела держите спину прямо и грудь вверх. Оттолкнитесь правой пяткой, чтобы вернуться в исходное положение. Повторите с левой ногой. Чередуйте ноги необходимое количество повторений.",
+      "zh": "双脚分开与肩同宽站立，每只手各握一个哑铃。 右脚向前迈出一步，将身体降低至弓步位置。 降低身体时保持背部挺直、挺胸。 推动右脚跟回到起始位置。 左腿重复上述动作。 交替腿进行所需的重复次数。",
+      "hi": "अपने पैरों को कंधे की चौड़ाई पर फैलाकर खड़े हो जाएं, प्रत्येक हाथ में डम्बल पकड़ें। अपने दाहिने पैर से एक कदम आगे बढ़ाएं, अपने शरीर को नीचे झुकाकर स्थिति में लाएं। अपने शरीर को नीचे करते समय अपनी पीठ सीधी और अपनी छाती ऊपर रखें। प्रारंभिक स्थिति में लौटने के लिए अपनी दाहिनी एड़ी को धक्का दें। अपने बाएँ पैर से दोहराएँ। दोहराव की वांछित संख्या के लिए पैरों को वैकल्पिक करें।",
+      "pl": "Stań w rozkroku na szerokość barków, trzymając hantle w obu rękach. Zrób krok w przód prawą nogą, opuszczając ciało do pozycji wypadu. Trzymaj proste plecy i uniesioną klatkę piersiową, opuszczając ciało. Odepchnij się prawą piętą, aby wrócić do pozycji wyjściowej. Powtórz z lewą nogą. Wykonuj naprzemiennie na obie nogi przez zalecaną liczbę powtórzeń.",
+      "ko": "어깨 너비만큼 발을 벌리고 각 손에 덤벨을 들어 시작합니다. 오른발을 앞으로 내딛으며 런지 자세로 몸을 낮춥니다. 등을 쭉 펴고 가슴을 펴면서 몸을 낮춥니다. 오른발 뒤꿈치를 통해 힘을 주어 시작 위치로 돌아옵니다. 왼발로 반복합니다. 양쪽 다리를 번갈아가며 원하는 횟수만큼 반복합니다.",
+      "fr": "Tiens-toi debout, les pieds écartés à la largeur des épaules, en tenant un haltère dans chaque main. Fais un pas en avant avec le pied droit, en abaissant ton corps en position de fente. Garde le dos droit et la poitrine relevée pendant que tu abaisses ton corps. Pousse à travers ton talon droit pour revenir à la position de départ. Répète avec ta jambe gauche. Alterne les jambes pour le nombre de répétitions souhaité."
+    },
+    "instruction_steps": {
+      "en": [
+        "Stand with your feet shoulder-width apart, holding a dumbbell in each hand.",
+        "Take a step forward with your right foot, lowering your body into a lunge position.",
+        "Keep your back straight and your chest up as you lower your body.",
+        "Push through your right heel to return to the starting position.",
+        "Repeat with your left leg.",
+        "Alternate legs for the desired number of repetitions."
+      ],
+      "it": [
+        "Stai con i piedi a larghezza delle spalle, tenendo un manubrio in ciascuna mano.",
+        "Fai un passo avanti con il piede destro, abbassando il corpo in posizione di affondamento.",
+        "Tieni la schiena dritta e il petto sollevato mentre abbassi il corpo.",
+        "Spingi attraverso il tallone destro per tornare alla posizione di partenza.",
+        "Ripeti con la gamba sinistra.",
+        "Alterna le gambe per il numero desiderato di ripetizioni."
+      ],
+      "tr": [
+        "Ayaklarınız omuz genişliğinde açık, her iki elinizde de birer dambıl tutarak ayakta durun.",
+        "Sağ ayağınızla öne doğru bir adım atın ve vücudunuzu hamle pozisyonuna indirin.",
+        "Vücudunuzu indirirken sırtınızı düz ve göğsünüzü yukarıda tutun.",
+        "Başlangıç ​​pozisyonuna dönmek için sağ topuğunuzu itin.",
+        "Sol bacağınızla tekrarlayın.",
+        "İstenilen tekrar sayısı için alternatif bacaklar."
+      ],
+      "es": [
+        "Ponte de pie con los pies separados a la altura de los hombros, sujetando una mancuerna en cada mano.",
+        "Da un paso adelante con el pie derecho, bajando el cuerpo hasta una posición de zancada.",
+        "Mantén la espalda recta y el pecho erguido mientras bajas el cuerpo.",
+        "Empuja con el talón derecho para regresar a la posición inicial.",
+        "Repite con la pierna izquierda.",
+        "Alterna las piernas el número de repeticiones deseado."
+      ],
+      "ru": [
+        "Встаньте, ноги на ширине плеч, держа в каждой руке по гантели.",
+        "Сделайте шаг вперед правой ногой, опуская тело в положение выпада.",
+        "При опускании тела держите спину прямо и грудь вверх.",
+        "Оттолкнитесь правой пяткой, чтобы вернуться в исходное положение.",
+        "Повторите с левой ногой.",
+        "Чередуйте ноги необходимое количество повторений."
+      ],
+      "zh": [
+        "双脚分开与肩同宽站立，每只手各握一个哑铃。",
+        "右脚向前迈出一步，将身体降低至弓步位置。",
+        "降低身体时保持背部挺直、挺胸。",
+        "推动右脚跟回到起始位置。",
+        "左腿重复上述动作。",
+        "交替腿进行所需的重复次数。"
+      ],
+      "hi": [
+        "अपने पैरों को कंधे की चौड़ाई पर फैलाकर खड़े हो जाएं, प्रत्येक हाथ में डम्बल पकड़ें।",
+        "अपने दाहिने पैर से एक कदम आगे बढ़ाएं, अपने शरीर को नीचे झुकाकर स्थिति में लाएं।",
+        "अपने शरीर को नीचे करते समय अपनी पीठ सीधी और अपनी छाती ऊपर रखें।",
+        "प्रारंभिक स्थिति में लौटने के लिए अपनी दाहिनी एड़ी को धक्का दें।",
+        "अपने बाएँ पैर से दोहराएँ।",
+        "दोहराव की वांछित संख्या के लिए पैरों को वैकल्पिक करें।"
+      ],
+      "pl": [
+        "Stań w rozkroku na szerokość barków, trzymając hantle w obu rękach.",
+        "Zrób krok w przód prawą nogą, opuszczając ciało do pozycji wypadu.",
+        "Trzymaj proste plecy i uniesioną klatkę piersiową, opuszczając ciało.",
+        "Odepchnij się prawą piętą, aby wrócić do pozycji wyjściowej.",
+        "Powtórz z lewą nogą.",
+        "Wykonuj naprzemiennie na obie nogi przez zalecaną liczbę powtórzeń."
+      ],
+      "ko": [
+        "어깨 너비만큼 발을 벌리고 각 손에 덤벨을 들어 시작합니다.",
+        "오른발을 앞으로 내딛으며 런지 자세로 몸을 낮춥니다.",
+        "등을 쭉 펴고 가슴을 펴면서 몸을 낮춥니다.",
+        "오른발 뒤꿈치를 통해 힘을 주어 시작 위치로 돌아옵니다.",
+        "왼발로 반복합니다.",
+        "양쪽 다리를 번갈아가며 원하는 횟수만큼 반복합니다."
+      ],
+      "fr": [
+        "Tiens-toi debout, les pieds écartés à la largeur des épaules, en tenant un haltère dans chaque main.",
+        "Fais un pas en avant avec le pied droit, en abaissant ton corps en position de fente.",
+        "Garde le dos droit et la poitrine relevée pendant que tu abaisses ton corps.",
+        "Pousse à travers ton talon droit pour revenir à la position de départ.",
+        "Répète avec ta jambe gauche.",
+        "Alterne les jambes pour le nombre de répétitions souhaité."
+      ]
+    },
+    "muscle_group": "quadriceps",
+    "secondary_muscles": [
+      "quadriceps",
+      "hamstrings",
+      "calves"
+    ],
+    "target": "glutes",
+    "image": "images/0336-RRWFUcw.jpg",
+    "gif_url": "videos/0336-RRWFUcw.gif",
+    "media_id": "RRWFUcw",
+    "created_at": "2026-03-18T12:31:32.879172+00:00",
+    "attribution": "© Gym visual — https://gymvisual.com/"
+  },
+  {
+    "id": "0334",
+    "name": "dumbbell lateral raise",
+    "source_name": "dumbbell lateral raise",
+    "label": "DUMBBELL LATERAL RAISE",
+    "gesture_class": "DUMBBELL LATERAL RAISE",
+    "category": "shoulders",
+    "body_part": "shoulders",
+    "equipment": "dumbbell",
+    "instructions": {
+      "en": "Stand with your feet shoulder-width apart and hold a dumbbell in each hand, palms facing your body. Keep your back straight and engage your core. Raise your arms out to the sides until they are parallel to the floor, keeping a slight bend in your elbows. Pause for a moment at the top, then slowly lower your arms back down to the starting position. Repeat for the desired number of repetitions.",
+      "it": "Stai in piedi con i piedi alla larghezza delle spalle e tieni un manubrio in ogni mano, palmi rivolti verso il corpo. Tieni la schiena dritta e attiva il core. Alza le braccia ai lati finché non sono parallele al pavimento, mantenendo una leggera piega dei gomiti. Fermati un attimo in cima, poi abbassa lentamente le braccia fino alla posizione iniziale. Ripeti per il numero desiderato di ripetizioni.",
+      "tr": "Ayaklarınızı omuz genişliğinde açın ve avuçlarınız vücudunuza bakacak şekilde her iki elinizde bir dambıl tutun. Sırtınızı düz tutun ve çekirdeğinizi meşgul edin. Kollarınızı yere paralel olana kadar yanlara doğru kaldırın, dirseklerinizi hafif bir şekilde bükün. Tepe noktasında bir an duraklayın, ardından kollarınızı yavaşça başlangıç ​​pozisyonuna indirin. İstenilen sayıda tekrar için tekrarlayın.",
+      "es": "Ponte de pie con los pies separados a la altura de los hombros y sostén una mancuerna en cada mano, con las palmas hacia el cuerpo. Mantén la espalda recta y activa el core. Levanta los brazos hacia los lados hasta que queden paralelos al suelo, manteniendo una ligera flexión en los codos. Haz una pausa por un momento en la parte superior, luego baja lentamente los brazos de vuelta a la posición inicial. Repite el número de repeticiones deseado.",
+      "ru": "Встаньте, ноги на ширине плеч, возьмите в каждую руку по гантели ладонями к телу. Держите спину прямо и задействуйте корпус. Поднимите руки в стороны до тех пор, пока они не станут параллельны полу, сохраняя небольшой изгиб в локтях. Задержитесь на мгновение в верхней точке, затем медленно опустите руки обратно в исходное положение. Повторите необходимое количество повторений.",
+      "zh": "双脚分开与肩同宽站立，双手各握一个哑铃，手掌朝向身体。 保持背部挺直并启动核心肌群。 将手臂向两侧抬起，直到与地板平行，保持肘部稍微弯曲。 在顶部暂停片刻，然后慢慢将手臂放回起始位置。 重复所需的重复次数。",
+      "hi": "अपने पैरों को कंधे की चौड़ाई की दूरी पर फैलाकर खड़े हो जाएं और प्रत्येक हाथ में डंबल पकड़ें, हथेलियां आपके शरीर की ओर हों। अपनी पीठ सीधी रखें और अपने कोर को संलग्न रखें। अपनी कोहनियों को हल्का सा मोड़ते हुए अपनी भुजाओं को बगल की ओर तब तक उठाएं जब तक कि वे फर्श के समानांतर न हो जाएं। शीर्ष पर एक पल के लिए रुकें, फिर धीरे-धीरे अपनी भुजाओं को वापस प्रारंभिक स्थिति में ले आएं। दोहराव की वांछित संख्या के लिए दोहराएँ।",
+      "pl": "Stań w rozkroku na szerokość barków i chwyć hantle w obie ręce, dłonie skierowane do ciała. Trzymaj proste plecy i napnij brzuch. Unieś ramiona na boki, aż będą równoległe do podłogi, utrzymując lekkie ugięcie w łokciach. Zatrzymaj się na chwilę w górnej pozycji, a następnie powoli opuść ramiona do pozycji wyjściowej. Powtórz zalecaną liczbę powtórzeń.",
+      "ko": "어깨 너비만큼 발을 벌리고 각 손에 덤벨을 들되 손가락이 몸 쪽을 향합니다. 등을 쭉 펴고 복부에 힘을 주어 유지합니다. 팔을 옆으로 들어올려 바닥과 평행하게 만들고 팔꿈치에 살짝 구부립니다. 정상에서 잠시 멈추었다가 팔을 천천히 시작 위치로 내립니다. 원하는 횟수만큼 반복합니다.",
+      "fr": "Tiens-toi debout, les pieds écartés à la largeur des épaules et tiens un haltère dans chaque main, paumes tournées vers ton corps. Garde le dos droit et gaine ta sangle abdominale. Lève tes bras sur les côtés jusqu'à ce qu'ils soient parallèles au sol, en gardant une légère flexion dans tes coudes. Marque une pause en haut, puis abaisse lentement tes bras pour revenir à la position de départ. Répète le nombre de répétitions souhaité."
+    },
+    "instruction_steps": {
+      "en": [
+        "Stand with your feet shoulder-width apart and hold a dumbbell in each hand, palms facing your body.",
+        "Keep your back straight and engage your core.",
+        "Raise your arms out to the sides until they are parallel to the floor, keeping a slight bend in your elbows.",
+        "Pause for a moment at the top, then slowly lower your arms back down to the starting position.",
+        "Repeat for the desired number of repetitions."
+      ],
+      "it": [
+        "Stai in piedi con i piedi alla larghezza delle spalle e tieni un manubrio in ogni mano, palmi rivolti verso il corpo.",
+        "Tieni la schiena dritta e attiva il core.",
+        "Alza le braccia ai lati finché non sono parallele al pavimento, mantenendo una leggera piega dei gomiti.",
+        "Fermati un attimo in cima, poi abbassa lentamente le braccia fino alla posizione iniziale.",
+        "Ripeti per il numero desiderato di ripetizioni."
+      ],
+      "tr": [
+        "Ayaklarınızı omuz genişliğinde açın ve avuçlarınız vücudunuza bakacak şekilde her iki elinizde bir dambıl tutun.",
+        "Sırtınızı düz tutun ve çekirdeğinizi meşgul edin.",
+        "Kollarınızı yere paralel olana kadar yanlara doğru kaldırın, dirseklerinizi hafif bir şekilde bükün.",
+        "Tepe noktasında bir an duraklayın, ardından kollarınızı yavaşça başlangıç ​​pozisyonuna indirin.",
+        "İstenilen sayıda tekrar için tekrarlayın."
+      ],
+      "es": [
+        "Ponte de pie con los pies separados a la altura de los hombros y sostén una mancuerna en cada mano, con las palmas hacia el cuerpo.",
+        "Mantén la espalda recta y activa el core.",
+        "Levanta los brazos hacia los lados hasta que queden paralelos al suelo, manteniendo una ligera flexión en los codos.",
+        "Haz una pausa por un momento en la parte superior, luego baja lentamente los brazos de vuelta a la posición inicial.",
+        "Repite el número de repeticiones deseado."
+      ],
+      "ru": [
+        "Встаньте, ноги на ширине плеч, возьмите в каждую руку по гантели ладонями к телу.",
+        "Держите спину прямо и задействуйте корпус.",
+        "Поднимите руки в стороны до тех пор, пока они не станут параллельны полу, сохраняя небольшой изгиб в локтях.",
+        "Задержитесь на мгновение в верхней точке, затем медленно опустите руки обратно в исходное положение.",
+        "Повторите необходимое количество повторений."
+      ],
+      "zh": [
+        "双脚分开与肩同宽站立，双手各握一个哑铃，手掌朝向身体。",
+        "保持背部挺直并启动核心肌群。",
+        "将手臂向两侧抬起，直到与地板平行，保持肘部稍微弯曲。",
+        "在顶部暂停片刻，然后慢慢将手臂放回起始位置。",
+        "重复所需的重复次数。"
+      ],
+      "hi": [
+        "अपने पैरों को कंधे की चौड़ाई की दूरी पर फैलाकर खड़े हो जाएं और प्रत्येक हाथ में डंबल पकड़ें, हथेलियां आपके शरीर की ओर हों।",
+        "अपनी पीठ सीधी रखें और अपने कोर को संलग्न रखें।",
+        "अपनी कोहनियों को हल्का सा मोड़ते हुए अपनी भुजाओं को बगल की ओर तब तक उठाएं जब तक कि वे फर्श के समानांतर न हो जाएं।",
+        "शीर्ष पर एक पल के लिए रुकें, फिर धीरे-धीरे अपनी भुजाओं को वापस प्रारंभिक स्थिति में ले आएं।",
+        "दोहराव की वांछित संख्या के लिए दोहराएँ।"
+      ],
+      "pl": [
+        "Stań w rozkroku na szerokość barków i chwyć hantle w obie ręce, dłonie skierowane do ciała.",
+        "Trzymaj proste plecy i napnij brzuch.",
+        "Unieś ramiona na boki, aż będą równoległe do podłogi, utrzymując lekkie ugięcie w łokciach.",
+        "Zatrzymaj się na chwilę w górnej pozycji, a następnie powoli opuść ramiona do pozycji wyjściowej.",
+        "Powtórz zalecaną liczbę powtórzeń."
+      ],
+      "ko": [
+        "어깨 너비만큼 발을 벌리고 각 손에 덤벨을 들되 손가락이 몸 쪽을 향합니다.",
+        "등을 쭉 펴고 복부에 힘을 주어 유지합니다.",
+        "팔을 옆으로 들어올려 바닥과 평행하게 만들고 팔꿈치에 살짝 구부립니다.",
+        "정상에서 잠시 멈추었다가 팔을 천천히 시작 위치로 내립니다.",
+        "원하는 횟수만큼 반복합니다."
+      ],
+      "fr": [
+        "Tiens-toi debout, les pieds écartés à la largeur des épaules et tiens un haltère dans chaque main, paumes tournées vers ton corps.",
+        "Garde le dos droit et gaine ta sangle abdominale.",
+        "Lève tes bras sur les côtés jusqu'à ce qu'ils soient parallèles au sol, en gardant une légère flexion dans tes coudes.",
+        "Marque une pause en haut, puis abaisse lentement tes bras pour revenir à la position de départ.",
+        "Répète le nombre de répétitions souhaité."
+      ]
+    },
+    "muscle_group": "traps",
+    "secondary_muscles": [
+      "traps"
+    ],
+    "target": "delts",
+    "image": "images/0334-DsgkuIt.jpg",
+    "gif_url": "videos/0334-DsgkuIt.gif",
+    "media_id": "DsgkuIt",
+    "created_at": "2026-03-18T12:31:32.879137+00:00",
+    "attribution": "© Gym visual — https://gymvisual.com/"
+  }
+]
