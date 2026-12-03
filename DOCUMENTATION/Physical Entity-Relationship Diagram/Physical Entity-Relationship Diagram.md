@@ -204,7 +204,7 @@ On delete: `workout_logs` are deleted with their member; `attendances.member_id`
 
 `memberships.plan_id` has **no** foreign key (checked on the live database). The application keeps that link, and refuses to delete a package while members are subscribed to it.
 
-Tables that exist in the database but are **not used** by the application and are not drawn: `face_encodings`, `payments`, `exercise_sessions`, `gesture_logs`, `exercises` (the exercise list is read from `frontend/public/dataset/data/exercises.json`), `auth_verification_codes` (the old login PIN, removed), `users`, and Laravel's own tables (`sessions`, `cache`, `jobs` and similar).
+Tables that exist in the database but are **not used** by the application and are not drawn: `exercises` (the exercise list is read from `frontend/public/dataset/data/exercises.json`), `users`, and Laravel's own tables (`sessions`, `cache`, `jobs` and similar).
 
 ---
 
@@ -386,7 +386,7 @@ Training-plan tasks and camera detections. A task is pending while its exercise 
 | `updated_at` | `TIMESTAMP` | - | Yes | When the record was last changed |
 | `sets` | `SMALLINT(5) UNSIGNED` | - | Yes | Target number of sets |
 | `reps` | `SMALLINT(5) UNSIGNED` | - | Yes | Target repetitions per set |
-| `counted_reps` | `SMALLINT(5) UNSIGNED` | - | Yes | Total repetitions counted by the camera (squat, push-up, curl, sit-up) |
+| `counted_reps` | `SMALLINT(5) UNSIGNED` | - | Yes | Total repetitions counted by the camera (Training Plan exercises) |
 | `gesture_class` | `VARCHAR(255)` | - | Yes | The camera exercise class this task is checked as (empty = coach verifies) |
 | `verified_by` | `VARCHAR(10)` | - | Yes | ai (camera) or coach |
 | `verified_at` | `TIMESTAMP` | - | Yes | When the task was verified |

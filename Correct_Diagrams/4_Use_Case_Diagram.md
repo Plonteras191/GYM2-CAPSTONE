@@ -1,6 +1,6 @@
 # 4. Use Case Diagram
 
-[Back to the list of diagrams](../Correct_Diagrams.md)
+[Back to the list of diagrams](README.md)
 
 > **Updated November 17, 2026** to match the system as built. The diagram is the same one as in `Updated Current Plan For Development/Chapter4_Diagrams (2).md`.
 
@@ -132,7 +132,7 @@ flowchart LR
         Pose(["Detect Body Pose"])
         Link(["Link Pose to<br/>Recognized Member"])
         Classify(["Classify Exercise"])
-        Count(["Count Repetitions<br/>(squat, push-up, curl, sit-up)"])
+        Count(["Count Repetitions"])
         Progress(["Send Repetition Progress<br/>to Laravel API"])
         Verify(["Send Workout Verification<br/>to Laravel API"])
 
@@ -182,7 +182,7 @@ flowchart LR
         Logged -.->|"«extend» face matched"| Recog
         Reactivated -.->|"«extend» member was Inactive"| Logged
         Exercise -.->|"«include»"| ExRecog
-        Counted -.->|"«extend» squat, push-up, curl or sit-up"| ExRecog
+        Counted -.->|"«extend» counted exercise"| ExRecog
         Verified -.->|"«extend» assigned exercise confirmed"| ExRecog
     end
 

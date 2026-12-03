@@ -58,7 +58,7 @@ By integrating **Biometric Facial Recognition** and **Real-Time Computer Vision 
 
 ### 💪 2. AI Workout & Gesture Verification Engine
 - **Pose Landmark Detection**: Analyzes body movement landmarks in real-time to detect physical exercises.
-- **Repetition Counting**: For squat, push-up, curl and sit-up, repetitions are counted from the joint angle and saved as progress until the target sets × reps is reached.
+- **Repetition Counting**: For the counted exercises, repetitions are counted from the joint angle and saved as progress until the target sets × reps is reached.
 - **Automatic Task Verification**: When the camera recognizes the assigned exercise, the task is marked verified. Other exercises are verified when recognized.
 - **Training Plans**: The admin or coach builds a 7-day plan (exercise, date, sets, reps) from the member's profile.
 - **Coach Members Only**: Only members with an active With Coach subscription are tracked by the camera.

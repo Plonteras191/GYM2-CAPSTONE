@@ -12,7 +12,7 @@
 The **Camera-Based Gym Management System** is composed of three interconnected application tiers:
 1. **Laravel 12 REST API Backend** (`http://127.0.0.1:8000`) - Manages database records, authentication, Carbon time guards, subscriptions, and financial billing.
 2. **React 19 SPA Frontend** (`http://localhost:5173`) - Provides interactive management dashboards, attendance tickers, and camera stream monitors.
-3. **Python 3.10+ AI Vision & Gesture Microservice** (`http://127.0.0.1:5000`) - Ingests RTSP/USB camera feeds, executes OpenCV / `face_recognition` biometric matching, tracks MediaPipe body landmarks, and counts exercise repetitions.
+3. **Python 3.10+ AI Vision & Gesture Microservice** (`http://127.0.0.1:5000`) - Ingests RTSP/USB camera feeds, recognizes faces with OpenCV (YuNet + SFace), tracks MediaPipe body landmarks, and counts exercise repetitions.
 
 ---
 
@@ -20,10 +20,10 @@ The **Camera-Based Gym Management System** is composed of three interconnected a
 
 ```mermaid
 flowchart TD
-    PREREQ["1️⃣ Install Prerequisites\n(PHP 8.2+, Node 18+, Python 3.10+, MySQL 8.0+)"] --> DB["2️⃣ Create MySQL Database\n(gym_management)"]
+    PREREQ["1️⃣ Install Prerequisites\n(PHP 8.2+, Node 18+, Python 3.10+, MySQL 8.0+)"] --> DB["2️⃣ Create MySQL Database\n(alpha_gym)"]
     DB --> BACKEND["3️⃣ Backend Setup\n(composer install -> php artisan migrate --seed -> serve)"]
     BACKEND --> FRONTEND["4️⃣ Frontend Setup\n(npm install -> npm run dev)"]
-    BACKEND --> PYTHON["5️⃣ Python AI Engine Setup\n(venv -> pip install -r requirements.txt -> gesture_engine.py)"]
+    BACKEND --> PYTHON["5️⃣ Python AI Engine Setup\n(venv -> pip install -r requirements.txt -> main.py)"]
     FRONTEND & PYTHON --> READY["🚀 Fully Operational System!"]
 ```
 
@@ -31,13 +31,15 @@ flowchart TD
 
 ## 3. Terminal Execution Command Cheat-Sheet
 
+> The commands below use `C:\gym2` as the project folder. Change it to the folder the project is in.
+
 ### Terminal 1: MySQL Database Initialization
 ```bash
 # Open MySQL CLI
 mysql -u root -p
 
 # Create Database
-CREATE DATABASE gym_management CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE alpha_gym CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 EXIT;
 ```
 
@@ -45,7 +47,7 @@ EXIT;
 
 ### Terminal 2: Backend (Laravel API)
 ```bash
-cd c:\CLIENT\GYM\GYM2-CAPSTONE\backend
+cd C:\gym2\backend
 composer install
 Copy-Item .env.example .env
 php artisan key:generate
@@ -58,7 +60,7 @@ php artisan serve --host=127.0.0.1 --port=8000
 
 ### Terminal 3: Frontend (React SPA)
 ```bash
-cd c:\CLIENT\GYM\GYM2-CAPSTONE\frontend
+cd C:\gym2\frontend
 npm install
 npm run dev
 ```
@@ -67,11 +69,12 @@ npm run dev
 
 ### Terminal 4: AI Vision & Gesture Engine (Python Microservice)
 ```bash
-cd "c:\CLIENT\GYM\GYM2-CAPSTONE\AI Vision & Gesture Engine"
+cd "C:\gym2\Gesture Engine"
 python -m venv venv
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python gesture_engine.py
+python scripts\download_face_models.py
+python main.py
 ```
 
 ---
@@ -86,18 +89,18 @@ To streamline daily operations for the Gym Owner or System Administrator, a sing
 Write-Host "🚀 Launching Muscle Bros.ph Fitness Gym Management System..." -ForegroundColor Green
 
 # Start Backend Server
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd 'c:\CLIENT\GYM\GYM2-CAPSTONE\backend'; php artisan serve --port=8000"
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd 'C:\gym2\backend'; php artisan serve --port=8000"
 
 # Start Frontend Server
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd 'c:\CLIENT\GYM\GYM2-CAPSTONE\frontend'; npm run dev"
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd 'C:\gym2\frontend'; npm run dev"
 
 # Start AI Engine
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd 'c:\CLIENT\GYM\GYM2-CAPSTONE\AI Vision & Gesture Engine'; .\venv\Scripts\Activate.ps1; python gesture_engine.py"
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd 'C:\gym2\Gesture Engine'; .\venv\Scripts\Activate.ps1; python main.py"
 
 Write-Host "✅ All System Services Started Successfully!" -ForegroundColor Cyan
 Write-Host "🌐 Frontend: http://localhost:5173" -ForegroundColor Yellow
 Write-Host "⚙️ Backend API: http://127.0.0.1:8000" -ForegroundColor Yellow
-Write-Host "🤖 AI Vision Feed: http://127.0.0.1:5000/video_feed" -ForegroundColor Yellow
+Write-Host "🤖 AI Vision Feed: http://127.0.0.1:5000/security_feed" -ForegroundColor Yellow
 ```
 
 ---
@@ -109,5 +112,5 @@ Write-Host "🤖 AI Vision Feed: http://127.0.0.1:5000/video_feed" -ForegroundCo
 | **Frontend Web Portal** | React 19 / Vite 8 | `http://localhost:5173` | `5173` |
 | **Backend REST API** | Laravel 12 / PHP 8.2 | `http://127.0.0.1:8000/api` | `8000` |
 | **AI Vision Engine** | Python / Flask | `http://127.0.0.1:5000` | `5000` |
-| **MySQL Database** | MySQL Server 8.0+ | `localhost:3306` (`gym_management`) | `3306` |
+| **MySQL Database** | MySQL Server 8.0+ | `localhost:3306` (`alpha_gym`) | `3306` |
 | **RTSP CCTV Cameras** | Hikvision RTSP Stream| `rtsp://admin:pass@192.168.x.x:554` | `554` |

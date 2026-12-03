@@ -41,7 +41,7 @@ flowchart TB
         FLASK["Flask REST & Streaming Server"]
         POOL["Face encoder processes (helper pool)"]
         OPENCV["OpenCV Frame Processor"]
-        FACE_REC["Biometric Face Recognition Engine (face_recognition / dlib)"]
+        FACE_REC["Biometric Face Recognition Engine (OpenCV YuNet + SFace)"]
         MEDIAPIPE["MediaPipe Pose Landmark Tracking"]
         ML_MODEL["Exercise classifier (workout_model.pkl)"]
         REP_COUNTER["Repetition counter (joint angles)"]
@@ -141,14 +141,14 @@ flowchart LR
         FRAME --> FACE_ENGINE
         FRAME --> GESTURE_ENGINE
 
-        FACE_ENGINE -->|1. Face Detection| FD["dlib / HOG"]
+        FACE_ENGINE -->|1. Face Detection| FD["YuNet face detection"]
         FD -->|2. Facial Embedding| FE["128-d Vector Generator"]
-        FE -->|3. Distance and Vote Matching| FM["Distance 0.50 or less, 3 of 6 agreeing checks"]
+        FE -->|3. Distance and Vote Matching| FM["Distance 0.55 or less, 3 agreeing checks"]
 
         GESTURE_ENGINE -->|1. Pose Estimation| MP["MediaPipe Pose (33 Landmarks)"]
         MP -->|2. Feature Vector| SK["Random Forest Exercise Classifier"]
         SK -->|3. Assigned Exercise Confirmed| RC["5 of 7 predictions at 70% or more"]
-        MP -->|Joint angles| CNT["Repetition Counter (squat, push-up, curl, sit-up)"]
+        MP -->|Joint angles| CNT["Repetition Counter (Training Plan exercises)"]
         RC --> CNT
     end
 
@@ -161,13 +161,13 @@ flowchart LR
 
 
 * **Biometric Facial Recognition Sub-Engine**:
-  * Uses `face_recognition` (built on `dlib`) for face detection and 128-dimensional vector encoding. Encoding runs in helper processes so the live video does not stall.
-  * Compares live face vectors against the enrolled member photos (front, chin down, left, right) by Euclidean distance. A face is accepted when the distance is 0.50 or less (0.45 for a small, far face), the best match leads the second best by a margin, and 3 of the last 6 checks agree.
+  * Uses the OpenCV models YuNet (finds the face and its landmarks) and SFace (turns it into a 128-dimensional vector). Encoding runs in helper processes so the live video does not stall.
+  * Compares live face vectors against the enrolled member photos (front, chin down, left, right) by cosine distance (1 - cosine). A face is accepted when the distance is 0.55 or less (0.50 for a small, far face), at least two enrolled views agree, the best match leads the second best by a margin, and 3 checks agree (5 for a far face).
   * Sends the check-in to the Laravel API after a confident match; when Laravel is unreachable the check-in is saved to a file and retried.
 * **Gesture & Workout Tracking Sub-Engine**:
   * **MediaPipe Pose**: Extracts 33 3D body landmark coordinates (shoulders, elbows, hips, knees, ankles) in real time.
   * **Scikit-Learn Machine Learning Model (`workout_model.pkl`)**: A Random Forest that classifies the exercise from normalized landmark coordinates. An exercise counts as recognized when it is predicted in 5 of the last 7 checks at 70% confidence or more.
-  * **Repetition Counter (`rep_counter.py`)**: For **squat, push-up, curl and sit-up**, repetitions are counted from the joint angle (knee, elbow or hip) with smoothing and a down/up state change. The count is sent as progress every few seconds and never goes down; when the target sets × reps is reached the task is verified. Other exercises are verified when recognized.
+  * **Repetition Counter (`rep_counter.py`)**: For the **counted exercises**, repetitions are counted from the joint angle (elbow, shoulder, hip or knee) with smoothing and a down/up state change. The count is sent as progress every few seconds and never goes down; when the target sets × reps is reached the task is verified. Other exercises are verified when recognized.
   * **Eligibility**: Only members with an active With Coach subscription are tracked; others show a grey "no coach plan" tag.
 * **Service Bridge**:
   * Built using **Flask** & **Flask-CORS**.
@@ -447,7 +447,7 @@ sequenceDiagram
     Py->>Py: Recognize the member's face and detect the body pose
     Py->>Py: Classify the exercise (5 of 7 predictions, 70% or more)
 
-    alt Squat, push-up, curl or sit-up
+    alt Counted exercise
         loop Every few seconds
             Py->>Py: Count repetitions from the joint angle
             Py->>LV: POST /api/ai/log-workout (counted_reps, completed = false)
@@ -465,7 +465,7 @@ sequenceDiagram
     end
 ```
 
-Repetitions are counted by the Gesture Engine for squat, push-up, curl and sit-up. For other exercises the system only confirms that the assigned movement was recognized. The coach can always verify a task by hand.
+Repetitions are counted by the Gesture Engine for the counted exercises. For other exercises the system only confirms that the assigned movement was recognized. The coach can always verify a task by hand.
 
 ---
 
@@ -476,7 +476,7 @@ Repetitions are counted by the Gesture Engine for squat, push-up, curl and sit-u
 
 ### 5.2. System Boundaries & Security Scope
 * **Scope Boundary**: Web-based application accessible via desktop/tablet browsers; no native mobile app build required.
-* **Exercise Recognition Boundary**: Pose estimation engine is scoped strictly to approved exercises (repetitions are counted for squat, push-up, curl and sit-up) for task completion. It does not provide medical analysis or posture safety grading.
+* **Exercise Recognition Boundary**: Pose estimation engine is scoped strictly to approved exercises (repetitions are counted for the counted exercises) for task completion. It does not provide medical analysis or posture safety grading.
 * **Data Security & Privacy**: Enrolled face photos are stored in protected backend storage (not reachable from a browser) and are encoded into 128-d vectors by the engine. The member's consent to face enrollment is recorded with its date. The administrator login uses email and password; there is no multi-factor authentication (out of scope).
 
 ---
@@ -537,7 +537,7 @@ flowchart LR
 | **Authentication** | Laravel Sanctum | Latest | Token-based admin & staff authentication |
 | **Database** | MySQL | v8.0+ | Relational data management system |
 | **AI Vision Language**| Python | v3.10+ | Computer Vision & ML execution |
-| **Face Biometrics** | `face_recognition` / `dlib` | Latest | 128-d vector embedding & face matching |
+| **Face Biometrics** | OpenCV YuNet + SFace | 2023 / 2021 models | 128-d vector embedding & face matching |
 | **Pose Estimation** | MediaPipe Pose | Latest | 33 3D body landmark joint tracking and joint angles for repetition counting |
 | **ML Classification**| Scikit-Learn | Latest | Exercise gesture classifier (`workout_model.pkl`) |
 | **AI Web Bridge** | Flask & Flask-CORS | Latest | Python REST API & MJPEG streaming server |
