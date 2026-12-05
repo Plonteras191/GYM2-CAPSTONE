@@ -125,7 +125,7 @@ class AttendanceReportingTest extends TestCase
         $byHour = collect($dashboard['checkInsByHour'])->pluck('checkIns', 'hour');
         $this->assertSame(2, $byHour['9 AM']);
         $this->assertSame(0, $byHour['6 PM']);
-        $this->assertSame(['9 AM', '9 PM'], [$byHour->keys()->first(), $byHour->keys()->last()]);
+        $this->assertSame(['7 AM', '9 PM'], [$byHour->keys()->first(), $byHour->keys()->last()]);
     }
 
     public function test_member_attendance_returns_full_history_not_only_ten_visits(): void
