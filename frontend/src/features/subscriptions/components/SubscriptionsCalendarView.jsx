@@ -237,7 +237,7 @@ export default function SubscriptionsCalendarView({
           buttonText={{ month: 'Month', list: 'List', today: 'Today' }}
           dayMaxEvents={2}
           displayEventTime={false}
-          moreLinkContent={arg => `+${arg.num} more`}
+          moreLinkContent={arg => (typeof window !== 'undefined' && window.innerWidth < 640 ? `+${arg.num}` : `+${arg.num} more`)}
           headerToolbar={{ left: 'prev,next today', center: 'title', right: 'dayGridMonth,listWeek' }}
           events={allCalendarEvents}
           eventDidMount={info => {

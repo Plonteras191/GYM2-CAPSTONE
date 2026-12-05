@@ -91,8 +91,10 @@ export function CardListLoading({ rows = 3 }) {
 
 /** One card in the mobile list. */
 export function MobileCard({ index = 0, className = '', children }) {
+  // A className with its own padding (p-0, p-3 …) replaces the default p-4.
+  const padding = /(^|\s)p-\d/.test(className) ? '' : 'p-4';
   return (
-    <article className={`rise rounded-xl border border-edge bg-panel p-4 ${className}`} style={{ '--i': Math.min(index, 8) * 0.6 }}>
+    <article className={`rise rounded-xl border border-edge bg-panel ${padding} ${className}`} style={{ '--i': Math.min(index, 8) * 0.6 }}>
       {children}
     </article>
   );

@@ -181,12 +181,12 @@ export default function CameraCapture({
         )}
 
         {!hasExistingEnrollment && (
-          <ol className="flex items-start justify-center gap-2" aria-label="Face photos">
+          <ol className="flex items-start justify-center gap-1 min-[360px]:gap-2" aria-label="Face photos">
             {captureViews.map((view, index) => {
               const done = Boolean(capturedViews[index]);
               const current = !done && index === capturedViews.length;
               return (
-                <li key={view.label} className="flex w-12 flex-col items-center gap-1">
+                <li key={view.label} className="flex min-w-0 max-w-14 flex-1 flex-col items-center gap-1">
                   {done ? (
                     <img src={capturedViews[index]} alt={`${view.label} photo taken`} className="h-9 w-9 rounded-lg border-2 border-positive/50 object-cover" />
                   ) : (
@@ -194,7 +194,7 @@ export default function CameraCapture({
                       {index + 1}
                     </span>
                   )}
-                  <span className={`text-xs ${current ? 'font-medium text-ink' : 'text-muted'}`}>{view.label}</span>
+                  <span className={`whitespace-nowrap text-center text-[11px] min-[360px]:text-xs ${current ? 'font-medium text-ink' : 'text-muted'}`}>{view.label}</span>
                 </li>
               );
             })}

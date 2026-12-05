@@ -27,6 +27,9 @@ const getPageTitle = (path) => {
     }
 };
 
+// Phones have room for about ten letters beside the header buttons.
+const SHORT_TITLES = { 'Member Management': 'Members', 'System Reports': 'Reports' };
+
 export default function Layout() {
   const { isDarkMode, toggleTheme } = useContext(ThemeContext);
   const location = useLocation();
@@ -422,8 +425,9 @@ export default function Layout() {
             </button>
 
             <div className="flex min-w-0 flex-col">
-              <h2 key={location.pathname} className="animate-in fade-in slide-in-from-bottom-2 max-w-[170px] truncate font-display text-xl font-medium leading-tight tracking-[-0.02em] text-ink sm:max-w-xs sm:text-2xl md:max-w-none lg:text-[1.75rem]">
-                {getPageTitle(location.pathname)}
+              <h2 key={location.pathname} className="animate-in fade-in slide-in-from-bottom-2 truncate font-display text-lg font-medium min-[400px]:text-xl leading-tight tracking-[-0.02em] text-ink sm:max-w-xs sm:text-2xl md:max-w-none lg:text-[1.75rem]">
+                <span className="sm:hidden">{SHORT_TITLES[getPageTitle(location.pathname)] || getPageTitle(location.pathname)}</span>
+                <span className="hidden sm:inline">{getPageTitle(location.pathname)}</span>
               </h2>
               <span className="mt-0.5 hidden truncate text-xs font-medium text-muted sm:block">
                 {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })}

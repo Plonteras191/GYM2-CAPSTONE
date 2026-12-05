@@ -234,17 +234,21 @@ export default function MemberTable({
             <NoResults isFiltered={isFiltered} searchTerm={searchTerm} onClear={clearFilters} onAddMember={onAddMember} />
           ) : currentMembers.map((member, i) => (
             <MobileCard key={member.id} index={i} className="p-0">
-              <div className="flex w-full items-start gap-3 rounded-t-xl p-4 text-left">
-                <Avatar size="lg" src={member.profilePicUrl} name={fullName(member)} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-medium text-ink">{fullName(member)}</span>
-                  <span className="mt-0.5 block truncate text-[13px] text-muted">{member.email}</span>
-                  <span className="mt-3 grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-2.5 text-[13px]">
-                    <span><span className="block text-muted">Member ID</span><span className="font-mono text-ink-2">{member.id}</span></span>
-                    <span className="min-w-0"><span className="block text-muted">Phone</span><span className="block whitespace-nowrap tabular-nums text-ink-2">{member.phone || '—'}</span></span>
-                    <span><span className="mb-0.5 block text-muted">Status</span>{getStatusBadge(member.status)}</span>
-                    <span className="min-w-0"><span className="block text-muted">Package</span><span className="block truncate"><PackageName member={member} /></span></span>
+              {/* Photo beside the name; the details below use the card's full width,
+                  so an 11-digit phone number fits even on a narrow phone. */}
+              <div className="w-full rounded-t-xl p-4 text-left">
+                <div className="flex items-center gap-3">
+                  <Avatar size="lg" src={member.profilePicUrl} name={fullName(member)} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-medium text-ink">{fullName(member)}</span>
+                    <span className="mt-0.5 block truncate text-[13px] text-muted">{member.email}</span>
                   </span>
+                </div>
+                <span className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2.5 text-[13px]">
+                  <span className="min-w-0"><span className="block text-muted">Member ID</span><span className="font-mono text-ink-2">{member.id}</span></span>
+                  <span className="min-w-0"><span className="block text-muted">Phone</span><span className="block break-all tabular-nums text-ink-2">{member.phone || '—'}</span></span>
+                  <span className="min-w-0"><span className="mb-0.5 block text-muted">Status</span>{getStatusBadge(member.status)}</span>
+                  <span className="min-w-0"><span className="block text-muted">Package</span><span className="block truncate"><PackageName member={member} /></span></span>
                 </span>
               </div>
               {/* Phone: "Training plan" on its own line above the buttons. Tablet: one row. */}
