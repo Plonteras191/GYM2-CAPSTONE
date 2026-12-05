@@ -45,6 +45,15 @@ class MemberController extends Controller
                 ->first();
 
             $member->setRelation('activeMembership', $activeMembership);
+
+            // With nothing running or paused: when the last subscription ended, so
+            // manual check-in can say "Ended Nov 30" (null = never subscribed).
+            $latest = $member->memberships->sortByDesc('id')->first();
+            $member->setAttribute(
+                'last_subscription_end',
+                !$activeMembership && $latest?->end_date ? Carbon::parse($latest->end_date)->toDateString() : null
+            );
+
             $member->unsetRelation('memberships');
         }
 

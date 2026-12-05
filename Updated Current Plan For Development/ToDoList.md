@@ -1,21 +1,21 @@
 # To-Do List
 
-*(Updated December 4, 2026)*
+*(Updated December 5, 2026. ✅ = done)*
 
 ## Do First
 
-1. Save (commit) all the latest changes of the system in Git.
+1. ✅ Save (commit) all the latest changes of the system in Git. *(Done Dec 5, on the branch `fix/frontend-polish-2026-12-05`.)*
 
 ## Frontend (the pages the owner uses)
 
 1. Open every page and click every button to make sure nothing is broken: Login, Overview, Member Management, Packages, Transactions, Reports, Attendance Monitor, Gesture Monitor, Admin Profile and Notifications.
-2. When a page crashes, show a "Something went wrong" message with a Reload button instead of a blank screen.
-3. In Manual Check-in, show when a member's subscription has ended or is paused, and ask "Check in anyway?" before checking them in.
-4. When registering a member, warn the owner if the phone number is already used by another member.
-5. Turn off the webcam automatically when the owner leaves the page while taking a face photo.
-6. When the login ends, tell the owner "Your login ended. Please log in again." instead of just going back to the login page.
-7. Stop the camera error messages from filling the browser console when the Gesture Engine is turned off.
-8. Remove leftover code that is no longer used (no visible change).
+2. ✅ When a page crashes, show a "Something went wrong" message with a Reload button instead of a blank screen.
+3. ✅ In Manual Check-in, show when a member's subscription has ended or is paused, and ask "Check in anyway?" before checking them in.
+4. ✅ When registering a member, warn the owner if the phone number is already used by another member.
+5. ✅ Turn off the webcam automatically when the owner leaves the page while taking a face photo.
+6. ✅ When the login ends, tell the owner "Your login ended. Please log in again." instead of just going back to the login page.
+7. ✅ Stop the camera error messages from filling the browser console when the Gesture Engine is turned off.
+8. ✅ Remove leftover code that is no longer used (no visible change).
 
 ## Backend (the server and database)
 

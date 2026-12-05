@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FiMail, FiLock, FiEye, FiEyeOff, FiLogIn, FiLoader, FiAlertCircle, FiX } from 'react-icons/fi';
 
 import loginBg from '../assets/Login.jpg';
@@ -18,7 +18,10 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
 
   const [isLoading, setIsLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
+  // Sent back here because the login expired (set in api.js).
+  const [errorMsg, setErrorMsg] = useState(() =>
+    sessionStorage.getItem('login_ended') ? 'Your login ended. Please log in again.' : '');
+  useEffect(() => { sessionStorage.removeItem('login_ended'); }, []);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [recoveryStep, setRecoveryStep] = useState('request');
   const [recoveryPin, setRecoveryPin] = useState('');

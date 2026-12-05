@@ -394,7 +394,6 @@ export default function SubscriptionsCalendarView({
       />
       <CalendarHoverPopover
         data={selectedDay ? null : hoveredDay}
-        onClose={() => setHoveredDay(null)}
         onClick={(date) => {
           setHoveredDay(null);
           openDayDetails(date);

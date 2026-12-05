@@ -64,8 +64,6 @@ export default function Subscriptions() {
     alertDialog, setAlertDialog,
     eventForm, setEventForm,
     coachEvents,
-    recentColors,
-    saveRecentColor,
     formData, setFormData,
     newPlan, setNewPlan,
     loyalDiscount,
@@ -294,7 +292,6 @@ export default function Subscriptions() {
         onClose={() => setIsEventModalOpen(false)}
         eventForm={eventForm}
         setEventForm={setEventForm}
-        recentColors={recentColors}
         eventCategories={eventCategories}
         coachEvents={coachEvents}
         isSaving={isSavingEvent}
@@ -331,7 +328,6 @@ export default function Subscriptions() {
         membersList={membersList}
         subscriptions={subscriptions}
         plans={plans}
-        recentColors={recentColors}
         loyalDiscount={loyalDiscount}
         calculatedPrice={calculatedPrice}
         onClose={() => setIsModalOpen(false)}
@@ -359,8 +355,6 @@ export default function Subscriptions() {
         plan={newPlan}
         setPlan={setNewPlan}
         isSaving={isSaving}
-        recentColors={recentColors}
-        onUseColor={saveRecentColor}
         onSave={handleAddNewPlan}
         onClose={() => setIsAddingPlan(false)}
       />
@@ -371,8 +365,6 @@ export default function Subscriptions() {
         setPlan={setEditingPlan}
         inUseCount={editingPlan ? countSubscriptionsInUse(editingPlan, subscriptions) : 0}
         isSaving={isSaving}
-        recentColors={recentColors}
-        onUseColor={saveRecentColor}
         onSave={async () => { if (await handleSavePlan(editingPlan)) setEditingPlan(null); }}
         onClose={() => setEditingPlan(null)}
       />

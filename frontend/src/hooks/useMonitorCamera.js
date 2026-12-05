@@ -28,6 +28,9 @@ export function poll(task, delay) {
   };
 }
 
+// How often to look for the Gesture Engine again while it is off.
+const ENGINE_OFFLINE_RETRY_MS = 15000;
+
 // The gym's cameras, shown until the engine has sent its own list once.
 const GYM_CAMERAS = {
   source: 'cctv_2',
@@ -83,28 +86,41 @@ export function useMonitorCamera(feed) {
   const containerRef = useRef(null);
   const connectedRef = useRef(false);
   const retryTimer = useRef(null);
+  const engineOfflineRef = useRef(false);
+  const nextOfflineTryRef = useRef(0);
 
   const showAlert = useCallback((title, message, type = 'success') => {
     setAlertDialog({ isOpen: true, title, message, type });
   }, []);
   const closeAlert = () => setAlertDialog((previous) => ({ ...previous, isOpen: false }));
 
-  const reconnect = useCallback(() => {
+  const reloadFeed = useCallback(() => {
     setConnectionState('CONNECTING');
     setStreamUrl(newFeedUrl());
   }, [newFeedUrl]);
+
+  // The Reconnect button: also ask for the camera status at the next tick,
+  // instead of waiting out the 15 s pause used while the engine is off.
+  const reconnect = useCallback(() => {
+    nextOfflineTryRef.current = 0;
+    reloadFeed();
+  }, [reloadFeed]);
 
   const onFeedLoad = () => setConnectionState(connectedRef.current ? 'LIVE' : 'DISCONNECTED');
   const onFeedError = () => {
     setConnectionState('DISCONNECTED');
     clearTimeout(retryTimer.current);
     retryTimer.current = setTimeout(() => {
-      if (navigator.onLine) reconnect();
-    }, 5000);
+      if (navigator.onLine) reloadFeed();
+    }, engineOfflineRef.current ? ENGINE_OFFLINE_RETRY_MS : 5000);
   };
   useEffect(() => () => clearTimeout(retryTimer.current), []);
 
+  // While the engine is off, ask again only every 15 s (each failed request
+  // also adds a browser "Failed to load resource" line that code cannot hide),
+  // and write one note to the console instead of an error every 3 s.
   useEffect(() => poll(async () => {
+    if (engineOfflineRef.current && Date.now() < nextOfflineTryRef.current) return;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 3000);
     try {
@@ -122,14 +138,20 @@ export function useMonitorCamera(feed) {
       setEngineOnline(true);
       setConnectionState(status.connected ? 'LIVE' : 'DISCONNECTED');
       setStatusError(false);
-    } catch (error) {
+      if (engineOfflineRef.current) console.info('Gesture Engine is reachable again.');
+      engineOfflineRef.current = false;
+    } catch {
       connectedRef.current = false;
       setIsConnected(false);
       setEngineOnline(false);
       setFps(null);
       setStatusError(true);
       setConnectionState('DISCONNECTED');
-      console.error('Failed to read camera status:', error);
+      if (!engineOfflineRef.current) {
+        console.info(`Gesture Engine is not reachable at ${AI_BASE}. Is it running? Checking again every ${ENGINE_OFFLINE_RETRY_MS / 1000} seconds.`);
+      }
+      engineOfflineRef.current = true;
+      nextOfflineTryRef.current = Date.now() + ENGINE_OFFLINE_RETRY_MS;
     } finally {
       clearTimeout(timeout);
     }

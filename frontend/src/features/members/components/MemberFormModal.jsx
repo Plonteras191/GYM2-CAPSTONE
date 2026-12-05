@@ -103,7 +103,7 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const cameraStartedAtRef = useRef(0);
-  // Full name the admin was already warned about (pressing Save again saves).
+  // Name and phone the admin was already warned about (pressing Save again saves).
   const sameNameWarnedRef = useRef('');
   const initialSnapshotRef = useRef('');
 
@@ -142,13 +142,33 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
     }
   }, [isOpen, initialData, isEditing]);
 
+  // The webcam is kept here, not only on the <video>, so it can always be
+  // turned off: when the form closes, when the owner leaves the page, or when
+  // the camera answers only after the form is already gone.
+  const cameraStreamRef = useRef(null);
+  const isMountedRef = useRef(false);
+  const releaseCamera = () => {
+    cameraStreamRef.current?.getTracks().forEach(track => track.stop());
+    cameraStreamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+  };
+
   const stopCamera = () => {
-    if (videoRef.current?.srcObject) {
-      videoRef.current.srcObject.getTracks().forEach(t => t.stop());
-      videoRef.current.srcObject = null;
-    }
+    releaseCamera();
     setIsCameraActive(false);
   };
+
+  React.useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      releaseCamera(); // leaving the page while capturing a face
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (!isOpen) releaseCamera(); // the form was closed in any way
+  }, [isOpen]);
 
   const startCamera = async () => {
     if (faceImage === 'existing_data') {
@@ -169,6 +189,13 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
     setIsCameraActive(true);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+      if (!isMountedRef.current) {
+        // The page was left while the browser was still asking for the camera.
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      releaseCamera(); // never leave an earlier stream running
+      cameraStreamRef.current = stream;
       if (videoRef.current) videoRef.current.srcObject = stream;
       cameraStartedAtRef.current = Date.now();
     } catch (error) {
@@ -289,27 +316,38 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
       return;
     }
 
-    // Same full name as an existing member: usually the same person entered
-    // twice (a face check alone misses this when the old photo is poor).
-    if (!isEditing) {
-      const fullName = `${formData.firstName || ''} ${formData.lastName || ''}`.trim().toLowerCase().replace(/\s+/g, ' ');
-      if (fullName && sameNameWarnedRef.current !== fullName) {
-        try {
-          const { data } = await api.get('/members');
-          const sameName = (Array.isArray(data) ? data : data?.data || []).filter(member =>
-            `${member.first_name || ''} ${member.last_name || ''}`.trim().toLowerCase().replace(/\s+/g, ' ') === fullName);
-          if (sameName.length > 0) {
-            sameNameWarnedRef.current = fullName;
-            onShowAlert(
-              'Possible Duplicate Member',
-              `A member named ${formData.firstName} ${formData.lastName} already exists (${sameName.map(m => `#${m.id}`).join(', ')}). If it is the same person, cancel and edit that member instead. If it is a different person, press Save again.`,
-              'error',
-            );
-            return;
-          }
-        } catch {
-          // Could not load members: do not block saving.
+    // Same full name (new members) or same phone number (new or edited) as an
+    // existing member: usually the same person entered twice (a face check
+    // alone misses this when the old photo is poor). Warned once; pressing
+    // Save again saves, since relatives can share a phone.
+    const fullName = isEditing ? '' : `${formData.firstName || ''} ${formData.lastName || ''}`.trim().toLowerCase().replace(/\s+/g, ' ');
+    const phone = String(formData.phone || '').replace(/\D/g, '');
+    const duplicateKey = `${fullName}|${phone}`;
+    if ((fullName || phone) && sameNameWarnedRef.current !== duplicateKey) {
+      try {
+        const { data } = await api.get('/members');
+        const others = (Array.isArray(data) ? data : data?.data || []).filter(member => String(member.id) !== String(formData.id));
+        const nameOf = member => `${member.first_name || ''} ${member.last_name || ''}`.trim();
+        const sameName = fullName ? others.filter(member => nameOf(member).toLowerCase().replace(/\s+/g, ' ') === fullName) : [];
+        const samePhone = phone ? others.filter(member => String(member.phone || '').replace(/\D/g, '') === phone) : [];
+        const problems = [];
+        if (sameName.length > 0) {
+          problems.push(`A member named ${formData.firstName} ${formData.lastName} already exists (${sameName.map(m => `#${m.id}`).join(', ')}).`);
         }
+        if (samePhone.length > 0) {
+          problems.push(`The phone number ${formData.phone} is already used by ${samePhone.map(m => `${nameOf(m)} (#${m.id})`).join(', ')}.`);
+        }
+        if (problems.length > 0) {
+          sameNameWarnedRef.current = duplicateKey;
+          onShowAlert(
+            'Possible Duplicate Member',
+            `${problems.join(' ')} If it is the same person, cancel and edit that member instead. If it is a different person, press Save again.`,
+            'error',
+          );
+          return;
+        }
+      } catch {
+        // Could not load members: do not block saving.
       }
     }
 

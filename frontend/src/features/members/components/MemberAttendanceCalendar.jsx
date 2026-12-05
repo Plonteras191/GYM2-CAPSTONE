@@ -307,7 +307,6 @@ export default function MemberAttendanceCalendar({ attendance = [], memberFirstN
     />
     <CalendarHoverPopover
       data={selectedAttendanceDate ? null : hoveredAttendanceDay}
-      onClose={() => setHoveredAttendanceDay(null)}
       onClick={(date) => {
         setHoveredAttendanceDay(null);
         showAttendanceDay(date);

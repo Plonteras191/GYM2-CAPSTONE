@@ -21,6 +21,10 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
+      // The login page tells the owner why they are back there.
+      if (localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token')) {
+        sessionStorage.setItem('login_ended', '1');
+      }
       localStorage.removeItem('admin_token');
       sessionStorage.removeItem('admin_token');
       localStorage.removeItem('admin_name');

@@ -1,5 +1,6 @@
 import { useState, useContext, useEffect, useRef } from 'react';
 import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import ErrorBoundary from './ui/ErrorBoundary';
 import { createPortal } from 'react-dom';
 import { ThemeContext } from '../context/ThemeContext';
 import { 
@@ -583,7 +584,11 @@ export default function Layout() {
         </header>
 
         <main className="hidden-scrollbar relative w-full min-w-0 flex-1 overflow-y-auto overscroll-y-contain bg-canvas">
-          <Outlet />
+          {/* A crashing page shows "Something went wrong"; the menu keeps working,
+              and opening another page clears the message. */}
+          <ErrorBoundary resetKey={location.pathname}>
+            <Outlet />
+          </ErrorBoundary>
         </main>
 
         {/* GLOBAL LAYOUT CONFIRM LOGOUT MODAL */}

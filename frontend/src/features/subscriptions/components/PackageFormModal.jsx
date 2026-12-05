@@ -24,7 +24,6 @@ export default function PackageFormModal({
   plan,
   setPlan,
   isSaving,
-  onUseColor,
   onSave,
   onClose,
   inUseCount = 0, // subscriptions that still use this package (edit only)
@@ -154,7 +153,7 @@ export default function PackageFormModal({
                     <ShadePicker
                       label="Package shade"
                       value={color}
-                      onChange={shade => { setPlan({ ...plan, color: shade }); onUseColor?.(shade); }}
+                      onChange={shade => setPlan({ ...plan, color: shade })}
                     />
                   </div>
                 </div>

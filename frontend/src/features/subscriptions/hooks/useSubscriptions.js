@@ -7,7 +7,7 @@ import { getPaymentMethodLabel } from '../../../utils/paymentMethod';
 import { getLocalDateString } from '../../../utils/dateFormat';
 import { formatNumber } from '../../../utils/numberFormat';
 import { addDaysToDateString, countSubscriptionsInUse, daysBetweenDateStrings, getLoyaltyPrice, isSubscriptionOfPackage, loyaltyCountOf } from '../pricing';
-import { CALENDAR_SHADES, toBrandColor } from '../../../utils/brandColor';
+import { toBrandColor } from '../../../utils/brandColor';
 import { daysLeftToday, daysPausedSoFar, endDateIfResumedToday } from '../subscriptionPause';
 import { isRunningSubscription } from '../subscriptionStatus';
 
@@ -70,20 +70,6 @@ export function useSubscriptions() {
   const [eventForm, setEventForm] = useState(defaultEventForm);
 
   const [coachEvents, setCoachEvents] = useState([]);
-
-  const [recentColors, setRecentColors] = useState(() => {
-    const saved = localStorage.getItem('recent_colors');
-    return saved ? JSON.parse(saved) : CALENDAR_SHADES;
-  });
-
-  const saveRecentColor = (hex) => {
-    setRecentColors(prev => {
-      const filtered = prev.filter(c => c !== hex);
-      const updated = [hex, ...filtered].slice(0, 5);
-      localStorage.setItem('recent_colors', JSON.stringify(updated));
-      return updated;
-    });
-  };
 
   const refreshCoachCalendar = useCallback(async () => {
     const [eventsResponse, categoriesResponse] = await Promise.all([
@@ -573,7 +559,6 @@ export function useSubscriptions() {
         await api.post('/coach-events', payload);
       }
       await refreshCoachCalendar();
-      saveRecentColor(eventForm.color);
       setIsEventModalOpen(false);
       setAlertDialog({ isOpen: true, title: 'Success', message: `Class or event ${eventForm.id ? 'updated' : 'saved'} successfully.`, type: 'success' });
     } catch (error) {
@@ -726,7 +711,6 @@ export function useSubscriptions() {
     setIsSaving(true);
     try {
       await api.put(`/plans/${plan.id}`, { ...plan, name: plan.name.trim() });
-      saveRecentColor(plan.color || getPackageColor(plan));
       invalidateCache('subscriptions_data');
       await fetchData(false);
       setAlertDialog({ isOpen: true, title: 'Package saved', message: `“${plan.name.trim()}” was updated. Existing subscriptions keep what they already paid.`, type: 'success' });
@@ -749,7 +733,6 @@ export function useSubscriptions() {
     setIsSaving(true);
     try {
       await api.post('/plans', { ...newPlan, name: newPlan.name.trim() });
-      saveRecentColor(newPlan.color || getPackageColor(newPlan));
       setNewPlan(emptyPlan());
       setIsAddingPlan(false);
       invalidateCache('subscriptions_data');
@@ -828,8 +811,6 @@ export function useSubscriptions() {
     alertDialog, setAlertDialog,
     eventForm, setEventForm,
     coachEvents,
-    recentColors,
-    saveRecentColor,
     formData, setFormData,
     newPlan, setNewPlan,
     loyalDiscount,

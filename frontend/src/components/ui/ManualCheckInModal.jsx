@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from 'react';
-import { FiUserCheck, FiX, FiLoader } from 'react-icons/fi';
+import { FiUserCheck, FiX, FiLoader, FiAlertTriangle } from 'react-icons/fi';
 import api from '../../api';
 import useDialogAccessibility from './useDialogAccessibility';
 import Button from './Button';
@@ -12,6 +12,25 @@ const REASONS = [
   'Face not enrolled yet',
   'Other',
 ];
+
+const formatDay = (date) => new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+/**
+ * Whether a member's subscription lets them in today, from the /members list.
+ * null = running; otherwise the short label shown beside the name and the warning.
+ */
+function subscriptionProblem(member) {
+  const current = member.active_membership;
+  if (current && String(current.status).toLowerCase() === 'paused') {
+    return { label: 'Paused', warning: 'Their subscription is paused.' };
+  }
+  if (current) return null;
+  if (member.last_subscription_end) {
+    const day = formatDay(member.last_subscription_end);
+    return { label: `Ended ${day}`, warning: `Their subscription ended on ${day}.` };
+  }
+  return { label: 'No subscription', warning: 'They have no subscription.' };
+}
 
 /**
  * Manual check-in: the fallback for when the camera cannot recognize a member.
@@ -37,16 +56,16 @@ export default function ManualCheckInModal({ isOpen, member = null, onClose, onD
     setReason(REASONS[0]);
     setOtherReason('');
     setError('');
-    if (member) return undefined;
 
+    // Loaded even when the member is already chosen, to know their subscription.
     let isCurrent = true;
     setIsLoadingMembers(true);
     api.get('/members')
       .then(res => {
         if (!isCurrent) return;
-        setMembers(res.data.map(m => ({ id: m.id, name: `${m.first_name} ${m.last_name}`, status: m.status })));
+        setMembers(res.data.map(m => ({ id: m.id, name: `${m.first_name} ${m.last_name}`, status: m.status, problem: subscriptionProblem(m) })));
       })
-      .catch(() => { if (isCurrent) setError('The member list could not be loaded. Check your connection and try again.'); })
+      .catch(() => { if (isCurrent && !member) setError('The member list could not be loaded. Check your connection and try again.'); })
       .finally(() => { if (isCurrent) setIsLoadingMembers(false); });
     return () => { isCurrent = false; };
     // Keyed on the member's id so a parent re-render does not reset the form.
@@ -64,6 +83,8 @@ export default function ManualCheckInModal({ isOpen, member = null, onClose, onD
   if (!isOpen) return null;
 
   const finalReason = reason === 'Other' ? otherReason.trim() : reason;
+  // Ended, paused or no subscription: staff are asked before letting them in.
+  const problem = selected ? members.find(m => m.id === selected.id)?.problem : null;
   const canSave = Boolean(selected) && finalReason.length >= 3 && !isSaving;
 
   const handleSave = async (event) => {
@@ -136,7 +157,9 @@ export default function ManualCheckInModal({ isOpen, member = null, onClose, onD
                     <li key={m.id}>
                       <button type="button" onClick={() => setSelected(m)} className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-medium text-ink transition-colors hover:bg-hover">
                         <span className="truncate">{m.name} <span className="font-mono text-xs font-normal text-muted">#{m.id}</span></span>
-                        {m.status === 'Inactive' && <span className="ml-2 shrink-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Inactive</span>}
+                        {m.problem
+                          ? <span className="ml-2 shrink-0 rounded-full bg-warn-soft px-2 py-0.5 text-[11px] font-semibold text-warn">{m.problem.label}</span>
+                          : m.status === 'Inactive' && <span className="ml-2 shrink-0 text-[10px] font-semibold uppercase tracking-wide text-muted">Inactive</span>}
                       </button>
                     </li>
                   ))}
@@ -145,6 +168,13 @@ export default function ManualCheckInModal({ isOpen, member = null, onClose, onD
             </>
           )}
         </div>
+
+        {problem && (
+          <div role="alert" className="mb-4 flex gap-2.5 rounded-xl border border-warn/40 bg-warn-soft px-3.5 py-3 text-sm text-ink">
+            <FiAlertTriangle size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-warn" />
+            <p><span className="font-semibold">{problem.warning}</span> Ask them to pay or renew before letting them in. Check in anyway?</p>
+          </div>
+        )}
 
         <label className="mb-4 block">
           <span className={labelClass}>Reason</span>
@@ -166,7 +196,7 @@ export default function ManualCheckInModal({ isOpen, member = null, onClose, onD
         <div className="flex justify-end gap-2 border-t border-line px-6 py-4">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button type="submit" disabled={!canSave} icon={isSaving ? <FiLoader className="animate-spin" size={14} /> : null}>
-            {isSaving ? 'Saving...' : 'Check In'}
+            {isSaving ? 'Saving...' : problem ? 'Check In Anyway' : 'Check In'}
           </Button>
         </div>
       </form>

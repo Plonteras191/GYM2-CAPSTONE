@@ -244,7 +244,6 @@ export default function Dashboard() {
     eventCategories,
     eventForm,
     setEventForm,
-    recentColors,
     handleSaveCoachEvent,
     handleUpdateCoachEventCategory,
     handleDeleteCoachEventCategory,
@@ -699,7 +698,6 @@ export default function Dashboard() {
         onClose={() => setIsEventModalOpen(false)}
         eventForm={eventForm}
         setEventForm={setEventForm}
-        recentColors={recentColors}
         eventCategories={eventCategories}
         isSaving={isSavingEvent}
         isSavingCategory={isSavingCategory}
