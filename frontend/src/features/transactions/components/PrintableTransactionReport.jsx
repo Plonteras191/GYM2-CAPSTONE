@@ -2,6 +2,7 @@ import React from 'react';
 import { getPaymentMethodLabel } from '../../../utils/paymentMethod';
 import { getPackageDetails } from '../../../utils/packageDisplay';
 import { formatNumber } from '../../../utils/numberFormat';
+import PrintPortal from '../../../components/ui/PrintPortal';
 
 export default function PrintableTransactionReport({
   filteredTxns,
@@ -16,20 +17,17 @@ export default function PrintableTransactionReport({
   const formatCurrency = amount => `\u20B1 ${formatNumber(amount)}`;
 
   return (
-    <>
+    <PrintPortal>
       <style type="text/css" media="print">
         {`
           @page { size: A4 landscape; margin: 12mm; }
           html, body { background-color: white !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-          body * { visibility: hidden; }
-          #printable-report, #printable-report * { visibility: visible; }
-          #printable-report { position: absolute; left: 0; top: 0; width: 100%; margin: 0; background: white; color: black; }
           #printable-report thead { display: table-header-group; }
           #printable-report tr { break-inside: avoid; }
         `}
       </style>
 
-      <div id="printable-report" className="hidden w-full bg-white font-sans text-black print:block">
+      <div id="printable-report" className="w-full bg-white font-sans text-black">
         <div className="mb-5 flex items-end justify-between border-b-2 border-black pb-3">
           <div>
             <h1 className="text-xl font-black uppercase tracking-wide">Muscle Bros.ph Fitness Gym</h1>
@@ -120,6 +118,6 @@ export default function PrintableTransactionReport({
           </tbody>
         </table>
       </div>
-    </>
+    </PrintPortal>
   );
 }

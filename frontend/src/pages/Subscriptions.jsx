@@ -105,8 +105,13 @@ export default function Subscriptions() {
   // "Ending this week" opens the Renew dialog for that membership. The request is
   // cleared afterwards so Back or a refresh does not open it again.
   const location = useLocation();
+  // The handlers below are new functions on every render, so this effect re-runs often.
+  // Remember which navigation was already handled so it acts once; otherwise each
+  // re-render reopens the modal before the state-clearing navigate lands (endless loop).
+  const handledNavKey = React.useRef(null);
   React.useEffect(() => {
     const { openNewSale, renewMembershipId } = location.state || {};
+    if (handledNavKey.current === location.key) return;
     if (openNewSale) {
       setActiveView('list');
       handleOpenAddModal();
@@ -120,8 +125,9 @@ export default function Subscriptions() {
     } else {
       return;
     }
+    handledNavKey.current = location.key;
     navigate(location.pathname, { replace: true, state: null });
-  }, [location.state, location.pathname, isLoading, subscriptions, navigate, handleOpenRenew, handleOpenAddModal, setActiveView]);
+  }, [location.state, location.key, location.pathname, isLoading, subscriptions, navigate, handleOpenRenew, handleOpenAddModal, setActiveView]);
 
   /* ── Display-only summary ── */
   const daysUntil = (value) => {
@@ -155,7 +161,7 @@ export default function Subscriptions() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveView(id)}
-                className={`press flex min-h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[13px] font-semibold sm:gap-2 sm:px-4 sm:text-sm ${active ? 'bg-panel text-ink shadow-[0_1px_2px_rgb(13_13_13/0.08)]' : 'text-muted hover:text-ink'}`}
+                className={`press flex min-h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-1.5 text-[13px] min-[400px]:px-2.5 font-semibold sm:gap-2 sm:px-4 sm:text-sm ${active ? 'bg-panel text-ink shadow-[0_1px_2px_rgb(13_13_13/0.08)]' : 'text-muted hover:text-ink'}`}
               >
                 <Icon size={15} aria-hidden="true" className={`hidden shrink-0 min-[400px]:block ${active ? 'text-accent' : ''}`} /> {label}
               </button>

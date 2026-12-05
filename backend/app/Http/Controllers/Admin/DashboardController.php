@@ -74,8 +74,8 @@ class DashboardController extends Controller
         // 5. Today's attendance: total, and check-ins per hour of the gym day.
         $todayTimes = Attendance::where('date', Carbon::today()->toDateString())->pluck('time_in');
         $perHour = $todayTimes->countBy(fn ($time) => (int) substr((string) $time, 0, 2));
-        $openHour = (int) substr((string) config('gym.open_time', '09:00'), 0, 2);
-        $closeHour = (int) substr((string) config('gym.close_time', '21:30'), 0, 2);
+        $openHour = (int) substr((string) config('gym.open_time', '07:00'), 0, 2);
+        $closeHour = (int) substr((string) config('gym.close_time', '21:00'), 0, 2);
         $checkInsByHour = [];
         for ($hour = $openHour; $hour <= $closeHour; $hour++) {
             $checkInsByHour[] = [

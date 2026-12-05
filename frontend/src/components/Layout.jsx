@@ -344,7 +344,7 @@ export default function Layout() {
         />
       )}
 
-      <aside className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-line bg-raised shadow-2xl transition-transform duration-300 ease-out-quint lg:static lg:w-64 lg:translate-x-0 lg:shadow-none ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+      <aside className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-line bg-raised transition-transform duration-300 ease-out-quint lg:static lg:w-64 lg:translate-x-0 lg:shadow-none ${isSidebarOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}>
         <div className="flex h-16 flex-shrink-0 items-center justify-between gap-3 border-b border-line px-5 sm:h-20 lg:h-[76px]">
           <div className="flex min-w-0 items-center gap-3">
             <div className="relative flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-full bg-white ring-2 ring-brand-dark ring-offset-2 ring-offset-raised dark:ring-brand-gold">

@@ -857,3 +857,14 @@ main > div {
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07) !important;
 }
 
+
+/* Printed reports (components/ui/PrintPortal.jsx). The report sits outside the
+   app's scrolling box: on screen it is hidden; on paper the app is hidden and
+   only the report prints, across as many sheets as it needs. */
+@media screen {
+  .print-only { display: none !important; }
+}
+@media print {
+  body:has(> .print-only) > #root { display: none !important; }
+  .print-only { display: block; background: white; color: black; }
+}

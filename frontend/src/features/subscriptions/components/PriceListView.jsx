@@ -3,7 +3,7 @@ import { FiTag, FiPlus, FiEdit2, FiTrash2, FiLoader } from 'react-icons/fi';
 import Button from '../../../components/ui/Button';
 import IconButton from '../../../components/ui/IconButton';
 import Badge from '../../../components/ui/Badge';
-import TableShell, { MobileCard } from '../../../components/ui/TableShell';
+import TableShell, { CARD_GRID, MobileCard } from '../../../components/ui/TableShell';
 import { StatStrip, StatCell } from '../../../components/ui/StatStrip';
 import { thClass, tdClass } from '../../../components/ui/field';
 import { formatNumber } from '../../../utils/numberFormat';
@@ -174,7 +174,7 @@ export default function PriceListView({ plans, subscriptions, transactions = [],
               </table>
             </div>
 
-            <div className="space-y-3 p-3 lg:hidden">
+            <div className={`${CARD_GRID} lg:hidden`}>
               {rows.map(({ plan, running, soldToday }, index) => (
                 <MobileCard key={plan.id} index={index}>
                   <div className="flex items-center justify-between gap-3">

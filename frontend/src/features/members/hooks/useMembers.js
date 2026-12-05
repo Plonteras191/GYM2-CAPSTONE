@@ -49,11 +49,16 @@ export function useMembers() {
   }, [loadMembers, getCache]);
 
   const filteredMembers = useMemo(() => {
+    const query = searchTerm.trim().toLowerCase();
+    // A member ID can be typed as "12" or "#12".
+    const idQuery = query.replace(/^#/, '');
     return members.filter(m => {
       const fullName = `${m.firstName || ''} ${m.lastName || ''}`.toLowerCase();
-      const matchesSearch = fullName.includes(searchTerm.toLowerCase()) || 
-                            (m.email && m.email.toLowerCase().includes(searchTerm.toLowerCase())) ||
-                            (m.phone && m.phone.includes(searchTerm));
+      const matchesSearch = fullName.includes(query) ||
+                            (m.email && m.email.toLowerCase().includes(query)) ||
+                            (m.phone && m.phone.includes(query)) ||
+                            (m.address && m.address.toLowerCase().includes(query)) ||
+                            (/^\d+$/.test(idQuery) && String(m.id) === idQuery);
       const matchesStatus = filterStatus === 'All' || m.status === filterStatus;
       return matchesSearch && matchesStatus;
     });

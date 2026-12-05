@@ -126,8 +126,8 @@ class AttendanceService
 
     public function isWithinOperatingHours(Carbon $at): bool
     {
-        $open = $at->copy()->setTimeFromTimeString(config('gym.open_time', '09:00'));
-        $close = $at->copy()->setTimeFromTimeString(config('gym.close_time', '21:30'));
+        $open = $at->copy()->setTimeFromTimeString(config('gym.open_time', '07:00'));
+        $close = $at->copy()->setTimeFromTimeString(config('gym.close_time', '21:00'));
 
         return $at->between($open, $close);
     }

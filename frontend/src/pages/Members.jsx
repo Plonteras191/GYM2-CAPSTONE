@@ -68,11 +68,15 @@ export default function Members() {
 
   // "Register a member" on the Overview opens the form straight away. The request
   // is cleared afterwards so Back or a refresh does not open it again.
+  // handleAddMember is a new function every render; the ref makes each navigation act once
+  // so re-renders cannot reopen the form before the state-clearing navigate lands.
+  const handledNavKey = React.useRef(null);
   React.useEffect(() => {
-    if (!location.state?.openRegister) return;
+    if (!location.state?.openRegister || handledNavKey.current === location.key) return;
+    handledNavKey.current = location.key;
     handleAddMember();
     navigate(location.pathname, { replace: true, state: null });
-  }, [location.state, location.pathname, handleAddMember, navigate]);
+  }, [location.state, location.key, location.pathname, handleAddMember, navigate]);
 
   return (
     <>

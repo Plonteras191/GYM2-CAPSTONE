@@ -31,6 +31,13 @@ export default function TableShell({ title, icon: Icon, count, action, index, cl
 }
 
 /** The filter row above a table. z-20 keeps its dropdowns above the table below. */
+/**
+ * The card list shown instead of a table below desktop width: one card per row
+ * on a phone, two per row on a tablet (768px and up). Anything that is not a
+ * card (loading placeholder, "no results") spans the full width.
+ */
+export const CARD_GRID = 'grid grid-cols-1 gap-3 p-3 md:grid-cols-2 xl:hidden [&>:not(article)]:col-span-full';
+
 export function Toolbar({ index, className = '', children }) {
   return (
     <div

@@ -12,7 +12,7 @@ import Button from '../../../components/ui/Button';
 import Badge from '../../../components/ui/Badge';
 import Avatar from '../../../components/ui/Avatar';
 import IconButton from '../../../components/ui/IconButton';
-import TableShell, { Toolbar, TableLoading, CardListLoading, MobileCard } from '../../../components/ui/TableShell';
+import TableShell, { CARD_GRID, Toolbar, TableLoading, CardListLoading, MobileCard } from '../../../components/ui/TableShell';
 import { thClass, tdClass, fieldClass } from '../../../components/ui/field';
 import StyledSelect from '../../../components/ui/StyledSelect';
 import { DATE_PRESETS } from '../hooks/useTransactions';
@@ -95,7 +95,7 @@ function MemberDetails({ member, snapshot, profilePicSnapshot, emailSnapshot }) 
     </>
   );
   return linked
-    ? <button type="button" onClick={() => navigate('/members', { state: { memberId: member.id } })} className="flex min-w-0 items-center gap-3 rounded-lg text-left">{content}</button>
+    ? <button type="button" onClick={() => navigate('/members', { state: { memberId: member.id } })} className="flex min-w-0 max-w-full items-center gap-3 rounded-lg text-left">{content}</button>
     : <div className="flex min-w-0 items-center gap-3">{content}</div>;
 }
 
@@ -182,7 +182,7 @@ export default function TransactionTable({
             value={filterType}
             onChange={setFilterType}
             options={TYPE_OPTIONS}
-            className="w-full overflow-x-auto sm:w-auto"
+            className="w-full sm:w-auto"
           />
           {/* Date: narrows the list, the CSV export and the printout. */}
           <div className="w-full min-w-0 sm:w-40 sm:flex-auto xl:flex-none">
@@ -194,7 +194,7 @@ export default function TransactionTable({
             <Button variant="outline" onClick={onExportCSV} disabled={isExporting} isLoading={isExporting} icon={<FiDownload size={17} />} className="min-w-0 whitespace-nowrap px-3" title="Download filtered transactions as a spreadsheet">
               {isExporting ? 'Exporting…' : 'Export CSV'}
             </Button>
-            <Button variant="outline" onClick={() => window.print()} icon={<FiPrinter size={17} />} className="min-w-0 whitespace-nowrap px-3">Print All</Button>
+            <Button onClick={() => window.print()} icon={<FiPrinter size={17} />} className="min-w-0 whitespace-nowrap px-3">Print All</Button>
           </div>
         </div>
 
@@ -288,7 +288,7 @@ export default function TransactionTable({
           </table>
         </div>
 
-        <div className="space-y-3 p-3 xl:hidden">
+        <div className={CARD_GRID}>
           {isLoading ? (
             <CardListLoading />
           ) : currentTxns.length === 0 ? (
@@ -303,7 +303,7 @@ export default function TransactionTable({
                     <Avatar src={profilePic ? getMediaUrl(profilePic) : null} name={memberName} fallback={<FiUser size={16} />} />
                     <div className="min-w-0">
                       {txn.member?.id ? (
-                        <button type="button" onClick={() => navigate('/members', { state: { memberId: txn.member.id } })} className="link-draw truncate text-left font-medium text-ink">
+                        <button type="button" onClick={() => navigate('/members', { state: { memberId: txn.member.id } })} className="link-draw block max-w-full truncate text-left font-medium text-ink">
                           {txn.member.first_name} {txn.member.last_name}
                         </button>
                       ) : (

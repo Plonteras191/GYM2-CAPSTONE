@@ -132,10 +132,10 @@ class AttendanceCheckInTest extends TestCase
     public function test_operating_hours_boundaries(): void
     {
         $cases = [
-            '08:59:59' => 'outside_hours',
-            '09:00:00' => 'logged',
-            '21:30:00' => 'logged',
-            '21:30:01' => 'outside_hours',
+            '06:59:59' => 'outside_hours',
+            '07:00:00' => 'logged',
+            '21:00:00' => 'logged',
+            '21:00:01' => 'outside_hours',
         ];
 
         foreach ($cases as $time => $expected) {

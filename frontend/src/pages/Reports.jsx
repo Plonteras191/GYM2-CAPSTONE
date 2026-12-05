@@ -2,10 +2,11 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { FiDownload, FiPrinter, FiRefreshCw, FiFileText, FiCreditCard, FiCheckSquare, FiActivity, FiSearch, FiX, FiCalendar, FiTarget } from 'react-icons/fi';
 import api from '../api';
 import Button from '../components/ui/Button';
+import PrintPortal from '../components/ui/PrintPortal';
 import Badge from '../components/ui/Badge';
 import Avatar from '../components/ui/Avatar';
 import SearchInput from '../components/ui/SearchInput';
-import TableShell, { Toolbar, MobileCard } from '../components/ui/TableShell';
+import TableShell, { CARD_GRID, Toolbar, MobileCard } from '../components/ui/TableShell';
 import { StatStrip, StatCell } from '../components/ui/StatStrip';
 import StyledSelect from '../components/ui/StyledSelect';
 import { fieldClass, thClass, tdClass } from '../components/ui/field';
@@ -229,11 +230,11 @@ export default function Reports() {
         );
       }
       return (
-        <button type="button" onClick={() => cell.id && navigate('/members', { state: { memberId: cell.id } })} className="flex min-w-0 items-center gap-3 rounded-lg text-left">
+        <button type="button" onClick={() => cell.id && navigate('/members', { state: { memberId: cell.id } })} className="flex min-w-0 max-w-full items-center gap-3 rounded-lg text-left">
           <Avatar src={cell.profile_pic ? getMediaUrl(cell.profile_pic) : null} name={cell.name} />
           <div className="min-w-0">
             <span className={`block truncate font-semibold text-ink${cell.id ? ' link-draw' : ''}`}>{cell.name}</span>
-            {cell.email && <span className="mt-0.5 block truncate text-xs text-muted">{cell.email}</span>}
+            {cell.email && <span className="mt-0.5 block truncate text-xs normal-case text-muted">{cell.email}</span>}
           </div>
         </button>
       );
@@ -305,20 +306,19 @@ export default function Reports() {
 
   return (
     <>
+      <PrintPortal>
       <style type="text/css" media="print">
         {`
           @page { size: A4 landscape; margin: 12mm; }
           html, body { background: white !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-          body * { visibility: hidden; }
-          #printable-report, #printable-report * { visibility: visible; }
-          #printable-report { position: fixed; inset: 0; width: 100%; padding: 0; margin: 0; background: white; color: #000000; font-family: 'Arial', sans-serif; }
+          #printable-report { width: 100%; padding: 0; margin: 0; background: white; color: #000000; font-family: 'Arial', sans-serif; }
           #printable-report thead { display: table-header-group; }
           #printable-report tr { break-inside: avoid; }
         `}
       </style>
 
       {/* ── PRINTABLE REPORT (only visible during window.print()) ── */}
-      <div id="printable-report" className="hidden print:block bg-white text-black w-full text-sm">
+      <div id="printable-report" className="bg-white text-black w-full text-sm">
 
         {/* Header / Letterhead */}
         <div style={{ borderBottom: '2px solid #000000', paddingBottom: '8px', marginBottom: '12px' }}>
@@ -419,6 +419,7 @@ export default function Reports() {
         </table>
 
       </div>
+      </PrintPortal>
 
       {/* Regular UI (hidden during print) */}
       <div className="mx-auto max-w-7xl space-y-5 p-6 lg:space-y-6">
@@ -481,7 +482,7 @@ export default function Reports() {
                     {isExporting ? 'Exporting…' : 'Export CSV'}
                   </Button>
                   <Button onClick={handlePrint} icon={<FiPrinter size={16} />} className="min-w-0 whitespace-nowrap">
-                    Print report
+                    Print All
                   </Button>
                 </div>
               </div>
@@ -557,10 +558,10 @@ export default function Reports() {
                 </tbody>
               </table>
             </div>
-            <div className="space-y-3 p-3 xl:hidden">
+            <div className={CARD_GRID}>
               {pageRows.map((row, rowIndex) => (
                 <MobileCard key={rowIndex} index={rowIndex}>
-                  <dl className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+                  <dl className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
                     {getDisplayRow(row).map((values, cellIndex) => {
                       const column = reportDisplayColumns[cellIndex];
                       const isStatus = column.toLowerCase().includes('status');

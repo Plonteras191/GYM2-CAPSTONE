@@ -4,7 +4,7 @@ import { FiCalendar, FiSearch, FiX, FiAlertCircle, FiChevronRight } from 'react-
 import api from '../api';
 import { useDataCache } from '../context/DataCacheContext';
 import { StatStrip, StatCell } from '../components/ui/StatStrip';
-import TableShell, { Toolbar, TableLoading, CardListLoading, MobileCard } from '../components/ui/TableShell';
+import TableShell, { CARD_GRID, Toolbar, TableLoading, CardListLoading, MobileCard } from '../components/ui/TableShell';
 import { fieldClass, thClass, tdClass } from '../components/ui/field';
 import SearchInput from '../components/ui/SearchInput';
 import SegmentedFilter from '../components/ui/SegmentedFilter';
@@ -218,7 +218,7 @@ export default function AttendanceTracker() {
           </div>
         </div>
         <div className="-mx-1 overflow-x-auto px-1 pb-0.5">
-          <SegmentedFilter label="Filter subscribers" value={filter} onChange={setFilter} className="min-w-max" options={filterOptions} />
+          <SegmentedFilter label="Filter subscribers" value={filter} onChange={setFilter} className="w-full sm:w-auto sm:min-w-max" options={filterOptions} />
         </div>
       </Toolbar>
 
@@ -291,7 +291,7 @@ export default function AttendanceTracker() {
           </table>
         </div>
 
-        <div className="space-y-3 p-3 xl:hidden">
+        <div className={CARD_GRID}>
           {isLoading ? <CardListLoading /> : pageRows.length === 0 ? noResults : pageRows.map((row, i) => (
             <MobileCard key={row.member.id} index={i}>
               <button type="button" onClick={() => setSelectedId(row.member.id)} className="block w-full text-left normal-case" aria-label={`Open attendance of ${row.member.name}`}>

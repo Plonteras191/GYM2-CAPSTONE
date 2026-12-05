@@ -5,7 +5,7 @@ import SearchInput from '../../../components/ui/SearchInput';
 import Button from '../../../components/ui/Button';
 import Badge from '../../../components/ui/Badge';
 import Avatar from '../../../components/ui/Avatar';
-import TableShell, { Toolbar, TableLoading, CardListLoading, MobileCard } from '../../../components/ui/TableShell';
+import TableShell, { CARD_GRID, Toolbar, TableLoading, CardListLoading, MobileCard } from '../../../components/ui/TableShell';
 import { StatStrip, StatCell } from '../../../components/ui/StatStrip';
 import { thClass, tdClass } from '../../../components/ui/field';
 import { getMediaUrl } from '../../../utils/mediaUrl';
@@ -93,15 +93,15 @@ export default function WalkInsView({ transactions, isLoading, onAdd }) {
         <StatCell label="Walk-ins, all time" hint="Completed walk-in payments" tone="slate" isLoading={isLoading} value={walkIns.length} className="min-[360px]:col-span-2 lg:col-span-1" />
       </StatStrip>
 
-      <Toolbar index={2} className="lg:flex-row lg:items-center">
+      <Toolbar index={2} className="md:flex-row md:items-center">
         <SearchInput
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           onClear={clear}
           placeholder="Search ID, name or package"
-          containerClassName="relative w-full min-w-0 lg:flex-1"
+          containerClassName="relative w-full min-w-0 md:flex-1"
         />
-        <Button onClick={onAdd} icon={<FiPlus size={18} strokeWidth={2.5} />} className="w-full shrink-0 whitespace-nowrap lg:w-auto">
+        <Button onClick={onAdd} icon={<FiPlus size={18} strokeWidth={2.5} />} className="w-full shrink-0 whitespace-nowrap md:w-auto">
           Record walk-in
         </Button>
       </Toolbar>
@@ -158,7 +158,7 @@ export default function WalkInsView({ transactions, isLoading, onAdd }) {
           </table>
         </div>
 
-        <div className="space-y-3 p-3 xl:hidden">
+        <div className={CARD_GRID}>
           {isLoading ? (
             <CardListLoading />
           ) : pageRows.length === 0 ? (

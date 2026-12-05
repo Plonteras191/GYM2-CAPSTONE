@@ -7,7 +7,7 @@ import Button from '../../../components/ui/Button';
 import Badge from '../../../components/ui/Badge';
 import Avatar from '../../../components/ui/Avatar';
 import IconButton from '../../../components/ui/IconButton';
-import TableShell, { Toolbar, TableLoading, CardListLoading, MobileCard } from '../../../components/ui/TableShell';
+import TableShell, { CARD_GRID, Toolbar, TableLoading, CardListLoading, MobileCard } from '../../../components/ui/TableShell';
 import { thClass, tdClass } from '../../../components/ui/field';
 
 const getStatusBadge = (status) => {
@@ -123,36 +123,41 @@ export default function MemberTable({
   const clearFilters = () => { setSearchTerm(''); setFilterStatus('All'); };
 
   // Clicks on the action buttons must not also open the profile.
-  const rowActions = (member, withLabels = false) => (
-    <div className="inline-flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-      <IconButton tone="info" label={`View ${fullName(member)}`} icon={<FiEye size={15} />} onClick={() => onViewProfile(member)}>{withLabels && 'View'}</IconButton>
-      <IconButton tone="warn" label={`Edit ${fullName(member)}`} icon={<FiEdit2 size={15} />} onClick={() => onEditMember(member)} disabled={deletingId === member.id}>{withLabels && 'Edit'}</IconButton>
-      <IconButton tone="danger" label={`Delete ${fullName(member)}`} icon={deletingId === member.id ? <FiLoader size={15} className="animate-spin" /> : <FiTrash2 size={15} />} onClick={() => onDeleteMember(member.id)} disabled={deletingId === member.id}>{withLabels && 'Delete'}</IconButton>
-    </div>
-  );
+  // With labels (the cards), the three buttons share the card's width on a phone
+  // instead of running past its edge; from tablet width they sit in one row.
+  const rowActions = (member, withLabels = false) => {
+    const buttonClass = withLabels ? 'w-full sm:w-auto' : '';
+    return (
+      <div className={withLabels ? 'grid w-full grid-cols-3 gap-2 sm:inline-flex sm:w-auto sm:items-center sm:gap-1.5' : 'inline-flex items-center gap-1.5'} onClick={(e) => e.stopPropagation()}>
+        <IconButton tone="info" className={buttonClass} label={`View ${fullName(member)}`} icon={<FiEye size={15} />} onClick={() => onViewProfile(member)}>{withLabels && 'View'}</IconButton>
+        <IconButton tone="warn" className={buttonClass} label={`Edit ${fullName(member)}`} icon={<FiEdit2 size={15} />} onClick={() => onEditMember(member)} disabled={deletingId === member.id}>{withLabels && 'Edit'}</IconButton>
+        <IconButton tone="danger" className={buttonClass} label={`Delete ${fullName(member)}`} icon={deletingId === member.id ? <FiLoader size={15} className="animate-spin" /> : <FiTrash2 size={15} />} onClick={() => onDeleteMember(member.id)} disabled={deletingId === member.id}>{withLabels && 'Delete'}</IconButton>
+      </div>
+    );
+  };
 
   return (
     <div className="mx-auto max-w-7xl space-y-5 p-6 lg:space-y-6">
-      <Toolbar index={0} className="lg:flex-row lg:items-center">
+      <Toolbar index={0} className="md:flex-row md:flex-wrap md:items-center lg:flex-nowrap">
         <SearchInput
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           onClear={() => setSearchTerm('')}
-          placeholder="Search by name, email or phone"
-          containerClassName="relative min-w-0 flex-1"
+          placeholder="Search by name, ID, email, phone or address"
+          containerClassName="relative min-w-0 flex-1 md:basis-full lg:basis-0"
         />
         <SegmentedFilter
           label="Filter members by status"
           value={filterStatus}
           onChange={setFilterStatus}
-          className="w-full lg:w-auto"
+          className="w-full md:w-auto md:flex-1 lg:flex-none"
           options={[
             { value: 'All', label: 'All', count: counts.All },
             { value: 'Active', label: 'Active', count: counts.Active, dot: 'bg-positive' },
             { value: 'Inactive', label: 'Inactive', count: counts.Inactive, dot: 'bg-line-strong' },
           ]}
         />
-        <Button onClick={onAddMember} icon={<FiUserPlus size={18} />} className="w-full whitespace-nowrap lg:w-auto">
+        <Button onClick={onAddMember} icon={<FiUserPlus size={18} />} className="w-full whitespace-nowrap md:w-auto">
           Register a member
         </Button>
       </Toolbar>
@@ -222,7 +227,7 @@ export default function MemberTable({
         </div>
 
         {/* Tablet and phone: cards; the profile opens from the View action */}
-        <div className="space-y-3 p-3 xl:hidden">
+        <div className={CARD_GRID}>
           {isLoading ? (
             <CardListLoading />
           ) : currentMembers.length === 0 ? (
@@ -242,14 +247,15 @@ export default function MemberTable({
                   </span>
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-3">
+              {/* Phone: "Training plan" on its own line above the buttons. Tablet: one row. */}
+              <div className="flex flex-col items-stretch gap-3 border-t border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                 {hasCoachPackage(member) && onOpenTrainingPlan
                   ? (
-                    <button type="button" onClick={() => onOpenTrainingPlan(member)} className="link-draw inline-flex items-center gap-1 text-[13px] font-medium text-ink-2 hover:text-ink">
+                    <button type="button" onClick={() => onOpenTrainingPlan(member)} className="link-draw inline-flex items-center gap-1 self-start text-[13px] font-medium text-ink-2 hover:text-ink sm:self-auto">
                       Training plan <FiArrowRight size={13} aria-hidden="true" />
                     </button>
                   )
-                  : <span />}
+                  : <span className="hidden sm:block" />}
                 {rowActions(member, true)}
               </div>
             </MobileCard>

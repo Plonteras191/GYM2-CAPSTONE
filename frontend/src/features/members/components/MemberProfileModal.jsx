@@ -11,6 +11,7 @@ import ManualCheckInModal from '../../../components/ui/ManualCheckInModal';
 import ExerciseThumb from './ExerciseThumb';
 import useUnsavedChangesGuard from '../../../components/ui/useUnsavedChangesGuard.jsx';
 import { getBmiInfo } from '../../../utils/bmi';
+import { isAfterClosing } from '../../../utils/gymHours';
 
 const getTaskStatus = (log) => {
   if (!log.exercise.startsWith('ASSIGNED: ')) return 'VERIFIED';
@@ -19,9 +20,8 @@ const getTaskStatus = (log) => {
   if (logDay < today) return 'MISSED';
   if (logDay > today) return 'SCHEDULED';
   if (logDay.getTime() === today.getTime()) {
-    const now = new Date();
-    if (now.getHours() > 21 || (now.getHours() === 21 && now.getMinutes() >= 30)) return 'MISSED';
-    return 'PENDING';
+    // Today's task is missed once the gym has closed.
+    return isAfterClosing() ? 'MISSED' : 'PENDING';
   }
   return 'PENDING';
 };

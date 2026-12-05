@@ -1,12 +1,13 @@
 import { parseDay } from '../../utils/dateFormat';
+import { GYM_HOURS } from '../../utils/gymHours';
 
 /**
  * What a receipt says. It is read from what was saved with the payment, so
  * printing the same receipt again later always gives the same receipt.
  */
 
-/** Opening hours printed on receipts (the backend default is in config/gym.php). */
-export const GYM_HOURS = '9:00 AM - 9:30 PM';
+/** Opening hours printed on receipts (set in utils/gymHours.js). */
+export { GYM_HOURS };
 
 const formatDay = (date) => date.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
 

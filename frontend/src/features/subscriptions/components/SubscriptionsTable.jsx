@@ -8,7 +8,7 @@ import Button from '../../../components/ui/Button';
 import Badge from '../../../components/ui/Badge';
 import Avatar from '../../../components/ui/Avatar';
 import MoreMenu from '../../../components/ui/MoreMenu';
-import TableShell, { Toolbar, TableLoading, CardListLoading, MobileCard } from '../../../components/ui/TableShell';
+import TableShell, { CARD_GRID, Toolbar, TableLoading, CardListLoading, MobileCard } from '../../../components/ui/TableShell';
 import { fieldClass, thClass, tdClass } from '../../../components/ui/field';
 import { getPackageFilterGroups, getSubscriptionFilterGroup } from '../packageCategories';
 import { getPackageCategoryLabel } from '../packageCategories';
@@ -306,7 +306,7 @@ export default function SubscriptionsTable({
   );
 
   const memberCell = (sub, size = 'md') => (
-    <button type="button" onClick={() => sub.member && navigate('/members', { state: { memberId: sub.member.id } })} className="flex min-w-0 items-center gap-3 rounded-lg text-left">
+    <button type="button" onClick={() => sub.member && navigate('/members', { state: { memberId: sub.member.id } })} className="flex min-w-0 max-w-full items-center gap-3 rounded-lg text-left">
       <Avatar size={size} src={(sub.member?.profile_pic || sub.member_profile_pic_snapshot) ? getMediaUrl(sub.member?.profile_pic || sub.member_profile_pic_snapshot) : null} name={memberNameOf(sub)} />
       <div className="min-w-0">
         <span className={`block truncate text-[15px] font-medium text-ink${sub.member ? ' link-draw' : ''}`}>{memberNameOf(sub)}</span>
@@ -339,28 +339,28 @@ export default function SubscriptionsTable({
 
   return (
     <div className="space-y-5 lg:space-y-6">
-      <Toolbar index={2} className="lg:flex-row lg:items-center">
+      <Toolbar index={2} className="md:flex-row md:flex-wrap md:items-center lg:flex-nowrap">
         <SearchInput
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           onClear={() => setSearchTerm('')}
           placeholder="Search by member name or ID"
-          containerClassName="relative w-full min-w-0 lg:flex-1"
+          containerClassName="relative w-full min-w-0 md:basis-full lg:basis-0 lg:flex-1"
         />
         <SegmentedFilter
           label="Filter subscriptions by status"
           value={filterStatus}
           onChange={setFilterStatus}
-          className="w-full lg:w-auto"
+          className="w-full md:w-auto md:flex-1 lg:flex-none"
           options={statusOptions}
         />
-        <div className="w-full min-w-0 lg:w-48">
+        <div className="w-full min-w-0 md:w-44 lg:w-48">
           <StyledSelect value={filterPlan} onChange={(e) => setFilterPlan(e.target.value)} aria-label="Filter subscriptions by package" className={fieldClass}>
             <option value="All">All packages</option>
             {packageGroups.map(group => <option key={group} value={group}>{group}</option>)}
           </StyledSelect>
         </div>
-        <Button onClick={onAddSubscription} icon={<FiPlus size={18} strokeWidth={2.5} />} className="w-full shrink-0 whitespace-nowrap lg:w-auto">
+        <Button onClick={onAddSubscription} icon={<FiPlus size={18} strokeWidth={2.5} />} className="w-full shrink-0 whitespace-nowrap md:w-auto">
           New sale
         </Button>
       </Toolbar>
@@ -429,7 +429,7 @@ export default function SubscriptionsTable({
           </table>
         </div>
 
-        <div className="space-y-3 p-3 xl:hidden">
+        <div className={CARD_GRID}>
           {isLoading ? (
             <CardListLoading />
           ) : pageGroups.length === 0 ? (
