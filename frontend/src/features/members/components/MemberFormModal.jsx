@@ -88,7 +88,7 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
   // Head turn of each accepted photo (from the quality check), same order.
   const [capturedFaceTurns, setCapturedFaceTurns] = useState([]);
   // Quality check of the photo being taken: { status: 'idle' | 'checking' |
-  // 'failed' | 'offline', messages: [] }.
+  // 'failed' | 'warning' | 'offline', messages: [] }.
   const [faceCheck, setFaceCheck] = useState({ status: 'idle', messages: [] });
   // Existing members whose face looks like the new photos: { status: 'idle' |
   // 'checking' | 'done' | 'offline', matches: [], confirmed: bool }.
@@ -204,9 +204,9 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
     }
   };
 
-  // Take the next face photo and keep it only if it passes the quality check
-  // (one face, big enough, bright, sharp, right head angle). A failed photo
-  // is discarded and the camera stays open with the reason shown.
+  // Take the next face photo. Only a photo with no face (or several faces)
+  // is discarded, with the camera kept open and the reason shown. Other
+  // quality problems (light, blur, distance, head angle) are only warnings.
   const captureFace = async () => {
     if (!videoRef.current || !canvasRef.current || faceCheck.status === 'checking') return;
     const view = FACE_CAPTURE_VIEWS[capturedFaceViews.length];
@@ -236,7 +236,7 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
     const oppositeTurn = oppositeIndex >= 0 ? capturedFaceTurns[oppositeIndex] ?? null : null;
     const result = await checkFacePhoto(photo, view.label, oppositeTurn);
 
-    if (!result.ok) {
+    if (result.blocked) {
       setFaceCheck({ status: 'failed', messages: result.messages });
       return; // camera stays open for another try
     }
@@ -252,9 +252,14 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
     }
     setCapturedFaceViews(views => [...views, photo]);
     setCapturedFaceTurns(turns => [...turns, result.turn]);
-    setFaceCheck(result.offline
-      ? { status: 'offline', messages: ['AI engine offline: only brightness and sharpness were checked.'] }
-      : { status: 'idle', messages: [] });
+    // Problems other than a missing face no longer reject the photo: it is
+    // kept and the problems are shown as a warning.
+    const offlineNote = result.offline ? ['AI engine offline: only brightness and sharpness were checked.'] : [];
+    setFaceCheck(result.messages.length
+      ? { status: 'warning', messages: [...result.messages, ...offlineNote] }
+      : result.offline
+        ? { status: 'offline', messages: offlineNote }
+        : { status: 'idle', messages: [] });
     stopCamera();
   };
 

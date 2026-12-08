@@ -127,7 +127,7 @@ export default function CameraCapture({
             className={`flex w-full max-w-xs items-start gap-2 rounded-lg border px-3 py-2 text-left text-[13px] leading-snug ${
               checkStatus === 'failed'
                 ? 'border-negative/40 bg-negative-soft text-negative'
-                : checkStatus === 'offline'
+                : checkStatus === 'offline' || checkStatus === 'warning'
                   ? 'border-warn/40 bg-warn-soft text-warn'
                   : 'border-line bg-field text-ink-2'
             }`}
@@ -137,7 +137,8 @@ export default function CameraCapture({
               : <FiAlertCircle size={15} className="mt-0.5 shrink-0" />}
             <div>
               {checkStatus === 'failed' && <p className="font-medium">Photo not accepted. Try again:</p>}
-              <ul className={checkStatus === 'failed' ? 'mt-0.5 list-disc pl-4' : ''}>
+              {checkStatus === 'warning' && <p className="font-medium">Photo kept. Start over if you want a better one:</p>}
+              <ul className={checkStatus === 'failed' || checkStatus === 'warning' ? 'mt-0.5 list-disc pl-4' : ''}>
                 {checkMessages.map(message => <li key={message}>{message}</li>)}
               </ul>
             </div>
