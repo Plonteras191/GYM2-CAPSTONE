@@ -62,8 +62,8 @@ The cases cover all requested pages and their implemented controls, including su
 | Steps | 1. Open Member Registration and verify the member count/table columns and loading/empty state.<br>2. Search by name, ID, email, phone, or address; clear the search; filter All, Active, and Inactive; move between pages.<br>3. Click Add Member and enter required identity/contact/address/status/package/date/height/weight values.<br>4. Upload a profile image, crop it, adjust its scale, or cancel the crop.<br>5. Start camera capture and capture Front, Left side, and Right side face views; test camera permission failure and incomplete capture validation.<br>6. Save and verify calculated BMI and member status/package display.<br>7. Edit the member and save; open the profile; cancel an edit with unsaved changes.<br>8. Review profile tabs for attendance calendar/list, workout logs, workout plan, and coach notes; expand dates, paginate workouts, select calendar days, and save notes/routine changes.<br>9. Use exercise search, body-part filter, exercise pagination, exercise media, weekday selection, sets/repetitions, and save the weekly routine.<br>10. Open a member with an active subscription and verify the coach warning showing the remaining subscription duration before assigning redundant services.<br>11. Delete a member with subscriptions, payments, attendance, and workout history; confirm the deletion and inspect the member directory, profile, Packages, Transactions, and Reports. Cancel a second deletion. |
 | Input Data | Complete and incomplete member data; duplicate contact data; height/weight; profile image; three face views; workout plan and coach note; member with dependent records |
 | Expected Result | Search, filters, clear, pagination, add/edit/delete, confirmation, cancellation, validation, camera capture, image crop, BMI, profile tabs, attendance calendar, workout pagination, notes, exercise filters/media, routine editing, and saving work correctly. Active-subscription warnings identify remaining duration. Invalid or incomplete data creates no partial record. Deleting a member either removes all dependent records through the approved cascade or explicitly archives/reassigns them; no orphaned subscription, payment, attendance, workout, or report record remains. |
-| Actual Result | Member table controls, registration/edit forms, face capture, profile image crop, BMI, profile activity tabs, workout plan tools, coach notes, validation, confirmation, and deletion controls worked correctly. The active-subscription warning and safe dependent-record cleanup still require verification/fix: the current issue allows Jane Rivera's subscription and payment/report history to remain after member deletion. |
-| Status | Failed |
+| Actual Result | Run on December 3, 2026 in Chromium (Playwright) on a copy of the local database. Search by name, email, phone, member ID and address, the All/Active/Inactive filters and pagination worked (search by ID and address was added on this date). An empty form and a form without the 4 face views were refused and saved nothing. Editing a member saved the new weight and the profile showed the correct BMI (70 kg, 165 cm = 25.7). A profile photo was uploaded, zoomed and saved as a 150 x 150 crop. The Workout Logs, Attendance Calendar and Training plan tabs opened and a coach note was saved. A second sale for a member with a running subscription showed "already has a Monthly subscription until Jan 2, 2027, 30 days left". Deleting a member with a subscription, a payment and a check-in removed the member, cancelled the running subscription, kept the payment and the check-in under the member name in Transactions and Reports, and removed the workout records; nothing was left listed as active. Not run: step 5, the live capture of the 4 face views, which needs a person in front of a camera. |
+| Status | Partly passed (face capture still to run) |
 | Postconditions | Valid members retain complete linked profiles and biometric data. A deleted member must not leave orphaned subscription, payment, attendance, workout, or report records, and active-subscription warnings must be visible before redundant assignment. |
 
 > **Re-run needed (November 17, 2026):** the Packages screens changed after this case was last run. Buttons are now "Subscribe a member" and "Renew", "Manage packages" became the **Price list** tab, and there is a training-plan shortcut and a package delete guard. Update the steps below and run them again before recording a new result; the Actual Result and Status of SBT-004 refer to the old screens.
@@ -94,8 +94,8 @@ The cases cover all requested pages and their implemented controls, including su
 | Steps | 1. Open Transactions and verify the Total income and Payments statistics.<br>2. Search by transaction/member/package; clear the search; filter All, Subscriptions and Walk-ins; paginate results.<br>3. Add a member transaction by selecting member, package, payment method, amount, date, and status; save and cancel an unsaved form.<br>4. Add a walk-in transaction without a member and verify the association is empty.<br>5. Open a member link from the table and return.<br>6. Verify no row offers Refund, Edit or Delete.<br>7. Print an individual receipt, print the filtered report, and export the filtered transactions as CSV.<br>8. Test no matching results and export/print with the current filters. |
 | Input Data | Member and walk-in transactions, packages, payment methods, amounts, statuses, search/filter values |
 | Expected Result | Statistics reflect stored rows, forms validate and save correct values, walk-ins have no incorrect member, no payment can be refunded, edited or deleted, receipts and filtered reports print correctly, CSV is downloaded with correct columns/escaping, and empty states are clear. |
-| Actual Result | Not yet run on this version. The previous run (Passed) tested the Refund action, which was removed on November 25, 2026. |
-| Status | Re-run needed |
+| Actual Result | Run on December 3, 2026 in Chromium (Playwright) on a copy of the local database. Total income and Payments matched the stored rows. Search by ID and by name, the no-match message, and the All/Subscriptions/Walk-ins filters worked. A walk-in recorded without a member saved with no member and raised the totals by 50; voiding it with a reason marked it Voided, removed its Void button, and brought the totals back; a second void was refused ("This payment is already voided."). No row offered Refund, Edit or Delete. The receipt window showed the payment (and "VOIDED: NOT A VALID RECEIPT" for a voided one), Print All opened printing, and the CSV had one row per payment with the expected columns. |
+| Status | Passed |
 | Postconditions | The transaction history is unchanged by viewing or printing and remains consistent with Overview and Reports. |
 
 ### SBT-006 — Reports
@@ -199,8 +199,8 @@ The cases cover all requested pages and their implemented controls, including su
 | Steps | 1. On Packages > Subscriptions, press Pause on the running subscription; check the dialog shows the days left; confirm.<br>2. Verify the row shows the Paused badge and "N days kept", the Paused filter count increases, and only Resume and Delete are offered.<br>3. Try a New Sale and a Renew for the same member and verify both are refused ("Resume it first").<br>4. On a later day, press Resume; verify the dialog shows the days paused and the new end date; confirm.<br>5. Verify the end date moved later by the days paused and the status is Active again.<br>6. Try to pause an expired or not-yet-started subscription and verify it is refused. |
 | Input Data | Running subscription, expired subscription, member with a paused subscription |
 | Expected Result | Pausing keeps the days left; resuming adds the paused days to the end date; while paused, New Sale and Renew are refused, the member is not set Inactive and gets no camera workout tasks; check-ins show "Paused". |
-| Actual Result | Not yet run on this version. (Automated backend tests `MembershipPauseTest` pass.) |
-| Status | Not yet run |
+| Actual Result | Run on December 3, 2026 in Chromium (Playwright) on a copy of the local database. Pause showed "The 30 days left are kept"; the row then showed Paused, "30 days kept", only Resume and More (Delete), and the Paused filter went from 0 to 1. New Sale for the member was blocked ("already has a paused Monthly subscription ... press Resume") and Renew was refused ("Resume it first"). With the pause start moved 3 days back to stand for a later day, Resume showed "paused 3 days, so it will end on Jan 5, 2027"; the end date moved from Jan 2 to Jan 5 and the status was Active again. Pausing a subscription that had not started or had already ended was not offered and was refused ("Only a subscription that is running today can be paused."). |
+| Status | Passed |
 | Postconditions | Each pause is kept in `membership_pauses`; the subscription's end date includes the paused days. |
 
 ### SBT-013 — Attendance Page
@@ -214,8 +214,8 @@ The cases cover all requested pages and their implemented controls, including su
 | Steps | 1. Open Attendance from the sidebar; verify the cards (checked in today, visits this week, not seen in 7+ days, paused).<br>2. Verify each row: subscription status and days left/kept, this week's Mon to Sun boxes, last visit (red after 7 days), visits this month, and coach-plan progress for With Coach members.<br>3. Search by name and ID; filter All, Active, Not seen 7+ days, Paused and Expired; change the sort.<br>4. Click the "Not seen in 7+ days" card and verify the list is filtered.<br>5. Open a member; check the Attendance Calendar, Check-ins and Coach plan tabs.<br>6. During gym hours, make a manual check-in from the window and verify the row and the "Checked in today" card update.<br>7. Use Profile and Training plan to open the member's profile. |
 | Input Data | Subscribers, check-ins, training tasks, search and filter values |
 | Expected Result | The page shows the same visits, subscriptions and tasks as the member profiles; walk-in and daily passes are not listed; the window and its tabs match the profile's data. |
-| Actual Result | Not yet run on this version. (Automated backend tests `AttendanceTrackerTest` pass.) |
-| Status | Not yet run |
+| Actual Result | Run on December 3, 2026 in Chromium (Playwright) on a copy of the local database. The four cards (checked in today, visits this week, not seen in 7+ days, paused) matched the API. Rows showed status, days left or kept, the week boxes, last visit, visits this month and coach-plan progress. Search by name and by member ID, the Active/Paused/Expired/All filters, the sort and the "Not seen in 7+ days" card worked. The member window showed the Attendance Calendar and Check-ins tabs, and a Coach plan tab for a With Coach member. A manual check-in from the window was saved as Manual with its reason, the "Checked in today" card went from 1 to 2, the row showed today as the last visit, and a second check-in the same day was refused. |
+| Status | Passed |
 | Postconditions | No data is changed except by a manual check-in. |
 
 ## 4. Integration Test Cases
@@ -249,8 +249,8 @@ The cases cover all requested pages and their implemented controls, including su
 | Components | Members page/table/forms/profile modal ↔ member APIs ↔ face enrollment/image upload ↔ members, memberships, transactions, attendance, workout, plan, and localStorage records |
 | Inputs and checks | Search/status filters/pagination; member CRUD; multipart profile image; three-view face capture; BMI; profile logs; attendance calendar; workouts/plan/routine/notes/exercise catalog; active-subscription warning; dependent-record deletion |
 | Expected Result | Every form/table/modal action uses the correct API or local key, IDs remain linked, validation prevents partial data, and deleting a member applies the approved cascade/archive policy to subscriptions, payments, attendance, workouts, and reports without orphaned records. |
-| Actual Result | Member CRUD, biometric/media upload, profile data, activity logs, coach plan, notes, exercise catalog, and local persistence integrated correctly. The deletion integration issue remains: dependent subscription/payment/report records can remain after member deletion. |
-| Status | Failed |
+| Actual Result | Run on December 3, 2026 in Chromium (Playwright) on a copy of the local database. Member search, filters, edit, BMI, profile photo upload and crop, profile tabs and coach notes reached the API and the database. Deleting a member applied the archive policy: the member row was removed, the running subscription was set to Cancelled with no member, the payment (TXN-011) and the check-in were kept with the member name snapshot and still appeared in Transactions and Reports, the workout logs and plan items were removed, and the member no longer appeared on Packages or the Attendance page. Not run: the upload of live-captured face views, which needs a camera. |
+| Status | Partly passed (face upload still to run) |
 | Postconditions | Member identity and biometric references remain linked while active; after deletion, no dependent record remains orphaned or incorrectly visible. |
 
 ### IT-004 — Packages integration
@@ -260,8 +260,8 @@ The cases cover all requested pages and their implemented controls, including su
 | Components | Packages list/calendar/catalog/event/category components ↔ memberships, plans, transactions, reports, coach-events, coach-event-categories APIs ↔ database, Overview, and Notifications |
 | Inputs and checks | Subscription CRUD; package price/duration/category updates; active-subscription duration warning; upgrade from one package to another; upgrade-charge transaction; calendar date/event CRUD; category/color CRUD; list/calendar filters; visibility toggles; currency formatting |
 | Expected Result | IDs, dates, durations, prices, categories, colors, statuses, warnings, and filters remain consistent across list, calendar, Overview, Transactions, Reports, and Notifications. A package upgrade updates the membership and creates a separate transaction for the exact price difference without rewriting the original payment. |
-| Actual Result | Subscription, plan, calendar event, category, filter, and warning integrations behaved correctly. The package upgrade integration issue remains: changing the package updates the displayed subscription but does not create the required upgrade-charge transaction, so Transactions and Reports retain only the original package payment. |
-| Status | Failed |
+| Actual Result | Run on December 3, 2026 in Chromium (Playwright) on a copy of the local database. Upgrading a Monthly (P600) subscription to With Coach (P2,500) showed "P2,500 minus P600 already paid = P1,900 due", changed the membership to With Coach, kept the original P600 payment unchanged, and created a separate P1,900 payment ("Upgrade from Monthly to With Coach"). The new payment appeared on Transactions, in the Reports API and page, and on the Packages row, and Overview revenue rose by exactly P1,900. A calendar event was created, edited and deleted through the API and the database followed each change. |
+| Status | Passed |
 | Postconditions | The current package, original payment, upgrade difference, Reports entries, coach warning, and formatted monetary values remain synchronized across all consumers. |
 
 ### IT-005 — Transactions integration
@@ -271,8 +271,8 @@ The cases cover all requested pages and their implemented controls, including su
 | Components | Transactions page/forms/table/stats ↔ transactions, members, and plans APIs ↔ transaction database ↔ CSV, receipts, print, Overview, Reports |
 | Inputs and checks | Member/walk-in save, payment method/amount/status/date, search/filter/pagination, the removed refund endpoint returns 404, receipt/print/export generation |
 | Expected Result | Stored rows, calculated statistics, linked member/package, print output, and CSV output match the API/database values; no refund can be made. |
-| Actual Result | Not yet run on this version. The previous run (Passed) included the refund endpoint, which was removed on November 25, 2026. |
-| Status | Re-run needed |
+| Actual Result | Run on December 3, 2026 in Chromium (Playwright) on a copy of the local database. Total income (P17,550) equalled the sum of Complete payments and the Payments count matched. A walk-in was saved with no member, voided with a reason, and the void reached the database and every list. The removed refund endpoint returned 404 for PUT and POST. The CSV export had the same number of rows as the API. |
+| Status | Passed |
 | Postconditions | Transaction state is consistent in every consuming page and output format. |
 
 ### IT-006 — Reports integration
@@ -348,8 +348,8 @@ The cases cover all requested pages and their implemented controls, including su
 | Components | Packages page ↔ `/api/memberships/{id}/pause` and `/resume` ↔ `memberships`, `membership_pauses` ↔ Overview, Attendance page, Attendance Monitor, Reports, Gesture Engine |
 | Inputs and checks | Pause and resume; New Sale and Renew refused while paused; inactivity rule; check-in label; camera workout tasks; Reports "Total Paused" |
 | Expected Result | Status, `paused_at`, the pause history and the end date stay consistent across every page; the dashboard does not count a paused subscription as running. |
-| Actual Result | Not yet run on this version. |
-| Status | Not yet run |
+| Actual Result | Run on December 3, 2026 in Chromium (Playwright) on a copy of the local database. Pausing set the status to Paused and paused_at, opened one membership_pauses row, and lowered the Overview active-subscription count from 8 to 7; resuming closed that row with 3 days, added the 3 days to the end date once (a second resume was refused), and restored the count. New Sale and Renew were refused while paused. A paused member's check-in was saved as "paused" and shown as "Paused" on the Attendance page and the Attendance Monitor; the member stayed Active. A With Coach member with 2 pending camera tasks had 0 in the camera queue while paused and 2 again after resuming. |
+| Status | Passed |
 | Postconditions | The paused days are added to the end date exactly once. |
 
 ### IT-013 — Attendance Page integration
@@ -359,8 +359,8 @@ The cases cover all requested pages and their implemented controls, including su
 | Components | Attendance page ↔ `/api/attendance/subscribers`, `/api/members/{id}/attendance`, `/api/members/{id}/workouts`, `/api/attendance/manual` ↔ `memberships`, `attendances`, `workout_logs` |
 | Inputs and checks | Counts per member and in total, last visit, week strip, coach tasks done/missed, filters, manual check-in refresh |
 | Expected Result | Every figure matches the database and the member profile; a manual check-in updates the row and the cards. |
-| Actual Result | Not yet run on this version. |
-| Status | Not yet run |
+| Actual Result | Run on December 3, 2026 in Chromium (Playwright) on a copy of the local database. The checked-in-today and visits-this-week totals, and every subscriber's week and month visit counts, matched the attendances table. No walk-in or daily pass was listed. A manual check-in from the Attendance page reached /api/attendance/manual, updated the row and the "Checked in today" card, and appeared in the member's profile attendance. |
+| Status | Passed |
 | Postconditions | Attendance data is unchanged except by manual check-ins. |
 
 ## 5. Execution Record and Traceability
