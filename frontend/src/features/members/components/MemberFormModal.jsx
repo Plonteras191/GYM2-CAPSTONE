@@ -4,7 +4,7 @@ import AvatarEditor from 'react-avatar-editor';
 import CameraCapture from './CameraCapture';
 import api from '../../../api';
 import { aiEngineFetch } from '../../../utils/aiEngine';
-import { checkFacePhoto, findLookAlikes } from '../faceQuality';
+import { findLookAlikes } from '../faceQuality';
 import useUnsavedChangesGuard from '../../../components/ui/useUnsavedChangesGuard.jsx';
 import { getBmiInfo } from '../../../utils/bmi';
 import { getLocalDateString } from '../../../utils/dateFormat';
@@ -23,8 +23,6 @@ const FACE_CAPTURE_VIEWS = [
 // Webcams take about a second to adjust to the light after opening; photos
 // taken sooner come out dark (the cause of the old unusable enrollments).
 const CAMERA_SETTLE_MS = 1200;
-// The two side photos must be turned in opposite directions.
-const OPPOSITE_VIEW = { Left: 'Right', Right: 'Left' };
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 /** The real reason the camera did not open, so the fix is clear. */
@@ -85,10 +83,8 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
   const [profilePic, setProfilePic] = useState(null);
   const [faceImage, setFaceImage] = useState(null);
   const [capturedFaceViews, setCapturedFaceViews] = useState([]);
-  // Head turn of each accepted photo (from the quality check), same order.
-  const [capturedFaceTurns, setCapturedFaceTurns] = useState([]);
-  // Quality check of the photo being taken: { status: 'idle' | 'checking' |
-  // 'failed' | 'warning' | 'offline', messages: [] }.
+  // Photo being taken: { status: 'idle' | 'checking', messages: [] }
+  // ('checking' while the webcam adjusts to the light).
   const [faceCheck, setFaceCheck] = useState({ status: 'idle', messages: [] });
   // Existing members whose face looks like the new photos: { status: 'idle' |
   // 'checking' | 'done' | 'offline', matches: [], confirmed: bool }.
@@ -134,7 +130,6 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
       const initialFaceImage = isEditing && (initialData?.enrolledFaceId || initialData?.enrolled_face_id) ? 'existing_data' : null;
       setFaceImage(initialFaceImage);
       setCapturedFaceViews([]);
-      setCapturedFaceTurns([]);
       setFaceCheck({ status: 'idle', messages: [] });
       setLookAlikes({ status: 'idle', matches: [], confirmed: false });
       initialSnapshotRef.current = JSON.stringify({ form: initial, faceImage: initialFaceImage, capturedFaceViews: [] });
@@ -174,7 +169,6 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
     if (faceImage === 'existing_data') {
       setFaceImage(null);
       setCapturedFaceViews([]);
-      setCapturedFaceTurns([]);
     }
     setFaceCheck({ status: 'idle', messages: [] });
 
@@ -204,9 +198,8 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
     }
   };
 
-  // Take the next face photo. Only a photo with no face (or several faces)
-  // is discarded, with the camera kept open and the reason shown. Other
-  // quality problems (light, blur, distance, head angle) are only warnings.
+  // Take the next face photo. Every photo is kept: there is no quality check
+  // (blur, light, distance, head angle). Staff can start over for a better one.
   const captureFace = async () => {
     if (!videoRef.current || !canvasRef.current || faceCheck.status === 'checking') return;
     const view = FACE_CAPTURE_VIEWS[capturedFaceViews.length];
@@ -231,15 +224,6 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
     ctx.drawImage(video, xOff, yOff, size, size, 0, 0, canvas.width, canvas.height);
     const photo = canvas.toDataURL('image/png');
 
-    setFaceCheck({ status: 'checking', messages: ['Checking the photo…'] });
-    const oppositeIndex = FACE_CAPTURE_VIEWS.findIndex(v => v.label === OPPOSITE_VIEW[view.label]);
-    const oppositeTurn = oppositeIndex >= 0 ? capturedFaceTurns[oppositeIndex] ?? null : null;
-    const result = await checkFacePhoto(photo, view.label, oppositeTurn);
-
-    if (result.blocked) {
-      setFaceCheck({ status: 'failed', messages: result.messages });
-      return; // camera stays open for another try
-    }
     if (capturedFaceViews.length + 1 === FACE_CAPTURE_VIEWS.length) {
       setFaceImage(null);
       // All photos taken: compare them with every enrolled member, so a
@@ -251,21 +235,12 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
       });
     }
     setCapturedFaceViews(views => [...views, photo]);
-    setCapturedFaceTurns(turns => [...turns, result.turn]);
-    // Problems other than a missing face no longer reject the photo: it is
-    // kept and the problems are shown as a warning.
-    const offlineNote = result.offline ? ['AI engine offline: only brightness and sharpness were checked.'] : [];
-    setFaceCheck(result.messages.length
-      ? { status: 'warning', messages: [...result.messages, ...offlineNote] }
-      : result.offline
-        ? { status: 'offline', messages: offlineNote }
-        : { status: 'idle', messages: [] });
+    setFaceCheck({ status: 'idle', messages: [] });
     stopCamera();
   };
 
   const retakeFacePhotos = () => {
     setCapturedFaceViews([]);
-    setCapturedFaceTurns([]);
     setLookAlikes({ status: 'idle', matches: [], confirmed: false });
     startCamera();
   };
