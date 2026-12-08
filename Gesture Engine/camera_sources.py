@@ -6,6 +6,8 @@ can have a name that says which camera it is (for example "Reolink CCTV"),
 so staff do not have to remember what "CCTV 2" means.
 
     CCTV_URL / CCTV_2_URL / CCTV_3_URL   the RTSP address of each CCTV
+    CCTV_MAC / CCTV_2_MAC / CCTV_3_MAC   its MAC, to find it when its IP changes
+                                         (see camera_finder.py)
     PHONE_CAMERA_URL                     the phone camera app's address
     WEBCAM_ENABLED=false                 hides this computer's webcam
     CCTV_LABEL, CCTV_2_LABEL, CCTV_3_LABEL, WEBCAM_LABEL, PHONE_LABEL
