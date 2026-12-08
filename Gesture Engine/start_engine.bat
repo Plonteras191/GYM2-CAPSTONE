@@ -8,6 +8,9 @@ rem Gesture Monitor.
 title Gesture Engine
 cd /d "%~dp0"
 
+if not exist "venv\Scripts\python.exe" goto not_set_up
+if not exist ".env" goto not_set_up
+
 :loop
 echo.
 echo [%date% %time%] Starting Gesture Engine...
@@ -16,3 +19,10 @@ echo.
 echo [%date% %time%] Gesture Engine stopped. Restarting in 10 seconds (close this window to stop it).
 timeout /t 10 /nobreak >nul
 goto loop
+
+:not_set_up
+echo The Gesture Engine is not set up on this laptop yet.
+echo Run setup_engine.bat first (double-click it), then start this file again.
+echo.
+pause
+exit /b 1
