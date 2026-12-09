@@ -57,6 +57,7 @@ export function MonitorCamera({ camera, alt, children }) {
 
       <div className="relative flex h-full w-full flex-1 items-center justify-center overflow-hidden bg-[#0a0a0a]">
         <img
+          ref={camera.feedRef}
           src={camera.streamUrl}
           alt={alt}
           onLoad={camera.onFeedLoad}

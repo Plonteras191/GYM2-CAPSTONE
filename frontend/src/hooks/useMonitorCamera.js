@@ -30,6 +30,9 @@ export function poll(task, delay) {
 
 // How often to look for the Gesture Engine again while it is off.
 const ENGINE_OFFLINE_RETRY_MS = 15000;
+// The engine says the camera is connected but no picture has arrived for this
+// long: the video request is stuck, so it is opened again.
+const FEED_STUCK_MS = 8000;
 
 // The gym's cameras, shown until the engine has sent its own list once.
 const GYM_CAMERAS = {
@@ -88,6 +91,11 @@ export function useMonitorCamera(feed) {
   const retryTimer = useRef(null);
   const engineOfflineRef = useRef(false);
   const nextOfflineTryRef = useRef(0);
+  // The video <img>, and when it was last opened.
+  const feedRef = useRef(null);
+  const feedOpenedAtRef = useRef(Date.now());
+  // True once the camera was seen off (or the engine unreachable) since the video was opened.
+  const seenOffRef = useRef(false);
 
   const showAlert = useCallback((title, message, type = 'success') => {
     setAlertDialog({ isOpen: true, title, message, type });
@@ -96,6 +104,8 @@ export function useMonitorCamera(feed) {
 
   const reloadFeed = useCallback(() => {
     setConnectionState('CONNECTING');
+    feedOpenedAtRef.current = Date.now();
+    seenOffRef.current = false;
     setStreamUrl(newFeedUrl());
   }, [newFeedUrl]);
 
@@ -127,6 +137,18 @@ export function useMonitorCamera(feed) {
       const response = await fetch(`${AI_BASE}/camera_status`, { signal: controller.signal });
       if (!response.ok) throw new Error('Camera status request failed.');
       const status = await response.json();
+      // The video is opened again when the engine comes back or the camera
+      // connects, and when it has shown nothing for a while although the
+      // camera is connected (a page opened while the engine was starting
+      // stayed black until it was reloaded).
+      const cameraCameBack = Boolean(status.connected) && seenOffRef.current;
+      const feedStuck = Boolean(status.connected) && feedRef.current && !feedRef.current.naturalWidth
+        && Date.now() - feedOpenedAtRef.current > FEED_STUCK_MS;
+      if (!status.connected) seenOffRef.current = true;
+      if (cameraCameBack || feedStuck) {
+        clearTimeout(retryTimer.current);
+        reloadFeed();
+      }
       if (status.source) setSource(status.source);
       if (Array.isArray(status.available_sources)) setSources(status.available_sources);
       if (status.source_labels && typeof status.source_labels === 'object') setSourceLabels(status.source_labels);
@@ -141,6 +163,7 @@ export function useMonitorCamera(feed) {
       if (engineOfflineRef.current) console.info('Gesture Engine is reachable again.');
       engineOfflineRef.current = false;
     } catch {
+      seenOffRef.current = true;
       connectedRef.current = false;
       setIsConnected(false);
       setEngineOnline(false);
@@ -155,7 +178,7 @@ export function useMonitorCamera(feed) {
     } finally {
       clearTimeout(timeout);
     }
-  }, 3000), []);
+  }, 3000), [reloadFeed]);
 
   const changeSource = async (event) => {
     const nextSource = event.target.value;
@@ -168,7 +191,7 @@ export function useMonitorCamera(feed) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Camera source could not be switched.');
       setSource(data.mode);
-      setStreamUrl(newFeedUrl());
+      reloadFeed();
       showAlert('Camera Switched', `Now showing: ${getCameraSourceLabel(data.mode, sourceLabels)}.`);
     } catch (error) {
       showAlert('Switch Failed', error.message || 'Could not reach Python engine to switch camera.', 'error');
@@ -198,7 +221,7 @@ export function useMonitorCamera(feed) {
 
   return {
     connectionState, streamUrl, source, sources, sourceLabels, fps, isConnected, statusError, engineOnline, gestureEnabled,
-    isSyncing, alertDialog, containerRef,
+    isSyncing, alertDialog, containerRef, feedRef,
     reconnect, onFeedLoad, onFeedError, changeSource, syncAI, toggleFullScreen, showAlert, closeAlert,
   };
 }
