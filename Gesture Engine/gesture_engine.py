@@ -84,6 +84,10 @@ app = Flask(__name__)
 CORS(app)
 
 LARAVEL_API = os.getenv("LARAVEL_API_URL", "http://127.0.0.1:8000/api")
+# Other backends whose admin logins the engine also accepts (comma-separated).
+# Only for a developer laptop: the local website (localhost:5173) logs in to
+# the local backend, while the engine reports to the hosted one.
+ADMIN_LOGIN_EXTRA_APIS = [url.strip().rstrip('/') for url in os.getenv("ADMIN_LOGIN_EXTRA_API_URLS", "").split(',') if url.strip()]
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -2245,15 +2249,18 @@ def _is_valid_admin_token(token):
         expires_at = _admin_token_cache.get(token)
         if expires_at and expires_at > now:
             return True
-    try:
-        res = requests.get(
-            f"{LARAVEL_API}/admin/me",
-            headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
-            timeout=5,
-        )
-    except requests.RequestException:
-        return False
-    if res.status_code != 200:
+    def accepted_by(api):
+        try:
+            res = requests.get(
+                f"{api}/admin/me",
+                headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+                timeout=5,
+            )
+        except requests.RequestException:
+            return False
+        return res.status_code == 200
+
+    if not any(accepted_by(api) for api in [LARAVEL_API, *ADMIN_LOGIN_EXTRA_APIS]):
         return False
     with _admin_token_cache_lock:
         _admin_token_cache[token] = now + ADMIN_TOKEN_CACHE_SECONDS
