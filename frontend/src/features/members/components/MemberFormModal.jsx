@@ -4,7 +4,7 @@ import AvatarEditor from 'react-avatar-editor';
 import CameraCapture from './CameraCapture';
 import api from '../../../api';
 import { aiEngineFetch } from '../../../utils/aiEngine';
-import { findLookAlikes } from '../faceQuality';
+import { checkFacePhoto, findLookAlikes } from '../faceQuality';
 import useUnsavedChangesGuard from '../../../components/ui/useUnsavedChangesGuard.jsx';
 import { getBmiInfo } from '../../../utils/bmi';
 import { getLocalDateString } from '../../../utils/dateFormat';
@@ -83,8 +83,9 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
   const [profilePic, setProfilePic] = useState(null);
   const [faceImage, setFaceImage] = useState(null);
   const [capturedFaceViews, setCapturedFaceViews] = useState([]);
-  // Photo being taken: { status: 'idle' | 'checking', messages: [] }
-  // ('checking' while the webcam adjusts to the light).
+  // Photo being taken: { status: 'idle' | 'checking' | 'failed', messages: [] }
+  // ('checking' while the webcam adjusts and the photo is checked; 'failed'
+  // when the photo was too dark, blurry, or had no face or several faces).
   const [faceCheck, setFaceCheck] = useState({ status: 'idle', messages: [] });
   // Existing members whose face looks like the new photos: { status: 'idle' |
   // 'checking' | 'done' | 'offline', matches: [], confirmed: bool }.
@@ -198,8 +199,9 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
     }
   };
 
-  // Take the next face photo. Every photo is kept: there is no quality check
-  // (blur, light, distance, head angle). Staff can start over for a better one.
+  // Take the next face photo. It is kept unless it is too dark, too blurry, or
+  // has no face or several faces (faceQuality.js). Distance and head angle
+  // never reject a photo.
   const captureFace = async () => {
     if (!videoRef.current || !canvasRef.current || faceCheck.status === 'checking') return;
     const view = FACE_CAPTURE_VIEWS[capturedFaceViews.length];
@@ -223,6 +225,14 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(video, xOff, yOff, size, size, 0, 0, canvas.width, canvas.height);
     const photo = canvas.toDataURL('image/png');
+
+    // A dark or blurry photo is not kept: the camera stays open for another try.
+    setFaceCheck({ status: 'checking', messages: ['Checking the photo…'] });
+    const check = await checkFacePhoto(photo, view.label);
+    if (check.blocked) {
+      setFaceCheck({ status: 'failed', messages: check.messages });
+      return;
+    }
 
     if (capturedFaceViews.length + 1 === FACE_CAPTURE_VIEWS.length) {
       setFaceImage(null);

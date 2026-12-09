@@ -14,7 +14,8 @@ export default function CameraCapture({
   onCapture,
   onStop,
   onRetake,
-  // 'checking' while the webcam adjusts to the light before the photo.
+  // 'checking' while the webcam adjusts and the photo is checked; 'failed'
+  // when the photo was not kept (checkMessages say why).
   checkStatus = 'idle',
   checkMessages = [],
   // Existing members whose face looks like these photos (see findLookAlikes).
@@ -120,6 +121,18 @@ export default function CameraCapture({
               ? 'This member can already check in by camera.'
               : stepText}
         </p>
+
+        {checkStatus === 'failed' && checkMessages.length > 0 && (
+          <div role="alert" className="flex w-full max-w-xs items-start gap-2 rounded-lg border border-negative/40 bg-negative-soft px-3 py-2 text-left text-[13px] leading-snug text-negative">
+            <FiAlertCircle size={15} className="mt-0.5 shrink-0" />
+            <div>
+              <p className="font-medium">Photo not kept. Fix this and take it again:</p>
+              <ul className="mt-0.5 list-disc pl-4">
+                {checkMessages.map(message => <li key={message}>{message}</li>)}
+              </ul>
+            </div>
+          </div>
+        )}
 
         {isChecking && checkMessages.length > 0 && (
           <p role="status" className="flex w-full max-w-xs items-start gap-2 rounded-lg border border-line bg-field px-3 py-2 text-left text-[13px] leading-snug text-ink-2">
