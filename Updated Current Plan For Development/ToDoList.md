@@ -77,3 +77,5 @@ These were on the old list, but their details were lost. Write what they were, o
 | Others 1 | `.claude/skills` and `.agents/skills` |
 | Old #31 | [MonitorCamera.jsx](../frontend/src/components/ui/MonitorCamera.jsx), [useMonitorCamera.js](../frontend/src/hooks/useMonitorCamera.js) |
 | Old #40 | [SubscriptionsTable.jsx](../frontend/src/features/subscriptions/components/SubscriptionsTable.jsx), [MoreMenu.jsx](../frontend/src/components/ui/MoreMenu.jsx), [SubscriptionFormModal.jsx](../frontend/src/features/subscriptions/components/SubscriptionFormModal.jsx) |
+
+
