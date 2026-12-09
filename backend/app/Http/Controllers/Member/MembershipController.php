@@ -47,10 +47,15 @@ class MembershipController extends Controller
                 // an upgrade starts over, so all of it counts as upgrade credit.
                 $this->inCurrentPeriod($query->where('status', 'Complete')->where('amount', '>', 0));
             }], 'amount')
+            // The part of it that was a one-time entrance fee (not package
+            // money, so it is not upgrade credit).
+            ->withSum(['transactions as entrance_fee_paid' => function ($query) {
+                $this->inCurrentPeriod($query->where('status', 'Complete')->where('amount', '>', 0));
+            }], DB::raw(self::ENTRANCE_FEE_SQL))
             ->withExists(['transactions as has_upgraded' => function ($query) {
                 $this->inCurrentPeriod($query->where('type', 'Subscription Upgrade')->where('status', 'Complete'));
             }])
-            // The loyalty discount counts the months bought (see SubscriptionPricing).
+            // The entrance fee depends on the months bought (see SubscriptionPricing).
             // A member's subscription payments are all on their one subscription.
             ->withCount(['transactions as loyalty_count' => function ($query) {
                 $this->purchases($query);
@@ -157,7 +162,7 @@ class MembershipController extends Controller
 
             $latest = Transaction::latest('id')->first();
             $nextId = $latest ? $latest->id + 1 : 1;
-            // The price is decided here (with the loyalty discount), not by the page.
+            // The price is decided here (with the first-month entrance fee), not by the page.
             $price = $this->pricing()->priceFor($plan, $this->pricing()->loyaltyCount((int) $validatedData['member_id']))['price'];
 
             Transaction::create([
@@ -274,9 +279,15 @@ class MembershipController extends Controller
                     ->where('status', 'Complete')
                     ->where('amount', '>', 0)
                     ->sum('amount');
-                // The new package costs what it would for this member (the same
-                // loyalty discount this period was bought with), minus what they paid.
-                $target = $this->pricing()->priceFor($newPlan, $this->pricing()->loyaltyCount($membership->member_id, $membership))['price'];
+                // An entrance fee paid with this period's first month is not
+                // package money, so it does not count toward the upgrade.
+                $paid = max(0, $paid - (float) $this->inCurrentPeriod(Transaction::where('membership_id', $membership->id), $membership)
+                    ->where('status', 'Complete')
+                    ->where('amount', '>', 0)
+                    ->sum(DB::raw(self::ENTRANCE_FEE_SQL)));
+                // The new package at its price (an upgrade never adds an
+                // entrance fee: the member has already joined), minus what they paid.
+                $target = (float) $newPlan->price;
                 $difference = max(0, $target - $paid);
                 $upgradeStartDate = today();
                 $membership->update([
@@ -374,7 +385,8 @@ class MembershipController extends Controller
      *   in its history.
      *
      * The amount defaults to the package price; the Packages page sends the
-     * loyalty-discounted price, as it does for a new subscriber.
+     * same price as for a new subscriber (with the entrance fee only on a
+     * member's very first month).
      */
     public function renew(Request $request, $id)
     {
@@ -456,8 +468,8 @@ class MembershipController extends Controller
             }
             $member->save();
 
-            // Every month already bought counts: renewing early is not more
-            // expensive than letting the subscription lapse.
+            // The package price (plus the entrance fee only if this is the
+            // member's very first month, see SubscriptionPricing).
             $amount = $this->pricing()->priceFor($plan, $this->pricing()->loyaltyCount($member->id))['price'];
             $latest = Transaction::latest('id')->first();
             Transaction::create([
@@ -647,12 +659,18 @@ class MembershipController extends Controller
         }
     }
 
+    /**
+     * The entrance fee in a payment: what a sale or renewal took above the
+     * package price it was sold at (only a member's first month has one).
+     */
+    private const ENTRANCE_FEE_SQL = "CASE WHEN list_price IS NOT NULL AND amount > list_price AND type <> 'Subscription Upgrade' THEN amount - list_price ELSE 0 END";
+
     private function pricing(): SubscriptionPricing
     {
         return app(SubscriptionPricing::class);
     }
 
-    /** The payments that are a month bought (what the loyalty discount counts). */
+    /** The payments that are a month bought (what the entrance fee rule counts). */
     private function purchases($query)
     {
         return $query->where('status', 'Complete')->where('amount', '>', 0)

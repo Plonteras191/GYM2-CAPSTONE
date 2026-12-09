@@ -11,9 +11,9 @@ use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 /**
- * Prices are decided by the server. Loyalty discount: ₱20 off for every month
- * already bought, on packages over ₱300, never below ₱300; for new sales,
- * renewals (early or late) and upgrades alike.
+ * Prices are decided by the server. A member's first month on Monthly costs
+ * the price plus a one-time ₱200 entrance fee (₱500 + ₱200 = ₱700); every
+ * month after that is ₱500, for good. With Coach never has the fee.
  */
 class SubscriptionPricingTest extends TestCase
 {
@@ -35,7 +35,7 @@ class SubscriptionPricingTest extends TestCase
             'plan' => 'Walk-in', 'status' => 'Active',
         ]);
         Plan::query()->delete(); // the default packages from the migrations
-        $this->monthly = Plan::create(['name' => 'Monthly', 'price' => 600, 'duration_days' => 30, 'category' => 'normal']);
+        $this->monthly = Plan::create(['name' => 'Monthly', 'price' => 500, 'duration_days' => 30, 'category' => 'normal']);
         $this->coach = Plan::create(['name' => 'With Coach', 'price' => 2500, 'duration_days' => 30, 'category' => 'with_coach']);
     }
 
@@ -65,86 +65,73 @@ class SubscriptionPricingTest extends TestCase
 
     // ---- the price is decided here
 
-    public function test_a_first_sale_is_full_price_whatever_amount_is_sent(): void
+    public function test_a_first_sale_on_monthly_is_the_price_plus_the_entrance_fee_whatever_amount_is_sent(): void
     {
-        $this->sale(['amount' => 1])->assertCreated()->assertJsonPath('amount_charged', 600);
-        $this->assertSame([600.0], $this->amounts());
+        $this->sale(['amount' => 1])->assertCreated()->assertJsonPath('amount_charged', 700);
+        $this->assertSame([700.0], $this->amounts());
     }
 
     public function test_a_renewal_amount_sent_by_the_page_is_ignored(): void
     {
         $this->sale()->assertCreated();
-        $this->renew(['amount' => 0])->assertOk()->assertJsonPath('amount_charged', 580);
+        $this->renew(['amount' => 0])->assertOk()->assertJsonPath('amount_charged', 500);
     }
 
-    // ---- loyalty: every month bought counts
+    // ---- the entrance fee: once, on the first month
 
-    public function test_early_renewals_get_the_loyalty_discount_and_it_grows(): void
+    public function test_every_month_after_the_first_is_the_package_price(): void
     {
         $this->sale()->assertCreated();
         $this->renew()->assertOk();
         $this->renew()->assertOk();
         $this->renew()->assertOk();
 
-        $this->assertSame([600.0, 580.0, 560.0, 540.0], $this->amounts());
+        $this->assertSame([700.0, 500.0, 500.0, 500.0], $this->amounts());
     }
 
-    public function test_renewing_on_time_costs_the_same_as_letting_it_lapse(): void
+    public function test_coming_back_after_a_break_does_not_pay_the_entrance_fee_again(): void
     {
-        // Ana renews early.
-        $this->sale()->assertCreated();
-        $this->renew()->assertOk();
-
-        // Ben lets his subscription end, then comes back.
-        $ben = Member::create([
-            'first_name' => 'Ben', 'last_name' => 'Cruz', 'email' => 'ben@example.com', 'phone' => '09170000001',
-            'plan' => 'Walk-in', 'status' => 'Active',
-        ]);
-        Carbon::setTestNow('2026-10-01 09:00:00');
-        $this->sale(['member_id' => $ben->id, 'start_date' => '2026-10-01'])->assertCreated();
-        Carbon::setTestNow('2026-12-02 10:00:00');
-        $bens = Membership::where('member_id', $ben->id)->sole();
-        $this->postJson("/api/memberships/{$bens->id}/renew", ['payment_method' => 'Cash'])->assertOk();
-
-        $this->assertSame([580.0, 580.0], Transaction::where('type', '!=', 'Subscription Upgrade')
-            ->orderBy('id')->get()->filter(fn ($t) => $t->amount < 600)->pluck('amount')->map(fn ($a) => (float) $a)->values()->all());
+        Carbon::setTestNow('2026-09-01 09:00:00');
+        $this->sale(['start_date' => '2026-09-01'])->assertCreated();
+        Carbon::setTestNow('2026-12-02 10:00:00'); // it ended in October
+        $this->renew()->assertOk()->assertJsonPath('amount_charged', 500);
     }
 
-    public function test_the_price_never_goes_below_300_and_cheap_packages_get_no_discount(): void
+    public function test_with_coach_never_has_the_entrance_fee(): void
     {
-        $cheap = Plan::create(['name' => 'Student', 'price' => 300, 'duration_days' => 30, 'category' => 'normal']);
-        Transaction::insert(collect(range(1, 20))->map(fn ($n) => [
-            'transaction_id' => 'OLD-' . $n, 'transaction_date' => '2025-01-01', 'member_id' => $this->member->id,
-            'type' => 'Subscription Payment', 'payment_method' => 'Cash', 'amount' => 600, 'status' => 'Complete',
-            'created_at' => '2025-01-01 00:00:00', 'updated_at' => '2025-01-01 00:00:00',
-        ])->all());
-
-        $this->sale()->assertCreated()->assertJsonPath('amount_charged', 300);
-        Membership::sole()->delete();
-        $this->sale(['plan_id' => $cheap->id])->assertCreated()->assertJsonPath('amount_charged', 300);
+        $this->sale(['plan_id' => $this->coach->id])->assertCreated()->assertJsonPath('amount_charged', 2500);
+        $this->renew()->assertOk()->assertJsonPath('amount_charged', 2500);
     }
 
-    public function test_voided_payments_and_walk_ins_do_not_count(): void
+    public function test_voided_payments_and_walk_ins_do_not_count_as_a_month_bought(): void
     {
-        $dayPass = Plan::create(['name' => 'Day Pass', 'price' => 80, 'duration_days' => 1, 'category' => 'walk_in']);
-        $this->postJson('/api/transactions', ['plan_id' => $dayPass->id, 'member_id' => $this->member->id, 'payment_method' => 'Cash', 'amount' => 80])->assertCreated();
+        $dayPass = Plan::create(['name' => 'Walk-in', 'price' => 60, 'duration_days' => 1, 'category' => 'walk_in']);
+        $this->postJson('/api/transactions', ['plan_id' => $dayPass->id, 'member_id' => $this->member->id, 'payment_method' => 'Cash', 'amount' => 60])->assertCreated();
         $this->sale()->assertCreated();
         $this->deleteJson('/api/memberships/' . Membership::sole()->id)->assertOk(); // voided: a mistake
 
-        $this->sale()->assertCreated()->assertJsonPath('amount_charged', 600);
+        $this->sale()->assertCreated()->assertJsonPath('amount_charged', 700);
     }
 
-    public function test_an_upgrade_keeps_the_loyalty_discount(): void
+    public function test_an_upgrade_in_the_first_month_does_not_count_the_entrance_fee_as_paid(): void
+    {
+        $this->sale()->assertCreated(); // ₱700 = ₱500 + ₱200 entrance fee
+
+        // With Coach costs ₱2,500; ₱500 of package money is already paid.
+        $this->putJson('/api/memberships/' . Membership::sole()->id, ['plan_id' => $this->coach->id, 'payment_method' => 'Cash'])
+            ->assertOk()->assertJsonPath('amount_charged', 2000);
+    }
+
+    public function test_an_upgrade_after_the_first_month(): void
     {
         Carbon::setTestNow('2026-10-01 09:00:00');
         $this->sale(['start_date' => '2026-10-01'])->assertCreated();
         Carbon::setTestNow('2026-12-02 10:00:00');
-        $this->renew()->assertOk(); // ₱580: one month bought before
+        $this->renew()->assertOk(); // ₱500
         Carbon::setTestNow('2026-12-02 11:00:00');
 
-        // With Coach for this member costs 2,500 - 20 = 2,480; 580 is already paid.
         $this->putJson('/api/memberships/' . Membership::sole()->id, ['plan_id' => $this->coach->id, 'payment_method' => 'Cash'])
-            ->assertOk()->assertJsonPath('amount_charged', 1900);
+            ->assertOk()->assertJsonPath('amount_charged', 2000);
     }
 
     public function test_the_list_gives_the_page_the_counts_it_shows_prices_with(): void
@@ -235,7 +222,7 @@ class SubscriptionPricingTest extends TestCase
 
     public function test_an_unused_package_can_change_its_kind(): void
     {
-        $this->putJson("/api/plans/{$this->monthly->id}", ['name' => 'Monthly', 'price' => 600, 'duration_days' => 30, 'category' => 'with_coach'])
+        $this->putJson("/api/plans/{$this->monthly->id}", ['name' => 'Monthly', 'price' => 500, 'duration_days' => 30, 'category' => 'with_coach'])
             ->assertOk();
     }
 }

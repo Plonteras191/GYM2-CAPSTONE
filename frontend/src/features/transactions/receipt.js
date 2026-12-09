@@ -24,9 +24,13 @@ export function getReceiptDetails(txn) {
   const recordedAt = txn.created_at ? new Date(txn.created_at) : null;
   const hasTime = paidOn && recordedAt && !Number.isNaN(recordedAt.getTime()) && isSameDay(paidOn, recordedAt);
 
-  // A discount is only shown when the package price at the time was saved.
+  // Only shown when the package price at the time was saved. Paid above it:
+  // the one-time entrance fee of a first month. Paid below it: the loyalty
+  // discount that older payments (before December 2026) had.
   const listPrice = Number(txn.list_price);
-  const discount = isSubscription && !isUpgrade && listPrice > amount ? listPrice - amount : 0;
+  const hasListPrice = isSubscription && !isUpgrade && listPrice > 0;
+  const discount = hasListPrice && listPrice > amount ? listPrice - amount : 0;
+  const entranceFee = hasListPrice && amount > listPrice ? amount - listPrice : 0;
 
   let validThru = 'N/A';
   if (!isSubscription) {
@@ -49,8 +53,9 @@ export function getReceiptDetails(txn) {
     memberId: txn.member?.id ? String(txn.member.id).padStart(4, '0') : 'N/A',
     membership: isSubscription ? `${packageName}${isUpgrade ? ' + Upgraded' : ''}` : 'Walk-In',
     itemName,
-    basePrice: amount + discount,
+    basePrice: amount + discount - entranceFee,
     discount,
+    entranceFee,
     amount,
     validThru,
   };

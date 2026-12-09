@@ -4,7 +4,7 @@ import { fieldClass, labelClass } from '../../../components/ui/field';
 import StyledSelect from '../../../components/ui/StyledSelect';
 import { formatNumber } from '../../../utils/numberFormat';
 import { getLocalDateString } from '../../../utils/dateFormat';
-import { addDaysToDateString, formatDateString, getLoyaltyPrice, loyaltyCountOf } from '../pricing';
+import { addDaysToDateString, formatDateString, getSubscriptionPrice, loyaltyCountOf } from '../pricing';
 import { isCurrentSubscription } from '../subscriptionStatus';
 import { isWalkInPackage } from '../packageCategories';
 
@@ -46,11 +46,11 @@ export default function RenewSubscriptionModal({ subscription, subscriptions, pl
   const periodStart = isRunning ? String(subscription.end_date).slice(0, 10) : today;
   const periodEnd = addDaysToDateString(periodStart, duration);
 
-  // Same loyalty rule as everywhere: every month already bought counts, so an
-  // early renewal gets the discount too. The server charges the same amount.
-  const { price, discount } = selectedPlan
-    ? getLoyaltyPrice(selectedPlan, loyaltyCountOf(subscriptions, subscription.member_id))
-    : { price: 0, discount: 0 };
+  // Same rule as everywhere: the package price, plus the entrance fee only on
+  // a member's very first month. The server charges the same amount.
+  const { price, entranceFee } = selectedPlan
+    ? getSubscriptionPrice(selectedPlan, loyaltyCountOf(subscriptions, subscription.member_id))
+    : { price: 0, entranceFee: 0 };
 
   const canSave = Boolean(selectedPlan) && Boolean(paymentMethod) && !isSaving;
   const submit = (event) => {
@@ -129,10 +129,10 @@ export default function RenewSubscriptionModal({ subscription, subscriptions, pl
                 <dd className="text-right font-medium text-ink">{selectedPlan ? formatDateString(periodEnd) : '—'}</dd>
                 <dt className="text-muted">Package price</dt>
                 <dd className="text-right tabular-nums text-ink">{selectedPlan ? `₱${formatNumber(selectedPlan.price)}` : '—'}</dd>
-                {discount > 0 && (
+                {entranceFee > 0 && (
                   <>
-                    <dt className="text-positive">Loyal member discount</dt>
-                    <dd className="text-right tabular-nums text-positive">−₱{formatNumber(discount)}</dd>
+                    <dt className="text-muted">Entrance fee (first month only)</dt>
+                    <dd className="text-right tabular-nums text-ink">+₱{formatNumber(entranceFee)}</dd>
                   </>
                 )}
                 <dt className="border-t border-line pt-2 font-medium text-ink">Amount to receive</dt>

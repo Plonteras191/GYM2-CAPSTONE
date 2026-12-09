@@ -49,11 +49,22 @@ class MembershipRenewalTest extends TestCase
         ]);
     }
 
+    /** The payment of the subscription's first month (so a renewal is not a first month). */
+    private function firstPayment(Membership $sub, string $date, float $amount = 1200): void
+    {
+        Transaction::create([
+            'transaction_id' => 'TXN-FIRST-' . $sub->id, 'transaction_date' => $date, 'member_id' => $sub->member_id,
+            'membership_id' => $sub->id, 'type' => 'Subscription Payment', 'payment_method' => 'Cash',
+            'amount' => $amount, 'status' => 'Complete',
+        ]);
+    }
+
     public function test_renewing_an_active_subscription_extends_it_from_its_end_date(): void
     {
         $monthly = $this->plan('Monthly', 1200);
         $member = $this->member();
         $sub = $this->subscription($member, $monthly, '2026-10-24', '2026-11-23');
+        $this->firstPayment($sub, '2026-10-24');
 
         $this->postJson("/api/memberships/{$sub->id}/renew", ['payment_method' => 'Cash', 'amount' => 1200])
             ->assertOk()
@@ -72,6 +83,7 @@ class MembershipRenewalTest extends TestCase
         $monthly = $this->plan('Monthly', 1200);
         $member = $this->member('Inactive');
         $old = $this->subscription($member, $monthly, '2026-09-01', '2026-10-01', 'Expired');
+        $this->firstPayment($old, '2026-09-01');
 
         $this->postJson("/api/memberships/{$old->id}/renew", ['payment_method' => 'Gcash', 'reference_number' => 'R-77'])
             ->assertOk()
@@ -165,14 +177,13 @@ class MembershipRenewalTest extends TestCase
         ]);
         $this->postJson("/api/memberships/{$sub->id}/renew", ['payment_method' => 'Cash'])->assertOk();
 
-        // 1,200 for the current period plus 1,180 paid in advance (the early
-        // renewal gets ₱20 off for the month already bought). The upgrade starts
-        // over today, so both count: 2,500 - 2,380 = 120.
+        // 1,200 for the current period plus 1,200 paid in advance. The upgrade
+        // starts over today, so both count: 2,500 - 2,400 = 100.
         $listed = collect($this->getJson('/api/memberships')->json())->firstWhere('id', $sub->id);
-        $this->assertEquals(2380, $listed['amount_paid']);
+        $this->assertEquals(2400, $listed['amount_paid']);
         $this->putJson("/api/memberships/{$sub->id}", [
             'plan_id' => $coach->id, 'plan_type' => 'Monthly With Coach', 'payment_method' => 'Cash',
-        ])->assertOk()->assertJson(['amount_charged' => 120]);
+        ])->assertOk()->assertJson(['amount_charged' => 100]);
     }
 
     public function test_an_upgrade_never_charges_less_than_nothing(): void

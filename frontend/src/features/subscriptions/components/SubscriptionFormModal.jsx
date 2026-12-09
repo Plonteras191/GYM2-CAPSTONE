@@ -1,13 +1,13 @@
 import React from 'react';
 import { fieldClass, labelClass as sharedLabelClass } from '../../../components/ui/field';
-import { FiX, FiCheckCircle, FiSave, FiLoader, FiPlus, FiEdit2, FiInfo, FiRefreshCw } from 'react-icons/fi';
+import { FiX, FiSave, FiLoader, FiPlus, FiEdit2, FiInfo, FiRefreshCw } from 'react-icons/fi';
 import useUnsavedChangesGuard from '../../../components/ui/useUnsavedChangesGuard.jsx';
 import SearchableMemberSelect from '../../../components/ui/SearchableMemberSelect.jsx';
 import StyledSelect from '../../../components/ui/StyledSelect';
 import { formatNumber } from '../../../utils/numberFormat';
 import { formatShortDay, getLocalDateString } from '../../../utils/dateFormat';
 import { isWalkInPackage } from '../packageCategories';
-import { addDaysToDateString, getLoyaltyPrice } from '../pricing';
+import { addDaysToDateString, getPackageMoneyPaid, getUpgradeAmountDue } from '../pricing';
 import { describeOngoingSubscription, findOngoingSubscription, isRunningSubscription } from '../subscriptionStatus';
 import { daysLeftToday, pausedDaysLeft } from '../subscriptionPause';
 
@@ -20,7 +20,7 @@ export default function SubscriptionFormModal({
   membersList,
   subscriptions,
   plans,
-  loyalDiscount,
+  entranceFee,
   calculatedPrice,
   onClose,
   onSave,
@@ -70,12 +70,10 @@ export default function SubscriptionFormModal({
   const isUpgrade = upgradeFrom
     && selectedPlan
     && String(upgradeFrom.plan_id) !== String(selectedPlan.id);
-  // The new package at this member's price (the loyalty discount this period was bought with).
-  const upgradePrice = isUpgrade
-    ? getLoyaltyPrice(selectedPlan, Number(upgradeFrom.loyalty_count_before_period) || 0)
-    : { price: 0, discount: 0 };
+  // The new package at this member's price, minus the package money this period paid.
+  const upgradeFeePaid = isUpgrade ? Number(upgradeFrom.entrance_fee_paid) || 0 : 0;
   const amountDue = isUpgrade
-    ? Math.max(0, upgradePrice.price - Number(upgradeFrom.amount_paid || 0))
+    ? getUpgradeAmountDue(selectedPlan, upgradeFrom)
     : calculatedPrice;
   const memberName = (() => {
     const member = membersList.find(item => String(item.id) === String(formData.member_id));
@@ -229,17 +227,18 @@ export default function SubscriptionFormModal({
               </div>
             )}
 
-            {!isEditing && !ongoing && loyalDiscount > 0 && (
-              <div className="md:col-span-2 flex items-center gap-2 rounded-lg border border-positive/40 bg-positive-soft p-3 text-sm font-medium text-positive dark:border-positive/40 dark:bg-positive-soft dark:text-positive">
-                <FiCheckCircle size={18} />
-                Loyal member discount: &#8369;{formatNumber(loyalDiscount)} off, applied automatically.
+            {!isEditing && !ongoing && entranceFee > 0 && (
+              <div className="md:col-span-2 flex items-center gap-2 rounded-lg border border-line bg-panel p-3 text-sm font-medium text-ink">
+                <FiInfo size={18} className="shrink-0 text-muted" />
+                First month: &#8369;{formatNumber(selectedPlan?.price)} + &#8369;{formatNumber(entranceFee)} one-time entrance fee. From the next month it is &#8369;{formatNumber(selectedPlan?.price)}.
               </div>
             )}
             {isUpgrade && (
               <div className="md:col-span-2 rounded-xl border border-brand-navy/30 bg-brand-navy-50 p-3 text-sm font-semibold text-brand-navy dark:border-brand-navy-200/30 dark:bg-brand-navy-200/10 dark:text-brand-navy-200">
                 Upgrade price: &#8369;{formatNumber(selectedPlan.price)}
-                {upgradePrice.discount > 0 && <> minus &#8369;{formatNumber(upgradePrice.discount)} loyal member discount</>}
-                {' '}minus &#8369;{formatNumber(upgradeFrom.amount_paid || 0)} already paid = &#8369;{formatNumber(amountDue)} due.
+                {' '}minus &#8369;{formatNumber(getPackageMoneyPaid(upgradeFrom))} already paid
+                {upgradeFeePaid > 0 && <> (the &#8369;{formatNumber(upgradeFeePaid)} entrance fee does not count)</>}
+                {' '}= &#8369;{formatNumber(amountDue)} due.
               </div>
             )}
 

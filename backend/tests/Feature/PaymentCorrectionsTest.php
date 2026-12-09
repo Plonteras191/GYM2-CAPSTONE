@@ -66,7 +66,7 @@ class PaymentCorrectionsTest extends TestCase
     public function test_deleting_a_mistaken_sale_voids_its_payment(): void
     {
         $this->sale()->assertCreated();
-        $this->assertEquals(600, $this->income());
+        $this->assertEquals(800, $this->income()); // ₱600 + ₱200 entrance fee
 
         $this->deleteJson('/api/memberships/' . Membership::sole()->id)->assertOk();
 
@@ -89,7 +89,7 @@ class PaymentCorrectionsTest extends TestCase
         $this->deleteJson("/api/memberships/{$sub->id}")->assertOk();
 
         $this->assertSame(['Complete', 'Voided'], Transaction::orderBy('id')->pluck('status')->all());
-        $this->assertEquals(600, $this->income());
+        $this->assertEquals(800, $this->income()); // October: ₱600 + ₱200 entrance fee
     }
 
     public function test_a_walk_in_recorded_by_mistake_can_be_voided_with_a_reason(): void

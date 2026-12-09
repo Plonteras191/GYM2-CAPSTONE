@@ -66,7 +66,7 @@ export default function Subscriptions() {
     coachEvents,
     formData, setFormData,
     newPlan, setNewPlan,
-    loyalDiscount,
+    entranceFee,
     calculatedPrice,
     handleOpenAddModal,
     handleOpenEditModal,
@@ -328,7 +328,7 @@ export default function Subscriptions() {
         membersList={membersList}
         subscriptions={subscriptions}
         plans={plans}
-        loyalDiscount={loyalDiscount}
+        entranceFee={entranceFee}
         calculatedPrice={calculatedPrice}
         onClose={() => setIsModalOpen(false)}
         onSave={handleSaveSubscription}

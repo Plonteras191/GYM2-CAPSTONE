@@ -6,7 +6,7 @@ import { getPackageColor, getSubscriptionPlan } from '../packageCategories';
 import { getPaymentMethodLabel } from '../../../utils/paymentMethod';
 import { getLocalDateString } from '../../../utils/dateFormat';
 import { formatNumber } from '../../../utils/numberFormat';
-import { addDaysToDateString, countSubscriptionsInUse, daysBetweenDateStrings, getLoyaltyPrice, isSubscriptionOfPackage, loyaltyCountOf } from '../pricing';
+import { addDaysToDateString, countSubscriptionsInUse, daysBetweenDateStrings, getSubscriptionPrice, getUpgradeAmountDue, isSubscriptionOfPackage, loyaltyCountOf } from '../pricing';
 import { toBrandColor } from '../../../utils/brandColor';
 import { daysLeftToday, daysPausedSoFar, endDateIfResumedToday } from '../subscriptionPause';
 import { isRunningSubscription } from '../subscriptionStatus';
@@ -233,8 +233,8 @@ export function useSubscriptions() {
     if (endDate) setFormData(prev => (prev.end_date === endDate ? prev : { ...prev, end_date: endDate }));
   }, [formData.id, formData.member_id, formData.plan_type, formData.start_date, isEditing, plans, subscriptions]);
 
-  // Auto calculate loyalty discount safely
-  const [loyalDiscount, setLoyalDiscount] = useState(0);
+  // The price, with the entrance fee on a new member's first Monthly month.
+  const [entranceFee, setEntranceFee] = useState(0);
   const [calculatedPrice, setCalculatedPrice] = useState(0);
 
   useEffect(() => {
@@ -247,14 +247,13 @@ export function useSubscriptions() {
     );
     if (activeMembership && String(activeMembership.plan_id) !== String(selectedPlan.id)) {
       // An upgrade: the new package at this member's price, minus what this period paid.
-      const { price, discount } = getLoyaltyPrice(selectedPlan, loyaltyCountOf(subscriptions, formData.member_id, { beforePeriod: true }));
-      setLoyalDiscount(discount);
-      setCalculatedPrice(Math.max(0, price - Number(activeMembership.amount_paid || 0)));
+      setEntranceFee(0);
+      setCalculatedPrice(getUpgradeAmountDue(selectedPlan, activeMembership));
       return;
     }
 
-    const { price, discount } = getLoyaltyPrice(selectedPlan, loyaltyCountOf(subscriptions, formData.member_id));
-    setLoyalDiscount(discount);
+    const { price, entranceFee: fee } = getSubscriptionPrice(selectedPlan, loyaltyCountOf(subscriptions, formData.member_id));
+    setEntranceFee(fee);
     setCalculatedPrice(price);
   }, [formData.member_id, formData.plan_type, subscriptions, plans]);
 
@@ -358,7 +357,7 @@ export function useSubscriptions() {
         return;
       }
       const amountDue = isUpgrade
-        ? Math.max(0, getLoyaltyPrice(selectedPlan, Number(membershipToUpdate.loyalty_count_before_period) || 0).price - Number(membershipToUpdate.amount_paid || 0))
+        ? getUpgradeAmountDue(selectedPlan, membershipToUpdate)
         : amt;
 
       const payload = { 
@@ -813,7 +812,7 @@ export function useSubscriptions() {
     coachEvents,
     formData, setFormData,
     newPlan, setNewPlan,
-    loyalDiscount,
+    entranceFee,
     calculatedPrice,
     fetchData,
     loadFailed,

@@ -10,19 +10,21 @@ use Illuminate\Validation\ValidationException;
 /**
  * What a subscription costs, decided here and nowhere else.
  *
- * Loyalty discount: PHP 20 off for every month the member already bought
- * (each paid sale or renewal), on packages above PHP 300, and never below
- * PHP 300. It applies to a new sale, a renewal (early or late) and an
- * upgrade alike, so renewing on time is never more expensive than letting a
- * subscription lapse. Voided payments do not count.
+ * Entrance fee: a member's first month on a normal (Monthly) package costs
+ * the package price plus a one-time PHP 200 entrance fee (PHP 500 + 200 =
+ * PHP 700). Every month after that is the package price, for good, even after
+ * a break. With Coach packages never have the fee. Walk-ins are sold in
+ * Transactions at their own price. Voided payments do not count as a month
+ * bought.
  *
  * The frontend shows the same numbers (frontend/src/features/subscriptions/pricing.js).
  */
 class SubscriptionPricing
 {
-    public const DISCOUNT_STEP = 20;
+    public const ENTRANCE_FEE = 200;
 
-    public const PRICE_FLOOR = 300;
+    /** The kinds of package whose first month carries the entrance fee. */
+    public const ENTRANCE_FEE_CATEGORIES = ['normal'];
 
     /** The payments that are a month bought: a sale or a renewal, paid and not voided. */
     public const PURCHASE_TYPES = ['Subscription Payment', 'Subscription Renewal', 'New Subscription'];
@@ -49,17 +51,19 @@ class SubscriptionPricing
             ->count();
     }
 
-    /** ['price' => what the member pays, 'discount' => the loyalty discount] for a package. */
-    public function priceFor(Plan $plan, int $loyaltyCount): array
+    /**
+     * ['price' => what the member pays, 'entrance_fee' => the part of it that
+     * is the one-time entrance fee] for a package, given how many months the
+     * member already bought.
+     */
+    public function priceFor(Plan $plan, int $monthsBought): array
     {
         $listPrice = (float) $plan->price;
-        if ($listPrice <= self::PRICE_FLOOR) {
-            return ['price' => $listPrice, 'discount' => 0.0];
-        }
+        $fee = $monthsBought === 0 && in_array($plan->category ?: 'normal', self::ENTRANCE_FEE_CATEGORIES, true)
+            ? (float) self::ENTRANCE_FEE
+            : 0.0;
 
-        $price = max(self::PRICE_FLOOR, $listPrice - $loyaltyCount * self::DISCOUNT_STEP);
-
-        return ['price' => (float) $price, 'discount' => (float) ($listPrice - $price)];
+        return ['price' => $listPrice + $fee, 'entrance_fee' => $fee];
     }
 
     /** Walk-in packages are one-time visits: they are recorded in Transactions, not subscribed to. */

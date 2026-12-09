@@ -328,6 +328,7 @@ export function useTransactions() {
           </div>
           <div class="dashed-line"></div>
           <div class="flex-between"><span>${esc(receipt.itemName)}:</span><span>&#8369;${formatNumber(receipt.basePrice)}</span></div>
+          ${receipt.entranceFee > 0 ? `<div class="flex-between"><span>Entrance Fee (one-time):</span><span>&#8369;${formatNumber(receipt.entranceFee)}</span></div>` : ''}
           ${receipt.discount > 0 ? `<div class="flex-between" style="font-size: 10px;"><span>Loyalty Discount:</span><span>-&#8369;${formatNumber(receipt.discount)}</span></div>` : ''}
           <div class="dashed-line"></div>
           <div class="flex-between"><span>Sub Total:</span><span>&#8369;${formatNumber(txn.amount)}</span></div>

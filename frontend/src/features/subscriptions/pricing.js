@@ -5,17 +5,19 @@ import { isCurrentSubscription, isRunningSubscription } from './subscriptionStat
  * The server decides the price (backend/app/Services/SubscriptionPricing.php);
  * these show the same number before anything is saved.
  *
- * Loyalty discount: PHP 20 off for every month the member already bought (each
- * paid sale or renewal), on packages above PHP 300, never below PHP 300. It
- * applies to a new sale, a renewal (early or late) and an upgrade alike.
+ * Entrance fee: a member's first month on a normal (Monthly) package costs the
+ * package price plus a one-time PHP 200 entrance fee (PHP 500 + 200 = PHP 700).
+ * Every month after that is the package price, for good, even after a break.
+ * With Coach packages never have the fee.
  */
-export const LOYALTY_DISCOUNT_STEP = 20;
-export const LOYALTY_PRICE_FLOOR = 300;
+export const ENTRANCE_FEE = 200;
+const ENTRANCE_FEE_CATEGORIES = ['normal'];
 
 /**
  * How many months the member already bought, as the server counted it.
  * beforePeriod: only those bought before their current period began (what an
- * upgrade of this period is priced with). 0 for a member who never subscribed.
+ * upgrade of this period is priced with). 0 for a member who never subscribed
+ * (a new member, who pays the entrance fee).
  */
 export function loyaltyCountOf(subscriptions, memberId, { beforePeriod = false } = {}) {
   const sub = subscriptions.find(item => String(item.member_id) === String(memberId));
@@ -23,18 +25,34 @@ export function loyaltyCountOf(subscriptions, memberId, { beforePeriod = false }
   return Number(beforePeriod ? sub.loyalty_count_before_period : sub.loyalty_count) || 0;
 }
 
-/** { price, discount } for a package, given how many months the member already bought. */
-export function getLoyaltyPrice(plan, monthsBought) {
+/**
+ * { price, entranceFee } for a package, given how many months the member
+ * already bought. price includes the entrance fee.
+ */
+export function getSubscriptionPrice(plan, monthsBought) {
   const listPrice = Number(plan?.price) || 0;
-  if (listPrice <= LOYALTY_PRICE_FLOOR) return { price: listPrice, discount: 0 };
+  const entranceFee = Number(monthsBought) === 0 && ENTRANCE_FEE_CATEGORIES.includes(plan?.category || 'normal')
+    ? ENTRANCE_FEE
+    : 0;
+  return { price: listPrice + entranceFee, entranceFee };
+}
 
-  let discount = monthsBought * LOYALTY_DISCOUNT_STEP;
-  let price = listPrice - discount;
-  if (price < LOYALTY_PRICE_FLOOR) {
-    price = LOYALTY_PRICE_FLOOR;
-    discount = listPrice - LOYALTY_PRICE_FLOOR;
-  }
-  return { price, discount };
+/**
+ * The package money a running subscription's current period has paid: what
+ * was paid, minus an entrance fee paid with the first month (as the server
+ * counted it).
+ */
+export function getPackageMoneyPaid(subscription) {
+  return Math.max(0, (Number(subscription?.amount_paid) || 0) - (Number(subscription?.entrance_fee_paid) || 0));
+}
+
+/**
+ * What an upgrade of a running subscription to newPlan costs, as the server
+ * charges it: the new package's price (never an entrance fee: the member has
+ * already joined) minus the package money already paid.
+ */
+export function getUpgradeAmountDue(newPlan, subscription) {
+  return Math.max(0, (Number(newPlan?.price) || 0) - getPackageMoneyPaid(subscription));
 }
 
 /** A YYYY-MM-DD date string moved by `days` days (local calendar, no time zone surprises). */

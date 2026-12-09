@@ -66,7 +66,7 @@ class PaymentDateAndReceiptTest extends TestCase
 
         $this->assertSame([['2026-12-02', '2026-12-20', '2027-01-19', 600.0]], $this->payments());
         $kpis = collect($this->getJson('/api/reports?start=2026-12-02&end=2026-12-02')->json('Payments.kpis'))->pluck('value', 'label');
-        $this->assertSame(['₱ 600', '1'], [$kpis['Total Income'], $kpis['Payments']]);
+        $this->assertSame(['₱ 800', '1'], [$kpis['Total Income'], $kpis['Payments']]); // with the ₱200 entrance fee
         $later = collect($this->getJson('/api/reports?start=2026-12-20&end=2026-12-20')->json('Payments.kpis'))->pluck('value', 'label');
         $this->assertSame('₱ 0', $later['Total Income']);
     }

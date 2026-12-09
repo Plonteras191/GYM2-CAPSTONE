@@ -132,11 +132,10 @@ class OneSubscriptionPerMemberTest extends TestCase
         $this->postJson("/api/memberships/{$sub->id}/renew", ['payment_method' => 'Cash'])->assertOk();
         Carbon::setTestNow('2026-12-02 11:00:00');
 
-        // ₱600 for September does not count; only this period's ₱580 does
-        // (₱20 loyalty discount for September). The upgrade costs what With
-        // Coach would cost this member, ₱2,480, minus ₱580.
+        // September (₱600 + ₱200 entrance fee) does not count; only this
+        // period's ₱600 does. The upgrade costs ₱2,500 minus ₱600.
         $listed = $this->getJson('/api/memberships')->json()[0];
-        $this->assertEquals(580, $listed['amount_paid']);
+        $this->assertEquals(600, $listed['amount_paid']);
         $this->putJson("/api/memberships/{$sub->id}", [
             'plan_id' => $this->coach->id, 'plan_type' => 'With Coach', 'payment_method' => 'Cash',
         ])->assertOk()->assertJson(['amount_charged' => 1900]);
