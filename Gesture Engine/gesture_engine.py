@@ -100,8 +100,9 @@ FACE_DOWNLOAD_DIR = os.path.join(BASE_DIR, 'data', 'faces')
 # set up there are offered, each with the name set there (camera_sources.py),
 # so the camera list never shows one that cannot work.
 CCTV_STREAM_URLS = camera_sources.cctv_urls(os.environ)
-# A CCTV with its MAC set (CCTV_2_MAC=...) is found again by MAC when its IP
-# changes, e.g. on another router (camera_finder.py).
+# When a CCTV's IP changes, e.g. on another router, the engine finds it again
+# by its MAC (CCTV_2_MAC=..., when set) or by its user name and password
+# (camera_finder.py).
 CCTV_MACS = camera_finder.camera_macs(os.environ)
 CCTV_LOOKUP_EVERY_S = 20
 cctv_lookups = {}  # source -> (when, url last used)
@@ -111,9 +112,8 @@ def cctv_url_for(source):
     """The CCTV's URL with the IP the camera has now. Looked up at most every
     20 s, so a camera that is off does not cause a network search every second."""
     url = CCTV_STREAM_URLS[source]
-    mac = CCTV_MACS.get(source)
-    if not mac:
-        return url
+    # With no MAC set, the camera is still found by its user name and password.
+    mac = CCTV_MACS.get(source, '')
     last = cctv_lookups.get(source)
     if last and time.monotonic() - last[0] < CCTV_LOOKUP_EVERY_S:
         return last[1]

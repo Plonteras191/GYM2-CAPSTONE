@@ -45,10 +45,37 @@ class Network:
     def reachable(self, ip, port):
         return ip in self.devices
 
+    def search(self, url, networks, hosts):
+        """The camera found by its user name and password (the IP in
+        `password_ok`), which also teaches the computer every MAC."""
+        self.searches += 1
+        self.known |= set(self.devices)
+        return getattr(self, 'password_ok', '')
+
+
+Network.searches = 0
+
 
 def resolve(url, network, mac=MAC):
     return cf.resolve(url, mac, table=network.table, scan=network.scan,
-                      networks=network.networks, reachable=network.reachable)
+                      networks=network.networks, reachable=network.reachable,
+                      search=network.search)
+
+
+class FakeCamera:
+    """An RTSP server that wants Digest login admin / p@ss@word."""
+
+    def __init__(self, realm='IP Camera', qop=''):
+        self.realm, self.qop, self.asked = realm, qop, []
+
+    def __call__(self, ip, port, uri, auth=''):
+        self.asked.append(auth)
+        challenge = f'Digest realm="{self.realm}", nonce="abc123"' + (f', qop="{self.qop}"' if self.qop else '')
+        if not auth:
+            return 401, [challenge, 'Basic realm="x"']
+        p = cf._auth_params(auth[6:])
+        expected = cf.authorization([challenge], 'admin', 'p@ss@word', 'DESCRIBE', uri, cnonce=p.get('cnonce'))
+        return (200, []) if auth == expected else (401, [challenge])
 
 
 class MacTest(unittest.TestCase):
@@ -124,10 +151,63 @@ class ResolveTest(unittest.TestCase):
         self.assertIn('same router', note)
         self.assertNotIn('p@ss', note)  # never print the password
 
-    def test_without_a_mac_nothing_is_looked_up(self):
-        network = Network({})
+    def test_without_a_mac_the_camera_where_the_url_says_is_used(self):
+        network = Network({'192.168.1.39': MAC})
         self.assertEqual(resolve(GYM_URL, network, mac=''), (GYM_URL, ''))
-        self.assertEqual(network.sweeps, 0)
+        self.assertEqual((network.sweeps, network.searches), (0, 0))
+
+    def test_without_a_mac_the_camera_is_found_by_its_password(self):
+        network = Network({'192.168.254.31': MAC}, )
+        network.password_ok = '192.168.254.31'
+        url, note = resolve(GYM_URL, network, mac='')
+        self.assertIn('@192.168.254.31:554', url)
+        self.assertIn('user name and password', note)
+        self.assertNotIn('p@ss', note)
+
+    def test_a_camera_with_another_mac_is_found_by_its_password(self):
+        # e.g. at the gym on Wi-Fi, at home on a LAN cable: another MAC.
+        lan_mac = 'ec-71-db-b5-22-07'
+        network = Network({'192.168.254.31': lan_mac})
+        network.password_ok = '192.168.254.31'
+        url, note = resolve(GYM_URL, network)
+        self.assertIn('@192.168.254.31:554', url)
+        self.assertIn(lan_mac, note)  # tells which MAC to add to .env
+
+    def test_several_macs_any_one_is_enough(self):
+        network = Network({'192.168.254.31': 'ec-71-db-b5-22-07'}, known={'192.168.254.31'})
+        url, _ = resolve(GYM_URL, network, mac='EC:71:DB:B5:22:6, ec-71-db-b5-22-07')
+        self.assertIn('@192.168.254.31:554', url)
+        self.assertEqual(network.searches, 0)
+        self.assertEqual(cf.camera_macs({'CCTV_2_MAC': 'EC:71:DB:B5:22:6, ec-71-db-b5-22-07'}),
+                         {'cctv_2': 'ec-71-db-b5-22-06,ec-71-db-b5-22-07'})
+
+    def test_a_missing_camera_note_says_where_to_type_the_ip(self):
+        network = Network({})
+        _, note = resolve(GYM_URL, network)
+        self.assertIn('.env', note)
+
+
+class PasswordTest(unittest.TestCase):
+    def test_the_camera_accepts_its_password(self):
+        camera = FakeCamera()
+        self.assertTrue(cf.rtsp_accepts(GYM_URL, '192.168.254.31', ask=camera))
+        self.assertTrue(camera.asked[1].startswith('Digest '))  # Digest preferred over Basic
+
+    def test_digest_with_qop(self):
+        self.assertTrue(cf.rtsp_accepts(GYM_URL, '192.168.254.31', ask=FakeCamera(qop='auth')))
+
+    def test_another_camera_with_another_password_is_not_it(self):
+        other = 'rtsp://admin:wrong@192.168.1.39:554/Preview_01_main'
+        self.assertFalse(cf.rtsp_accepts(other, '192.168.254.31', ask=FakeCamera()))
+
+    def test_a_device_that_is_not_a_camera(self):
+        self.assertFalse(cf.rtsp_accepts(GYM_URL, '192.168.254.9', ask=lambda *a: (0, [])))
+
+    def test_only_the_device_that_accepts_is_chosen(self):
+        hosts = ['192.168.254.5', '192.168.254.31']
+        found = cf.find_by_rtsp(GYM_URL, hosts=hosts, accepts=lambda url, ip: ip == '192.168.254.31')
+        self.assertEqual(found, '192.168.254.31')
+        self.assertEqual(cf.find_by_rtsp(GYM_URL, hosts=[], accepts=lambda u, i: True), '')
 
 
 if __name__ == '__main__':
