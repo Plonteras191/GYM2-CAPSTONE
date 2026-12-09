@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import {
   FiX, FiMapPin, FiPhone, FiCalendar,
-  FiChevronDown, FiChevronUp, FiLock, FiPlus, FiTrash2, FiInfo, FiCamera, FiCheck, FiCopy
+  FiChevronDown, FiChevronUp, FiLock, FiPlus, FiTrash2, FiInfo, FiCamera, FiCheck, FiCopy, FiPrinter, FiLoader
 } from 'react-icons/fi';
 import api from '../../../api';
+import { openPrintWindow, workoutLogHtml, workoutPlanHtml } from '../workoutPrint';
 import MemberAttendanceCalendar from './MemberAttendanceCalendar';
 import Pagination from '../../../components/ui/Pagination';
 import StyledSelect from '../../../components/ui/StyledSelect';
@@ -50,6 +51,13 @@ const hasCoachPackage = (member) => {
 };
 
 /** The date a weekday's tasks are scheduled for: today, or the next upcoming one (same rule the save uses). */
+/** YYYY-MM-DD in the local calendar, `daysAgo` days before today. */
+const localDayKey = (daysAgo = 0) => {
+  const day = new Date();
+  day.setDate(day.getDate() - daysAgo);
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+};
+
 const getPlanDate = (dayIndex) => {
   const today = new Date();
   const todayIndex = (today.getDay() + 6) % 7;
@@ -83,6 +91,9 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
   const [exercisePage, setExercisePage] = useState(1);
   const [mobileCoachView, setMobileCoachView] = useState('routine');
   const [isSavingPlan, setIsSavingPlan] = useState(false);
+  // The dates of the printed workout log: the last 7 days unless the coach picks others.
+  const [printFrom, setPrintFrom] = useState(() => localDayKey(6));
+  const [printTo, setPrintTo] = useState(() => localDayKey(0));
   const [isProfileDataLoading, setIsProfileDataLoading] = useState(false);
   const [profileDataError, setProfileDataError] = useState('');
   const [profileDataRetry, setProfileDataRetry] = useState(0);
@@ -349,6 +360,21 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
 
   if (!isOpen || !member) return null;
 
+  // Printed copies for the member: only With Coach members get plans and checked workouts.
+  const canPrintWorkouts = hasCoachPackage(member);
+  const memberFullName = `${member.firstName || member.first_name || ''} ${member.lastName || member.last_name || ''}`.trim();
+  const printBlocked = () => onShowAlert('Print window blocked', 'The browser blocked the print window. Allow pop-ups for this page, then try again.', 'error');
+  const printDatesValid = Boolean(printFrom && printTo && printFrom <= printTo);
+  const handlePrintWorkoutLog = () => {
+    if (!printDatesValid) return;
+    const html = workoutLogHtml({ memberName: memberFullName, packageName: member.plan, logs: workouts, from: printFrom, to: printTo, statusOf: getTaskStatus });
+    if (!openPrintWindow(html)) printBlocked();
+  };
+  const handlePrintWorkoutPlan = () => {
+    const html = workoutPlanHtml({ memberName: memberFullName, packageName: member.plan, routine: weeklyRoutine, cameraChecks: ex => Boolean(getGestureClass(ex)) });
+    if (!openPrintWindow(html)) printBlocked();
+  };
+
   const profileBmi = getBmiInfo(member.height, member.weight);
   const requestClose = () => unsavedChangesGuard.requestClose(onClose);
 
@@ -469,20 +495,22 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
               ))}
             </div>
 
-            {(isProfileDataLoading || profileDataError) && (
-              <div className={`mx-4 mt-3 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${profileDataError ? 'border-negative/40 bg-negative-soft text-negative dark:border-negative/40 dark:bg-negative-soft dark:text-negative' : 'border-line bg-field text-ink-2 dark:border-line dark:bg-panel dark:text-ink-2'}`}>
-                <p role={profileDataError ? 'alert' : 'status'}>
-                  {profileDataError || 'Loading member activity...'}
-                </p>
-                {profileDataError && (
-                  <button type="button" onClick={() => setProfileDataRetry(retry => retry + 1)} className="shrink-0 font-medium underline">
-                    Retry
-                  </button>
-                )}
+            {profileDataError && !isProfileDataLoading && (
+              <div className="mx-4 mt-3 flex items-center justify-between gap-3 rounded-xl border border-negative/40 bg-negative-soft px-4 py-3 text-sm text-negative">
+                <p role="alert">{profileDataError}</p>
+                <button type="button" onClick={() => setProfileDataRetry(retry => retry + 1)} className="shrink-0 font-medium underline">
+                  Retry
+                </button>
               </div>
             )}
 
-            {/* Tab Content */}
+            {/* Tab Content (a spinner in the middle while the member's activity loads) */}
+            {isProfileDataLoading ? (
+              <div role="status" className="flex flex-1 flex-col items-center justify-center gap-3 text-ink-2">
+                <FiLoader size={30} className="animate-spin text-brand-gold" aria-hidden="true" />
+                <p className="text-sm font-medium">Loading member activity…</p>
+              </div>
+            ) : (
             <div className="flex-1 p-1 flex flex-col min-h-0 overflow-hidden">
 
               {/* ATTENDANCE CALENDAR */}
@@ -521,7 +549,30 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
               {/* WORKOUT LOGS */}
               {activeTab === 'workouts' && (
                 <div className="animate-in fade-in slide-in-from-bottom-2 h-full flex min-h-0 flex-col">
-                  <div className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-line bg-panel shadow-sm dark:border-line dark:bg-panel">
+                  {/* One card: the print bar on top, the history below. */}
+                  <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-panel shadow-sm dark:border-line dark:bg-panel">
+                  {canPrintWorkouts && (
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-4 py-2.5">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-ink">Workout history</p>
+                        {!printDatesValid && <p role="alert" className="text-xs font-medium text-negative">Pick a From date on or before the To date.</p>}
+                      </div>
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <label className="flex items-center gap-1.5">
+                          <span className="text-xs font-medium text-muted">From</span>
+                          <input type="date" value={printFrom} max={printTo || undefined} onChange={e => setPrintFrom(e.target.value)} className="h-9 rounded-lg border border-line bg-field px-2.5 text-sm text-ink" />
+                        </label>
+                        <label className="flex items-center gap-1.5">
+                          <span className="text-xs font-medium text-muted">To</span>
+                          <input type="date" value={printTo} min={printFrom || undefined} onChange={e => setPrintTo(e.target.value)} className="h-9 rounded-lg border border-line bg-field px-2.5 text-sm text-ink" />
+                        </label>
+                        <button type="button" onClick={handlePrintWorkoutLog} disabled={!printDatesValid} className="press flex h-9 items-center gap-2 whitespace-nowrap rounded-lg bg-brand-gold px-3.5 text-sm font-medium text-brand-dark shadow-sm transition-colors hover:bg-brand-gold-500 disabled:cursor-not-allowed disabled:opacity-60">
+                          <FiPrinter size={15} aria-hidden="true" /> Print
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  <div className="min-h-0 flex-1 overflow-y-auto">
                     <table className="w-full text-left border-collapse">
                       <thead className="sticky top-0 z-10 bg-field border-b border-line">
                         <tr>
@@ -559,7 +610,7 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                             <React.Fragment key={idx}>
                               <tr onClick={() => setExpandedDate(prev => prev === group.date ? null : group.date)} className="hover:bg-hover transition-colors cursor-pointer group">
                                 <td className="px-6 py-4 whitespace-nowrap text-center"><div className="font-medium text-ink dark:text-muted text-sm">{group.date}</div></td>
-                                <td className="px-6 py-4 text-center"><span className="text-sm font-medium text-muted group-hover:text-neutral-900 dark:group-hover:text-neutral-100 transition-colors">{group.exercises.length} Exercises Recorded</span></td>
+                                <td className="px-6 py-4 text-center"><span className="text-sm font-medium text-muted group-hover:text-neutral-900 dark:group-hover:text-neutral-100 transition-colors">{group.exercises.length} {group.exercises.length === 1 ? 'exercise' : 'exercises'}</span></td>
                                 <td className="px-6 py-4 whitespace-nowrap">
                                   <div className="flex items-center justify-center gap-3">
                                     {groupBadge}
@@ -615,6 +666,7 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                       </tbody>
                     </table>
                   </div>
+                  </div>
                   <Pagination
                     currentPage={workoutPage}
                     totalPages={totalWorkoutPages}
@@ -656,14 +708,17 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                       </p>
                     </div>
                   )}
-                  <p className="mb-2 px-1 text-sm text-ink-2">
-                    Pick exercises on the left and choose the day on the right. A saved plan covers the next 7 days, starting today.
-                    {' '}<span className="font-semibold text-ink">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 text-xs text-muted">
+                    <p className="flex min-w-0 items-center gap-1.5">
+                      <FiInfo size={13} className="shrink-0" aria-hidden="true" />
+                      Pick exercises on the left, then the day on the right. A saved plan starts today and repeats every week.
+                    </p>
+                    <p className="shrink-0 font-medium">
                       {plannedExerciseCount === 0
-                        ? 'Nothing planned yet.'
-                        : `${plannedExerciseCount} exercise${plannedExerciseCount === 1 ? '' : 's'} planned, ${plannedCameraCount} checked by the camera.`}
-                    </span>
-                  </p>
+                        ? 'Nothing planned yet'
+                        : `${plannedExerciseCount} exercise${plannedExerciseCount === 1 ? '' : 's'} a week · ${plannedCameraCount} checked by camera`}
+                    </p>
+                  </div>
 
                   <div className="relative flex min-h-[520px] flex-1 flex-col lg:min-h-0">
                   <div className="lg:absolute lg:inset-0 border border-line rounded-xl bg-panel shadow-sm flex flex-col sm:flex-row flex-1 overflow-y-auto sm:overflow-hidden min-h-[520px] lg:min-h-0">
@@ -747,7 +802,7 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
 
                     {/* Selected Routine */}
                     <div className={`w-full sm:w-1/2 min-h-[14rem] min-w-0 flex flex-col bg-panel sm:min-h-0 ${mobileCoachView === 'routine' ? 'flex flex-1' : 'hidden sm:flex'}`}>
-                      <div className="grid w-full flex-shrink-0 grid-cols-7 border-b border-line bg-field dark:border-line dark:bg-field">
+                      <div className="grid w-full flex-shrink-0 grid-cols-7 gap-1 border-b border-line bg-field p-1.5 dark:border-line dark:bg-field">
                         {daysOfWeek.map((day, dayIndex) => {
                           const date = getPlanDate(dayIndex);
                           const isToday = dayIndex === (new Date().getDay() + 6) % 7;
@@ -760,14 +815,10 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                               aria-label={`${day}, ${dateLabel}${isToday ? ' (today)' : ''}, ${count} exercise${count === 1 ? '' : 's'}`}
                               title={`${day}, ${dateLabel}`}
                               onClick={() => { setActiveDay(day); setIsCopyOpen(false); }}
-                              className={`flex w-full min-w-0 flex-col items-center gap-0.5 border-b-2 px-1 py-2 transition-colors ${activeDay === day ? 'border-brand-gold bg-panel text-ink' : 'border-transparent text-muted hover:text-ink'}`}
+                              className={`flex w-full min-w-0 flex-col items-center justify-center rounded-lg px-1 py-1.5 transition-colors ${activeDay === day ? 'bg-panel text-ink shadow-sm ring-1 ring-brand-gold' : 'text-muted hover:bg-hover hover:text-ink'}`}
                             >
-                              <span className="text-sm font-semibold">{day.slice(0, 3)}</span>
-                              <span className="text-[11px] opacity-80">{dateLabel}</span>
-                              <span className="flex h-5 items-center gap-1 text-[11px] font-medium">
-                                {isToday && <span className="text-brand-gold-700 dark:text-brand-gold">Today</span>}
-                                {count > 0 && <span className="min-w-5 rounded-full bg-brand-gold px-1.5 text-center text-brand-dark">{count}</span>}
-                              </span>
+                              <span className="text-sm font-semibold leading-tight">{day.slice(0, 3)}</span>
+                              <span className={`text-[11px] leading-tight ${isToday ? 'font-medium text-brand-gold-700 dark:text-brand-gold' : 'opacity-80'}`}>{isToday ? 'Today' : dateLabel}</span>
                             </button>
                           );
                         })}
@@ -862,9 +913,22 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                             ? <>Not saved yet. Press “Save plan” to keep your changes.</>
                             : <><FiCheck size={14} aria-hidden="true" /> All changes saved</>}
                         </p>
-                        <button onClick={handleAssignWeeklyPlan} disabled={isSavingPlan || !isPlanDirty} className="mx-1 flex min-h-[38px] w-[calc(100%-8px)] items-center justify-center rounded-lg border-0 bg-brand-gold hover:bg-brand-gold-500 px-3.5 py-2 font-sans text-[15px] font-medium normal-case text-brand-dark shadow-sm transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-60">
+                        <div className="mx-1 flex gap-2">
+                        <button onClick={handleAssignWeeklyPlan} disabled={isSavingPlan || !isPlanDirty} className="flex min-h-[38px] min-w-0 flex-1 items-center justify-center rounded-lg border-0 bg-brand-gold hover:bg-brand-gold-500 px-3.5 py-2 font-sans text-[15px] font-medium normal-case text-brand-dark shadow-sm transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-60">
                           {isSavingPlan ? 'Saving plan…' : 'Save plan'}
                         </button>
+                        {canPrintWorkouts && (
+                          <button
+                            type="button"
+                            onClick={handlePrintWorkoutPlan}
+                            disabled={isPlanDirty || plannedExerciseCount === 0}
+                            title={isPlanDirty ? 'Save the plan first, so the printed copy matches it.' : plannedExerciseCount === 0 ? 'Nothing planned yet.' : undefined}
+                            className="flex min-h-[38px] min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-line bg-panel px-3.5 py-2 text-[15px] font-medium text-ink shadow-sm transition-all hover:bg-hover active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            <FiPrinter size={16} aria-hidden="true" /> Print workout plan
+                          </button>
+                        )}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -872,6 +936,7 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                 </div>
               )}
             </div>
+            )}
           </div>
         </div>
       </div>
