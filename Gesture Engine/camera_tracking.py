@@ -5,7 +5,9 @@ much farther away. Once a face confirms who a body is, the body keeps that
 name while it stays tracked, so members stay named when they train away from
 the camera. A clothing-colour check (torso HSV histogram) drops the name if
 the tracked body no longer looks like the person the face confirmed, e.g.
-after two people cross paths.
+after two people cross paths. A body seen again after a moment out of sight
+must show the face again when someone else could have stepped into its spot
+(recheck_needed).
 """
 
 import os
@@ -13,8 +15,24 @@ import os
 import cv2
 import numpy as np
 
+
+def _env_seconds(name, default):
+    try:
+        return float(os.getenv(name, default))
+    except (TypeError, ValueError):
+        print(f"[WARNING] Invalid {name}; using default {default}.")
+        return float(default)
+
+
 # How long a body keeps its name without the face being seen again.
 IDENTITY_MAX_UNCONFIRMED = float(os.getenv('IDENTITY_MAX_UNCONFIRMED', '120'))
+# A named body seen again after at least this many seconds out of sight must
+# show the member's face again, unless nobody else could be that body (see
+# recheck_needed). 0 = off.
+IDENTITY_RECHECK_SECONDS = _env_seconds('IDENTITY_RECHECK_SECONDS', '0.5')
+# Skeleton checks that must have missed the body too, so a moment when the
+# engine was slow (no checks at all) does not count as out of sight.
+RECHECK_MIN_MISSED = 2
 # Bhattacharyya distance (0 = identical, 1 = completely different).
 APPEARANCE_MAX_DISTANCE = 0.55
 # Stricter limit right after the body overlapped another person.
@@ -162,19 +180,85 @@ def update_pose_track_identity(track, face, now, appearance=None, overlapped=Fal
     return track['name'], track['member_id'], track.get('workout_eligible', False)
 
 
-def boxes_overlap(box_a, box_b, min_iou=0.15):
-    """True if two (top, right, bottom, left) boxes overlap noticeably."""
+def box_iou(box_a, box_b):
+    """Intersection over union of two (top, right, bottom, left) boxes."""
     top = max(box_a[0], box_b[0])
     left = max(box_a[3], box_b[3])
     bottom = min(box_a[2], box_b[2])
     right = min(box_a[1], box_b[1])
     if bottom <= top or right <= left:
-        return False
+        return 0.0
     intersection = (bottom - top) * (right - left)
     area_a = (box_a[2] - box_a[0]) * (box_a[1] - box_a[3])
     area_b = (box_b[2] - box_b[0]) * (box_b[1] - box_b[3])
     union = area_a + area_b - intersection
-    return union > 0 and intersection / union >= min_iou
+    return intersection / union if union > 0 else 0.0
+
+
+def boxes_overlap(box_a, box_b, min_iou=0.15):
+    """True if two (top, right, bottom, left) boxes overlap noticeably."""
+    iou = box_iou(box_a, box_b)
+    return iou > 0 and iou >= min_iou
+
+
+def body_match_score(box, old_box):
+    """How well a body continues a tracked body's last box; None if too far.
+
+    Between two skeleton checks a person moves only a little: the boxes
+    overlap (IoU over 0.1) or the centres are close (under 45 px or a
+    quarter of the body's width). Higher is a better match.
+    """
+    top, right, bottom, left = box
+    center_x, center_y = (left + right) // 2, (top + bottom) // 2
+    old_center_x = (old_box[1] + old_box[3]) // 2
+    old_center_y = (old_box[0] + old_box[2]) // 2
+    distance = ((center_x - old_center_x) ** 2 + (center_y - old_center_y) ** 2) ** 0.5
+    iou = box_iou(box, old_box)
+    if iou > 0.1:
+        return iou
+    if distance < max(45, (right - left) * 0.25):
+        return 1.0 / (1.0 + distance)
+    return None
+
+
+def at_picture_edge(box, frame_width, frame_height, margin=2):
+    """True if a body box touches the left, right or bottom edge of the
+    picture, where people walk into and out of view."""
+    top, right, bottom, left = box
+    return left <= margin or right >= frame_width - margin or bottom >= frame_height - margin
+
+
+def recheck_needed(track, box, unseen, missed, face_member, other_boxes, frame_width, frame_height):
+    """True if a named body seen again must show the member's face first.
+
+    track: the tracked body, still holding its box from before it was lost.
+    box: where the body is now. unseen: seconds since it was last seen;
+    missed: skeleton checks since then. face_member: the member whose
+    confirmed face is on the body right now, or None. other_boxes: the
+    other bodies in view now and those seen in the last moments.
+
+    While a member is out of sight, someone else can step into the same
+    spot, and similar clothes pass the clothing check, so that person's
+    exercise could be counted for the member (found 2026-12-10). Without
+    the face, the name is kept only when nobody else could be this body:
+    no other person near it (now or just before), and not at the edge of
+    the picture, where people walk into and out of view. A member alone in
+    the middle of the picture whom the camera misses for a moment keeps
+    the name, as before.
+    """
+    if track.get('member_id') is None or IDENTITY_RECHECK_SECONDS <= 0:
+        return False
+    if unseen < IDENTITY_RECHECK_SECONDS or missed < RECHECK_MIN_MISSED:
+        return False
+    if face_member is not None and face_member == track['member_id']:
+        return False
+    old_box = track['box']
+    if at_picture_edge(box, frame_width, frame_height) or at_picture_edge(old_box, frame_width, frame_height):
+        return True
+    return any(
+        body_match_score(box, other) is not None or body_match_score(other, old_box) is not None
+        for other in other_boxes
+    )
 
 
 def head_region(landmarks, frame_width, frame_height, scale=3.0):

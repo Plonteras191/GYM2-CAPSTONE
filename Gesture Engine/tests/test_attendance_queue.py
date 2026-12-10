@@ -5,7 +5,7 @@ from datetime import datetime
 
 import requests
 
-from attendance_queue import QUEUED, REJECTED, SENT, AttendanceSender
+from attendance_queue import QUEUED, REJECTED, SENT, AttendanceSender, EarlyArrivals
 
 
 class FakeResponse:
@@ -102,11 +102,21 @@ class AttendanceSenderTests(unittest.TestCase):
         self.assertIn('401', detail)
         self.assertEqual(self.sender.pending(), 0)
 
-    def test_saved_check_ins_from_a_previous_day_are_dropped(self):
+    def test_a_check_in_saved_overnight_is_delivered_the_next_morning(self):
         self.laravel.mode = 'down'
+        self.clock = datetime(2026, 11, 13, 20, 50, 0)
         self.sender.submit(7, 'Juan')
 
-        self.clock = datetime(2026, 11, 14, 9, 0, 0)
+        self.clock = datetime(2026, 11, 14, 8, 0, 0)
+        self.laravel.mode = 'ok'
+        self.assertEqual(self.sender.flush(), 0)
+        self.assertEqual(self.laravel.received[0]['checked_in_at'], '2026-11-13 20:50:00')
+
+    def test_saved_check_ins_older_than_three_days_are_dropped(self):
+        self.laravel.mode = 'down'
+        self.sender.submit(7, 'Juan')  # Nov 13
+
+        self.clock = datetime(2026, 11, 17, 9, 0, 0)
         self.laravel.mode = 'ok'
         self.assertEqual(self.sender.flush(), 0)
         self.assertEqual(self.laravel.received, [])
@@ -122,3 +132,25 @@ class AttendanceSenderTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class EarlyArrivalsTests(unittest.TestCase):
+    def test_a_member_seen_before_opening_is_tried_again_until_accepted(self):
+        early = EarlyArrivals()
+        early.add(7, 'Juan', 0.3, now=datetime(2026, 12, 10, 6, 50))
+        early.add(7, 'Juan', 0.2, now=datetime(2026, 12, 10, 6, 55))  # seen again: first time kept
+
+        due = early.due(now=datetime(2026, 12, 10, 7, 0, 30))
+        self.assertEqual([(e['member_id'], e['seen_at'].minute) for e in due], [(7, 50)])
+
+        early.remove(7)  # Laravel accepted the check-in
+        self.assertEqual(early.due(now=datetime(2026, 12, 10, 7, 1)), [])
+
+    def test_it_is_forgotten_after_the_wait_or_on_another_day(self):
+        early = EarlyArrivals(max_wait_seconds=90 * 60)
+        early.add(7, 'Juan', now=datetime(2026, 12, 10, 21, 5))  # after closing
+        self.assertEqual(early.due(now=datetime(2026, 12, 10, 22, 40)), [])
+
+        early.add(8, 'Ana', now=datetime(2026, 12, 10, 23, 50))
+        self.assertEqual(early.due(now=datetime(2026, 12, 11, 0, 10)), [], 'not carried into the next day')
+

@@ -51,3 +51,5 @@ OpenSesami.md
 
 # Check-ins waiting to be re-sent to Laravel
 Gesture Engine/data/
+# The engine's daily message logs (engine_log.py)
+Gesture Engine/logs/

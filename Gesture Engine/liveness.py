@@ -81,6 +81,24 @@ class BlinkDetector:
         return self.blinked
 
 
+class CheckedInToday:
+    """Members whose check-in Laravel already has today.
+
+    With the blink check on, a member who walks out of view and back (or
+    turns their head) gets a new face track. Without this, they would be
+    asked to blink again and their check-in sent again, though it is saved.
+    """
+
+    def __init__(self):
+        self._day = {}
+
+    def mark(self, member_id, day=None):
+        self._day[member_id] = day or time.strftime('%Y-%m-%d')
+
+    def has(self, member_id, day=None):
+        return self._day.get(member_id) == (day or time.strftime('%Y-%m-%d'))
+
+
 class FaceMeshEyes:
     """Measures EAR for a face region using MediaPipe Face Mesh.
 

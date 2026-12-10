@@ -10,7 +10,7 @@ member) are reported clearly and dropped, since retrying cannot fix them.
 import json
 import os
 import threading
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import requests
 
@@ -19,6 +19,49 @@ QUEUED = 'queued'      # saved to disk, will be retried
 REJECTED = 'rejected'  # Laravel refused it permanently; dropped
 
 TIME_FORMAT = '%Y-%m-%d %H:%M:%S'
+
+# Saved check-ins are kept this many days before today (the internet down
+# overnight must not lose last night's check-ins). Keep in step with
+# AttendanceController::SAVED_CHECK_IN_DAYS in the backend.
+SAVED_CHECK_IN_DAYS = 3
+
+
+class EarlyArrivals:
+    """Members recognized while the gym was closed (Laravel said outside_hours).
+
+    A member who arrives at 6:50 and is recognized then is refused, and may
+    stay in view until after 7:00, so the camera would never send them again.
+    They are kept here and tried again until Laravel accepts them, for at most
+    `max_wait_seconds` and only on the same day.
+    """
+
+    def __init__(self, max_wait_seconds=90 * 60):
+        self.max_wait_seconds = max_wait_seconds
+        self._entries = {}
+        self._lock = threading.Lock()
+
+    def add(self, member_id, name, match_distance=None, now=None):
+        now = now or datetime.now()
+        with self._lock:
+            # Keep the first time they were seen: the wait counts from then.
+            self._entries.setdefault(member_id, {
+                'member_id': member_id, 'name': name,
+                'match_distance': match_distance, 'seen_at': now,
+            })
+
+    def remove(self, member_id):
+        with self._lock:
+            self._entries.pop(member_id, None)
+
+    def due(self, now=None):
+        """The members to try again now; entries too old are forgotten."""
+        now = now or datetime.now()
+        with self._lock:
+            for member_id, entry in list(self._entries.items()):
+                seen_at = entry['seen_at']
+                if seen_at.date() != now.date() or (now - seen_at).total_seconds() > self.max_wait_seconds:
+                    del self._entries[member_id]
+            return list(self._entries.values())
 
 
 class AttendanceSender:
@@ -62,11 +105,11 @@ class AttendanceSender:
             if not entries:
                 return 0
 
-            today = self._now().strftime('%Y-%m-%d')
+            oldest_day = (self._now() - timedelta(days=SAVED_CHECK_IN_DAYS)).strftime('%Y-%m-%d')
             remaining = []
             for index, entry in enumerate(entries):
-                if not str(entry.get('checked_in_at', '')).startswith(today):
-                    # Laravel only accepts same-day arrival times.
+                if str(entry.get('checked_in_at', ''))[:10] < oldest_day:
+                    # Laravel only accepts the last few days' arrival times.
                     print(f"[ATTENDANCE] Dropped an old saved check-in for {entry.get('name')} ({entry.get('checked_in_at')}).")
                     continue
                 outcome, detail = self._send(entry)

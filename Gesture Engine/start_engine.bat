@@ -11,6 +11,10 @@ cd /d "%~dp0"
 if not exist "venv\Scripts\python.exe" goto not_set_up
 if not exist ".env" goto not_set_up
 
+rem If the camera gets stuck for good, the engine closes itself and this file
+rem starts it again.
+set ENGINE_RESTART_ON_HANG=1
+
 :loop
 echo.
 echo [%date% %time%] Starting Gesture Engine...

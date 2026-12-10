@@ -29,6 +29,7 @@ from mediapipe.tasks.python import vision as mp_vision
 from mediapipe.tasks.python.vision.core.vision_task_running_mode import VisionTaskRunningMode
 from mediapipe.framework.formats import landmark_pb2
 from camera_tracking import boxes_overlap, head_region, torso_histogram, update_pose_track_identity
+from camera_tracking import body_match_score, recheck_needed
 from camera_tracking import clear_identity as clear_pose_identity
 from camera_tracking import duplicate_identity_losers
 from monitoring import EXCLUDED, IDENTIFYING, MONITORED, WAITING_TURN, FocusLock, monitoring_status, subscription_tag
@@ -71,13 +72,18 @@ from face_enrollment import (
     faces_signature,
     missing_face_models,
     prune_downloaded_faces,
+    read_members_snapshot,
     resolve_face_path,
+    save_members_snapshot,
 )
 from face_encoder_pool import FaceEncoderPool
-from liveness import BlinkDetector, FaceMeshEyes, liveness_required_from_env
-from attendance_queue import SENT, AttendanceSender
+from liveness import BlinkDetector, CheckedInToday, FaceMeshEyes, liveness_required_from_env
+from attendance_queue import SENT, AttendanceSender, EarlyArrivals
+from gym_clock import ServerClock
+from workout_queue import PendingWorkouts
 from worker_supervisor import health_snapshot, start_supervised
 import camera_sources
+from camera_watchdog import CameraHeartbeat
 import camera_finder
 
 app = Flask(__name__)
@@ -186,6 +192,11 @@ LIVENESS_REQUIRED = liveness_required_from_env()
 BLINK_COLOR = (0, 215, 255)  # yellow (BGR)
 RENEW_COLOR = (0, 140, 255)  # orange (BGR)
 FACE_CACHE_PATH = os.path.join(BASE_DIR, 'models', 'face_cache.pkl')
+# Copy of Laravel's member list, used when the engine starts while the
+# internet or Laravel is down (face_enrollment.read_members_snapshot).
+MEMBERS_SNAPSHOT_PATH = os.path.join(BASE_DIR, 'data', 'members_snapshot.json')
+# Gym time from the server's clock, not the laptop's (gym_clock.py).
+server_clock = ServerClock()
 
 # Recognition tuning. Override in "Gesture Engine/.env"; calibrate with
 # scripts/eval_faces.py. Lower threshold = stricter matching. Distances are
@@ -241,6 +252,9 @@ FACE_ENCODER_PROCESSES = _env_number('FACE_ENCODER_PROCESSES', '2', int)
 face_encoder_pool = None  # started by start_background_workers()
 MOVE_CLOSER_LABEL = 'Move closer'
 logged_today = {}
+# Members Laravel already has a check-in for today: not asked to blink again
+# and not sent again when their face is found anew.
+checked_in_today = CheckedInToday()
 workout_cooldowns = {} # Prevents API spam!
 
 shared_faces = []
@@ -263,6 +277,8 @@ SEED_PREDICTIONS = 7
 # exercise was confirmed.
 REPLAY_MAX_SECONDS = 8.0
 workout_plans = {}
+# True once today's plans were read from Laravel since the engine started.
+workout_plans_loaded = False
 ambiguous_workout_plans = {}
 # member id -> exercise class -> {'id', 'sets', 'reps', 'counted'}: the
 # target of today's assigned task, and repetitions already saved for it.
@@ -274,13 +290,33 @@ COUNTED_EXERCISES = countable_exercises_from_env()
 # Counted repetitions are saved to Laravel at most this often while a
 # member is still working, so the coach sees progress even if they stop early.
 REP_PROGRESS_SECONDS = 3.0
-# (member id, exercise) -> repetitions counted so far today. Kept per member,
-# not per tracked body, so a member who steps out of view (or rests out of
-# frame between sets) resumes from their count instead of zero.
+# (member id, exercise, task id) -> repetitions counted so far. Kept per
+# member, not per tracked body, so a member who steps out of view (or rests
+# out of frame between sets) resumes from their count instead of zero.
 member_rep_counts = {}
-# (member id, exercise) -> time of the last frame counted, so frames replayed
-# after a short track loss are never counted twice.
+# Same keys -> time of the last frame counted, so frames replayed after a
+# short track loss are never counted twice.
 member_rep_fed_until = {}
+# Counts of tasks no longer assigned (verified, removed, or another day's)
+# are dropped this often.
+REP_COUNT_PRUNE_SECONDS = 60.0
+
+
+def prune_rep_counts(counts, targets):
+    """Drop counts whose task is not among today's assigned targets.
+
+    counts: {(member id, exercise, task id): ...}; targets: {str(member id):
+    {exercise: {'id': task id, ...}}}. Returns how many were dropped.
+    """
+    live = {
+        (str(member_id), exercise, target.get('id'))
+        for member_id, member_targets in targets.items()
+        for exercise, target in member_targets.items()
+    }
+    stale = [key for key in counts if (str(key[0]), key[1], key[2]) not in live]
+    for key in stale:
+        counts.pop(key, None)
+    return len(stale)
 WORKOUT_CONFIDENCE_THRESHOLD = 0.70
 # Gesture (workout) monitoring is a single-person module: exercises are
 # checked for one member at a time (monitoring.FocusLock), so attendance
@@ -440,14 +476,30 @@ def load_registered_faces():
     print(f"[FACE] Face recognition: SFace (match threshold {FACE_MATCH_THRESHOLD}, margin {FACE_MATCH_MARGIN}, "
           f"at least {FACE_MIN_AGREEING_VIEWS} agreeing views)")
     print("[SYNC] Fetching registered members from Laravel...")
+    offline = False
     try:
         response = requests.get(f"{LARAVEL_API}/ai/members-faces", headers=LARAVEL_HEADERS, timeout=10)
         response.raise_for_status()
         members = response.json()
+        if not isinstance(members, list):
+            raise ValueError("unexpected member list")
     except Exception as e:
         print(f"[ERROR] Failed to connect to Laravel: {e}")
-        print("="*50 + "\n")
-        return
+        # Nobody loaded yet (the engine just started): use the last copy of
+        # the list, so members are recognized while the internet is down.
+        members, saved_at = read_members_snapshot(MEMBERS_SNAPSHOT_PATH) if len(face_db[1]) == 0 else (None, None)
+        if not members:
+            print("="*50 + "\n")
+            return
+        offline = True
+        print(f"[SYNC] Using the member list saved {saved_at or 'earlier'} ({len(members)} members) until Laravel "
+              "answers. Check-ins are kept and sent once it does.")
+
+    if not offline:
+        try:
+            save_members_snapshot(MEMBERS_SNAPSHOT_PATH, members, server_clock.gym_now().strftime('%Y-%m-%d %H:%M'))
+        except (OSError, TypeError, ValueError) as snapshot_err:
+            print(f"  [WARNING] Could not save the member list copy: {snapshot_err}")
 
     with face_db_reload_lock:
         cache = EncodingCache(FACE_CACHE_PATH)
@@ -510,7 +562,9 @@ def load_registered_faces():
         member_subscriptions = {
             member['id']: member.get('subscription_status') for member in members
         }
-        loaded_faces_signature = faces_signature(members)
+        # Loaded from the saved copy: reload from Laravel as soon as it
+        # answers (photos missing offline are fetched then).
+        loaded_faces_signature = None if offline else faces_signature(members)
         print(f"[SYNC] {len(set(ids))} members ready ({len(ids)} face views).")
     print("="*50 + "\n")
 
@@ -533,12 +587,21 @@ def compute_iou(boxA, boxB):
 # saved here and retried, so no arrival is lost. Git-ignored.
 ATTENDANCE_QUEUE_PATH = os.path.join(BASE_DIR, 'data', 'attendance_queue.jsonl')
 ATTENDANCE_RETRY_SECONDS = 30
+# Arrival times in gym time from the server's clock, so a laptop clock that
+# is fast or set to another time zone cannot get every check-in refused.
 attendance_sender = AttendanceSender(
-    f"{LARAVEL_API}/ai/log-attendance", LARAVEL_HEADERS, ATTENDANCE_QUEUE_PATH
+    f"{LARAVEL_API}/ai/log-attendance", LARAVEL_HEADERS, ATTENDANCE_QUEUE_PATH,
+    now=server_clock.gym_now,
 )
+# Finished workouts that could not be saved, sent again the same day.
+WORKOUT_QUEUE_PATH = os.path.join(BASE_DIR, 'data', 'workout_queue.jsonl')
+pending_workouts = PendingWorkouts(WORKOUT_QUEUE_PATH, today=server_clock.gym_today)
+# Members recognized before opening: tried again every ATTENDANCE_RETRY_SECONDS
+# until the gym opens and Laravel accepts them (see EarlyArrivals).
+early_arrivals = EarlyArrivals()
 
 
-def log_attendance_to_laravel(member_id, name, match_distance=None):
+def log_attendance_to_laravel(member_id, name, match_distance=None, retry=False):
     current_time = time.time()
     if member_id in logged_today and (current_time - logged_today[member_id]) < 10.0:
         return
@@ -548,20 +611,55 @@ def log_attendance_to_laravel(member_id, name, match_distance=None):
     outcome, detail = attendance_sender.submit(
         member_id, name, camera_source=camera_mode, match_distance=match_distance
     )
+    if outcome == SENT and detail in ('logged', 'already_logged'):
+        checked_in_today.mark(member_id)
+        early_arrivals.remove(member_id)
     if outcome == SENT and detail == 'logged':
         print(f"\n>>> [ATTENDANCE SUCCESS] Logged: {name}!\n")
     elif outcome == SENT and detail == 'outside_hours':
-        print(f"[ATTENDANCE] {name} was recognized outside gym hours; not logged.")
+        # Maybe they came before opening: try again until the gym opens.
+        early_arrivals.add(member_id, name, match_distance)
+        if not retry:
+            print(f"[ATTENDANCE] {name} was recognized outside gym hours; will try again once the gym opens.")
 
 
 def attendance_retry_worker():
-    """Retry saved check-ins until Laravel accepts them."""
+    """Retry saved check-ins and finished workouts until Laravel accepts them."""
     while True:
         try:
             attendance_sender.flush()
         except Exception as error:
             print(f"[ATTENDANCE ERROR] Retry failed: {error}")
+        # Members recognized before opening (see early_arrivals).
+        for entry in early_arrivals.due():
+            try:
+                log_attendance_to_laravel(
+                    entry['member_id'], entry['name'], entry['match_distance'], retry=True,
+                )
+            except Exception as error:
+                print(f"[ATTENDANCE ERROR] Early-arrival retry failed: {error}")
+        try:
+            retry_pending_workouts()
+        except Exception as error:
+            print(f"[WORKOUT ERROR] Retry failed: {error}")
         time.sleep(ATTENDANCE_RETRY_SECONDS)
+
+
+def retry_pending_workouts():
+    """Send again today's finished workouts that could not be saved."""
+    if not workout_plans_loaded:
+        return  # today's plans not known yet (Laravel not reached since the start)
+    for entry in pending_workouts.due():
+        with workout_plans_lock:
+            still_assigned = entry['exercise'] in workout_plans.get(str(entry['member_id']), set())
+        if not still_assigned:
+            # Verified another way meanwhile (e.g. by the coach) or removed.
+            pending_workouts.remove(entry['member_id'], entry['exercise'])
+            continue
+        if not log_workout_to_laravel(
+            entry['member_id'], entry['name'], entry['exercise'], entry.get('counted_reps'), True,
+        ):
+            break  # still unreachable: the rest wait for the next try
 
 
 def log_workout_to_laravel(member_id, athlete_name, exercise, counted_reps=None, completed=True):
@@ -570,8 +668,13 @@ def log_workout_to_laravel(member_id, athlete_name, exercise, counted_reps=None,
     completed=True verifies today's assigned task (or logs an unassigned
     exercise). completed=False only saves the repetitions counted so far,
     so the coach can see progress even when the member stops early.
+
+    A finished task that cannot be delivered (no internet, Laravel down or
+    restarting) is kept in pending_workouts and sent again every 30 s.
+    Returns False only when Laravel could not be reached.
     """
-    if not member_id: return
+    if not member_id:
+        return True
 
     key = f"{member_id}_{exercise}"
     payload = {"member_id": member_id, "exercise": exercise}
@@ -586,12 +689,29 @@ def log_workout_to_laravel(member_id, athlete_name, exercise, counted_reps=None,
             headers=LARAVEL_HEADERS,
             timeout=5,
         )
+        if res.status_code >= 500 or res.status_code in (408, 429):
+            raise requests.HTTPError(f"HTTP {res.status_code}", response=res)
+    except requests.RequestException as e:
+        with workout_cooldowns_lock:
+            workout_cooldowns.pop(key, None)
+        if completed:
+            pending_workouts.add(member_id, athlete_name, exercise, counted_reps)
+            print(f"[WORKOUT] Could not reach Laravel ({e}). Saved {athlete_name}'s {exercise}; "
+                  "it is sent again until Laravel answers.")
+        else:
+            print(f"[ERROR] Could not save progress of {exercise} for {athlete_name}: {e}")
+        return False
+
+    if completed:
+        # Laravel answered: whatever it said, this task is not sent again.
+        pending_workouts.remove(member_id, exercise)
+    try:
         res.raise_for_status()
         status = res.json().get('status')
         if not completed:
             if status not in ('progress', 'ignored'):
                 print(f"[WORKOUT] {athlete_name}: progress API returned status '{status}'.")
-            return
+            return True
         if status == 'logged':
             with workout_cooldowns_lock:
                 workout_cooldowns[key] = time.time()
@@ -603,14 +723,27 @@ def log_workout_to_laravel(member_id, athlete_name, exercise, counted_reps=None,
         else:
             with workout_cooldowns_lock:
                 workout_cooldowns.pop(key, None)
-            print(f"[WORKOUT] {athlete_name}: API returned status '{res.json().get('status')}'.")
+            print(f"[WORKOUT] {athlete_name}: API returned status '{status}'.")
     except (requests.RequestException, ValueError) as e:
         with workout_cooldowns_lock:
             workout_cooldowns.pop(key, None)
         print(f"[ERROR] Could not verify {exercise} for {athlete_name}: {e}")
+    return True
+
+# How long to wait for a network camera to answer or to send the next picture.
+# Without these OpenCV can wait forever (seen after the laptop slept).
+NETWORK_CAMERA_TIMEOUTS = [
+    cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 10000,
+    cv2.CAP_PROP_READ_TIMEOUT_MSEC, 5000,
+]
+camera_heartbeat = CameraHeartbeat()
+# start_engine.bat sets this: the engine may close itself to be started again.
+ENGINE_RESTART_ON_HANG = os.getenv('ENGINE_RESTART_ON_HANG', '').strip().lower() in ('1', 'true', 'yes')
+
 
 def open_camera():
     global camera_mode
+    camera_heartbeat.reset()
     if camera_mode == "webcam":
         print(f"📷 [CAMERA] Initializing local Webcam (Index {WEBCAM_INDEX})...")
         cap = cv2.VideoCapture(WEBCAM_INDEX, cv2.CAP_DSHOW if sys.platform == 'win32' else cv2.CAP_ANY)
@@ -622,12 +755,12 @@ def open_camera():
         return cap
     elif camera_mode == "phone":
         print("Initializing phone RTSP stream...")
-        cap = cv2.VideoCapture(PHONE_CAMERA_URL, cv2.CAP_FFMPEG)
+        cap = cv2.VideoCapture(PHONE_CAMERA_URL, cv2.CAP_FFMPEG, NETWORK_CAMERA_TIMEOUTS)
         cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         return cap
     elif camera_mode in CCTV_STREAM_URLS:
         print(f"Connecting to {CAMERA_SOURCE_LABELS.get(camera_mode, camera_mode)} ({camera_mode})...")
-        cap = cv2.VideoCapture(cctv_url_for(camera_mode), cv2.CAP_FFMPEG)
+        cap = cv2.VideoCapture(cctv_url_for(camera_mode), cv2.CAP_FFMPEG, NETWORK_CAMERA_TIMEOUTS)
         cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         return cap
     raise ValueError(f"Camera source is not configured: {camera_mode}")
@@ -652,6 +785,7 @@ def camera_reader_thread():
     fps_window_started = time.monotonic()
     
     while True:
+        camera_heartbeat.loop()
         # Check if user requested camera switch via API
         if active_mode != camera_mode:
             print(f"🔄 [CAMERA] Switching mode from {active_mode} to {camera_mode}...")
@@ -682,6 +816,7 @@ def camera_reader_thread():
                     current_frame_sequence += 1
                 last_camera_placeholder = None
                 new_frame_event.set()
+                camera_heartbeat.frame()
                 fail_count = 0
                 camera_status["connected"] = True
                 camera_status["source"] = camera_mode
@@ -696,7 +831,10 @@ def camera_reader_thread():
         else:
             fail_count += 1
 
-        if fail_count > 15:
+        # Pictures stopped (each failed read waits up to 5 s): reconnect now
+        # instead of after 15 more failures.
+        if fail_count > 15 or (fail_count > 0 and camera_heartbeat.stalled()):
+            print(f"[CAMERA] No picture from {CAMERA_SOURCE_LABELS.get(active_mode, active_mode)}. Reconnecting...")
             camera_status["connected"] = False
             publish_camera_placeholder("Stream disconnected. Reconnecting...")
             time.sleep(1.0)
@@ -1035,6 +1173,7 @@ def _face_ai_loop():
                     'workout_eligible': track.get('workout_eligible', False),
                     'box': track['box'],
                     'lost_at': now,
+                    'blink': track['blink'],
                 })
             else:
                 # Lost before being named: keep its votes so far (see
@@ -1043,6 +1182,7 @@ def _face_ai_loop():
                 if progress is not None:
                     recently_lost_faces.append({
                         'member_id': None, 'box': track['box'], 'lost_at': now, 'progress': progress,
+                        'blink': track['blink'],
                     })
         recently_lost_faces[:] = [
             lost for lost in recently_lost_faces if now - lost['lost_at'] < REACQUIRE_SECONDS
@@ -1105,6 +1245,11 @@ def _face_ai_loop():
                     updated_tracks.remove(lost['track'])  # the same face, old box
                 else:
                     recently_lost_faces.remove(lost)
+                # Same person: a blink already seen still counts, so a member
+                # who turned their head is not asked to blink again.
+                earlier_blink = lost['track']['blink'] if 'track' in lost else lost.get('blink')
+                if earlier_blink is not None:
+                    new_track['blink'] = earlier_blink
             if lost is not None and lost['member_id'] is None:
                 # Not named yet: continue its votes and running encodings.
                 new_track['vote'].history.extend(lost['progress']['history'])
@@ -1251,6 +1396,10 @@ def _face_ai_loop():
             track['awaiting_blink'] = False
             if not track.get('attendance_pending') or track.get('member_id') is None:
                 continue
+            if checked_in_today.has(track['member_id']):
+                # Already saved today (they walked out of view and back).
+                track['attendance_pending'] = False
+                continue
             if LIVENESS_REQUIRED and not track['blink'].blinked:
                 track['awaiting_blink'] = True
                 track['color'] = BLINK_COLOR
@@ -1278,6 +1427,9 @@ def _face_ai_loop():
                 )
                 + subscription_tag(member_subscriptions.get(t.get('member_id'))),
                 'member_id': t.get('member_id'),
+                # False while the name is only carried over from a face just
+                # lost nearby (not checked yet): it does not name a body.
+                'confirmed': t.get('member_id') is not None and t['vote'].confirmed == t.get('member_id'),
                 'workout_eligible': t.get('workout_eligible', False),
                 'color': t['color'],
             }
@@ -1289,9 +1441,11 @@ def _face_ai_loop():
         time.sleep(0.02)
 
 def refresh_workout_plans():
-    global workout_plans, ambiguous_workout_plans, workout_targets
+    global workout_plans, ambiguous_workout_plans, workout_targets, workout_plans_loaded
     try:
         response = requests.get(f"{LARAVEL_API}/ai/workout-plans", headers=LARAVEL_HEADERS, timeout=5)
+        # Every 15 s: keeps gym time in step with the server (gym_clock.py).
+        server_clock.learn(response.headers.get('Date'))
         response.raise_for_status()
         tasks = response.json()
         if not isinstance(tasks, list):
@@ -1334,6 +1488,7 @@ def refresh_workout_plans():
                 for member_id, class_counts in refreshed_counts.items()
             }
             workout_targets = dict(refreshed_targets)
+            workout_plans_loaded = True
         print(f"[SYNC] Loaded today's workout targets for {len(workout_plans)} member(s).")
     except (requests.RequestException, ValueError) as e:
         print(f"[ERROR] Could not refresh assigned workout targets: {e}")
@@ -1359,6 +1514,41 @@ def refresh_member_subscriptions():
                 threading.Thread(target=load_registered_faces, daemon=True).start()
     except (requests.RequestException, ValueError, KeyError, TypeError):
         pass  # keep the last known statuses; retried on the next cycle
+
+
+HEARTBEAT_SECONDS = 30
+
+
+def send_heartbeat():
+    """Tell Laravel the engine runs and whether its camera gives pictures.
+
+    The engine records with nobody watching it; when these stop, or the
+    camera gives no picture, the website warns the staff (2026-12-10).
+    """
+    live = camera_status["connected"] and camera_heartbeat.is_live()
+    try:
+        response = requests.post(
+            f"{LARAVEL_API}/ai/heartbeat",
+            json={
+                'camera_connected': bool(live),
+                'camera_label': CAMERA_SOURCE_LABELS.get(camera_mode, camera_mode),
+                'fps': camera_status["fps"] if live else 0.0,
+                'pending_check_ins': attendance_sender.pending(),
+                'pending_workouts': len(pending_workouts),
+            },
+            headers=LARAVEL_HEADERS,
+            timeout=5,
+        )
+        server_clock.learn(response.headers.get('Date'))
+        return response.status_code < 400
+    except requests.RequestException:
+        return False  # no internet: the website shows the engine as not reporting
+
+
+def heartbeat_worker():
+    while True:
+        send_heartbeat()
+        time.sleep(HEARTBEAT_SECONDS)
 
 
 def workout_plan_worker():
@@ -1463,27 +1653,22 @@ def associate_poses_with_people(pose_landmarks, faces, frame_width, frame_height
             continue
 
         face = matched_poses.get(pose_index)
+        # Only a face its votes have confirmed says who this body is. A new
+        # face where a member's face was just lost shows that member's name
+        # until its first check, and may be someone else stepping in.
+        face_member = face.get('member_id') if face and face.get('confirmed', True) else None
         best_track_index = None
         best_score = 0.0
-        top, right, bottom, left = box
-        center_x, center_y = (left + right) // 2, (top + bottom) // 2
-        box_width = right - left
-        recognized_member_id = face.get('member_id') if face else None
         for track_index, track in enumerate(available_tracks):
             if (
-                recognized_member_id is not None
+                face_member is not None
                 and track.get('member_id') is not None
-                and track['member_id'] != recognized_member_id
+                and track['member_id'] != face_member
             ):
                 continue
-            old_box = track['box']
-            old_center_x = (old_box[1] + old_box[3]) // 2
-            old_center_y = (old_box[0] + old_box[2]) // 2
-            distance = ((center_x - old_center_x) ** 2 + (center_y - old_center_y) ** 2) ** 0.5
-            iou = compute_iou(box, old_box)
-            if iou > 0.1 or distance < max(45, box_width * 0.25):
-                score = iou if iou > 0.1 else 1.0 / (1.0 + distance)
-                if recognized_member_id is not None and track.get('member_id') == recognized_member_id:
+            score = body_match_score(box, track['box'])
+            if score is not None:
+                if face_member is not None and track.get('member_id') == face_member:
                     score += 2.0
                 if score > best_score:
                     best_score = score
@@ -1501,12 +1686,28 @@ def associate_poses_with_people(pose_landmarks, faces, frame_width, frame_height
             next_pose_track_id += 1
         else:
             track = available_tracks.pop(best_track_index)
+            # Seen again after a moment out of sight: someone else may have
+            # stepped into the member's spot (see recheck_needed).
+            unseen = now - track['last_seen']
+            other_boxes = [
+                other_box for other_index, other_box in enumerate(pose_boxes)
+                if other_index != pose_index and other_box is not None
+            ] + [
+                other['box'] for other in pose_tracks
+                if other is not track and now - other['last_seen'] < 2.0
+            ]
+            if recheck_needed(track, box, unseen, track.get('missed', 0), face_member,
+                              other_boxes, frame_width, frame_height):
+                clear_pose_identity(track, f"out of sight {unseen:.1f} s, someone else may have stepped in; "
+                                           "waiting for the face again")
             track['box'] = box
             track['last_seen'] = now
+        track['missed'] = 0
 
         appearance = torso_histogram(frame, landmarks) if frame is not None else None
         name, member_id, workout_eligible = update_pose_track_identity(
-            track, face, now, appearance=appearance, overlapped=overlapping[pose_index]
+            track, face if face_member is not None else None, now,
+            appearance=appearance, overlapped=overlapping[pose_index],
         )
         updated_tracks.append(track)
         actor_id = f"pose:{track['id']}"
@@ -1523,7 +1724,11 @@ def associate_poses_with_people(pose_landmarks, faces, frame_width, frame_height
             'workout_eligible': workout_eligible,
         })
         # The member whose face is on this body right now (strongest evidence).
-        track['face_member_now'] = face.get('member_id') if face else None
+        track['face_member_now'] = face_member
+
+    # Bodies not seen in this skeleton check (see recheck_needed).
+    for track in available_tracks:
+        track['missed'] = track.get('missed', 0) + 1
 
     # One member, one body: if a name is on several bodies (one kept it from
     # memory while the member's face appears on another), keep it only on the
@@ -1557,6 +1762,7 @@ def gesture_ai_worker():
     infer_counter = 0
     last_processed_sequence = -1
     last_ai_frame = 0.0
+    last_rep_prune = time.monotonic()
 
     while True:
         with frame_lock:
@@ -1814,7 +2020,10 @@ def gesture_ai_worker():
                 and target_total is not None
             )
             if counting:
-                rep_key = (member_id, exercise)
+                # Per task: each day's task has its own id, so a count left
+                # unfinished yesterday never carries into today's task while
+                # the engine keeps running.
+                rep_key = (member_id, exercise, target.get('id'))
                 saved = int(target.get('counted') or 0)  # already saved in Laravel
                 session = state['session']
                 entry = session.step(
@@ -1907,6 +2116,12 @@ def gesture_ai_worker():
             if frame_time - pose_state.get('last_seen', 0.0) > 2.0
         ]:
             actor_pose_state.pop(actor_id, None)
+        # Counts of tasks no longer assigned, e.g. yesterday's unfinished
+        # ones, so a 24/7 engine does not keep them forever.
+        if frame_time - last_rep_prune >= REP_COUNT_PRUNE_SECONDS:
+            last_rep_prune = frame_time
+            prune_rep_counts(member_rep_counts, current_targets)
+            prune_rep_counts(member_rep_fed_until, current_targets)
 
         time.sleep(0.015)
 
@@ -2184,6 +2399,30 @@ def start_background_workers():
     start_supervised('video', video_stream_worker, on_crash=camera_down)
     start_supervised('plans', workout_plan_worker)
     start_supervised('attendance', attendance_retry_worker)
+    start_supervised('heartbeat', heartbeat_worker)
+    threading.Thread(target=camera_hang_watchdog, daemon=True).start()
+
+
+def camera_hang_watchdog():
+    """Last resort when the camera loop is stuck inside OpenCV for good.
+
+    A stuck thread cannot be stopped from Python. Under start_engine.bat the
+    engine closes itself and the .bat starts it again 10 seconds later;
+    otherwise it says so in the console.
+    """
+    warned = False
+    while True:
+        time.sleep(10)
+        if not camera_heartbeat.hung():
+            warned = False
+            continue
+        camera_status["connected"] = False
+        if ENGINE_RESTART_ON_HANG:
+            print("[CAMERA] The camera has been stuck for 90 seconds. Restarting the engine...", flush=True)
+            os._exit(3)
+        if not warned:
+            print("[CAMERA] The camera has been stuck for 90 seconds. Restart the engine (start_engine.bat restarts it by itself).")
+            warned = True
 
 
 # Listen only on this computer by default. Set AI_ENGINE_HOST=0.0.0.0 in
@@ -2407,7 +2646,15 @@ def check_enrollment_view():
 @app.route('/camera_status', methods=['GET'])
 def get_camera_status():
     # The workers' health too: a worker that is restarting is not shown as fine.
-    return jsonify({**camera_status, "workers": health_snapshot()})
+    # "Connected" only while pictures are really arriving: a camera that went
+    # quiet is not shown as live with a frozen picture.
+    live = camera_status["connected"] and camera_heartbeat.is_live()
+    return jsonify({
+        **camera_status,
+        "connected": live,
+        "fps": camera_status["fps"] if live else 0.0,
+        "workers": health_snapshot(),
+    })
 
 @app.route('/switch_camera', methods=['POST'])
 @require_admin

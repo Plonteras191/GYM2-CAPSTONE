@@ -14,6 +14,7 @@ The dlib model used before took about 500 ms (its Windows build had no BLAS),
 so faces took seconds to be named and groups of 2-3 often never were.
 """
 
+import json
 import os
 import pickle
 import threading
@@ -170,6 +171,39 @@ def faces_signature(members):
         (member.get('id'), member.get('name'), member.get('image_file'), bool(member.get('workout_eligible', False)))
         for member in members
     )
+
+
+# The fields of Laravel's member list the engine keeps a copy of.
+SNAPSHOT_FIELDS = ('id', 'name', 'image_file', 'workout_eligible', 'subscription_status')
+
+
+def save_members_snapshot(path, members, now):
+    """Keep a copy of Laravel's member list (see read_members_snapshot)."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    kept = [{field: member.get(field) for field in SNAPSHOT_FIELDS} for member in members]
+    temporary = path + '.tmp'
+    with open(temporary, 'w', encoding='utf-8') as handle:
+        json.dump({'saved_at': now, 'members': kept}, handle)
+    os.replace(temporary, path)
+
+
+def read_members_snapshot(path):
+    """(members, saved_at) from the last copy, or (None, None) if there is none.
+
+    When the engine starts while the internet or Laravel is down, it cannot
+    fetch the member list, and nobody was recognized until it came back.
+    With this copy (and the face photos already on disk) members are
+    recognized at once; their check-ins wait in the queue (2026-12-10).
+    """
+    try:
+        with open(path, encoding='utf-8') as handle:
+            data = json.load(handle)
+        members = data['members']
+        if not isinstance(members, list) or not all(isinstance(m, dict) and 'id' in m for m in members):
+            return None, None
+        return members, data.get('saved_at')
+    except (OSError, ValueError, KeyError, TypeError):
+        return None, None
 
 
 def face_region(rgb_image, box):

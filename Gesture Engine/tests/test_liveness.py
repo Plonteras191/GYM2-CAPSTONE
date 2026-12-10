@@ -68,3 +68,17 @@ class BlinkDetectorTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class CheckedInTodayTests(unittest.TestCase):
+    def test_a_member_checked_in_today_is_remembered_only_for_that_day(self):
+        from liveness import CheckedInToday
+
+        checked_in = CheckedInToday()
+        self.assertFalse(checked_in.has(7, day='2026-12-10'))
+
+        checked_in.mark(7, day='2026-12-10')
+
+        self.assertTrue(checked_in.has(7, day='2026-12-10'))
+        self.assertFalse(checked_in.has(8, day='2026-12-10'))
+        self.assertFalse(checked_in.has(7, day='2026-12-11'), 'a new day needs a new check-in')
