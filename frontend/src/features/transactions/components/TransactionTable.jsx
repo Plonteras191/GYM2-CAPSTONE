@@ -37,6 +37,8 @@ const methodVariant = (method) => {
 const amountText = (txn) => (Number(txn.amount) > 0
   ? `₱ ${formatNumber(Number(txn.amount))}`
   : `-₱ ${formatNumber(Math.abs(Number(txn.amount)))}`);
+// The database keeps 'Voided'; people see "Mistake" (a payment recorded by mistake, not a refund).
+const statusLabel = (status) => (status === 'Voided' ? 'Mistake' : status);
 const isNegative = (txn) => Number(txn.amount) < 0;
 // A voided payment is crossed out: it is not income.
 const amountClass = (txn) => (txn.status === 'Voided' ? 'text-muted line-through' : isNegative(txn) ? 'text-negative' : 'text-ink');
@@ -149,7 +151,7 @@ export default function TransactionTable({
       <IconButton label="Print receipt" icon={<FiPrinter size={15} />} onClick={() => onPrintReceipt(txn)}>{withLabels && 'Receipt'}</IconButton>
       {/* A walk-in recorded by mistake. A subscription payment is voided by deleting the subscription in Packages. */}
       {onVoidTransaction && txn.status === 'Complete' && !txn.membership_id && (
-        <IconButton tone="danger" label="Void: recorded by mistake (not a refund)" icon={<FiSlash size={15} />} onClick={() => onVoidTransaction(txn)}>{withLabels && 'Void'}</IconButton>
+        <IconButton tone="danger" label="Mark as mistake (not a refund)" icon={<FiSlash size={15} />} onClick={() => onVoidTransaction(txn)}>{withLabels && 'Mark as mistake'}</IconButton>
       )}
     </div>
   );
@@ -157,7 +159,7 @@ export default function TransactionTable({
   // A voided payment shows why, under its status.
   const statusCell = (txn) => (
     <span className="inline-flex flex-col items-center gap-1">
-      <Badge variant={statusVariant(txn.status)}>{txn.status}</Badge>
+      <Badge variant={statusVariant(txn.status)}>{statusLabel(txn.status)}</Badge>
       {txn.status === 'Voided' && txn.void_reason && (
         <span className="max-w-40 truncate text-[12px] normal-case text-muted" title={txn.void_reason}>{txn.void_reason}</span>
       )}
@@ -258,7 +260,7 @@ export default function TransactionTable({
                 currentTxns.map((txn, i) => (
                   <tr key={txn.id} className="rise transition-colors hover:bg-hover" style={{ '--i': Math.min(i, 8) * 0.5 + 2 }}>
                     <td className={`${tdClass} overflow-hidden whitespace-nowrap`}>
-                      <div className="truncate font-mono text-[13px] text-ink">{txn.transaction_id}</div>
+                      <div className="truncate tabular-nums text-[13px] text-ink">{txn.transaction_id}</div>
                       <div className="mt-0.5 truncate text-[13px] text-muted">{formatTxnDate(txn.transaction_date)}</div>
                     </td>
                     <td className={`${tdClass} overflow-hidden whitespace-nowrap`}>
@@ -319,10 +321,10 @@ export default function TransactionTable({
                 <div className="mt-3 border-t border-line pt-3">
                   <p className="text-sm font-medium text-ink">{getPackageDetails(txn).title}</p>
                   <p className="mt-0.5 text-[13px] text-muted">{getPackageDetails(txn).category}</p>
-                  <p className="mt-2 text-[13px] text-muted"><span className="font-mono text-ink-2">{txn.transaction_id}</span> · {formatTxnDate(txn.transaction_date)}</p>
+                  <p className="mt-2 text-[13px] text-muted"><span className="tabular-nums text-ink-2">{txn.transaction_id}</span> · {formatTxnDate(txn.transaction_date)}</p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <Badge variant={methodVariant(txn.payment_method)}>{getPaymentMethodLabel(txn.payment_method)}</Badge>
-                    <Badge variant={statusVariant(txn.status)}>{txn.status}</Badge>
+                    <Badge variant={statusVariant(txn.status)}>{statusLabel(txn.status)}</Badge>
                     {txn.status === 'Voided' && txn.void_reason && <span className="text-[12px] normal-case text-muted">{txn.void_reason}</span>}
                   </div>
                 </div>

@@ -35,7 +35,7 @@ export function useMembers() {
       setCache('members', data);
     } catch (error) {
       console.error("Failed to load members", error);
-      setAlertDialog({ isOpen: true, title: 'Error', message: 'Failed to load members list.', type: 'error' });
+      setAlertDialog({ isOpen: true, title: "Couldn't load members", message: 'Check your connection and refresh.', type: 'error' });
     } finally {
       setIsLoading(false);
     }
@@ -89,24 +89,32 @@ export function useMembers() {
   };
 
   const handleDeleteMember = (id) => {
+    const member = members.find(m => m.id === id);
+    const name = member ? `${member.first_name || ''} ${member.last_name || ''}`.trim() : '';
     setConfirmDialog({
       isOpen: true,
-      title: 'Delete Member',
-      message: 'Delete this member? Their profile, face photos, notes, training plan and workout records are removed. Payments, subscriptions and attendance are kept under their name, and a running subscription is cancelled. This cannot be undone.',
+      title: name ? `Delete ${name}?` : 'Delete this member?',
+      message: "This can't be undone.",
+      points: [
+        { text: 'Profile, face photos and training plan' },
+        { text: 'Running subscription stops' },
+        { keep: true, text: 'Payments and attendance stay saved' },
+      ],
+      confirmText: 'Delete',
       onConfirm: async () => {
         setConfirmDialog(prev => ({ ...prev, isOpen: false })); // Explicit dialog kill
         setDeletingId(id);
         try {
           await api.delete(`/members/${id}`);
           refreshOtherPages();
-          setAlertDialog({ isOpen: true, title: 'Success', message: 'Member deleted. Payments, subscriptions and attendance were kept.', type: 'success' });
+          setAlertDialog({ isOpen: true, title: 'Member deleted', message: 'Payments and attendance are still saved.', type: 'success' });
           loadMembers(false);
         } catch (error) {
           console.error('Failed to delete member:', error);
           setAlertDialog({
             isOpen: true,
-            title: 'Error',
-            message: error.response?.data?.message || 'Failed to delete member. Please try again.',
+            title: "Couldn't delete",
+            message: error.response?.data?.message || "Couldn't delete the member. Try again.",
             type: 'error'
           });
         } finally {

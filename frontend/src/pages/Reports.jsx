@@ -138,7 +138,7 @@ export default function Reports() {
       );
     } catch (error) {
       console.error('Failed to export report CSV:', error);
-      setExportError('The report CSV could not be created. Please try again.');
+      setExportError("Couldn't create the file. Try again.");
     } finally {
       setIsExporting(false);
     }
@@ -212,7 +212,7 @@ export default function Reports() {
   const statusVariant = (val) => {
     const key = String(val ?? '').toLowerCase();
     if (key === 'active' || key === 'checked in' || key === 'complete' || key === 'cash' || key === 'verified') return 'success';
-    if (key === 'expired' || key === 'failed' || key === 'missed') return 'danger';
+    if (key === 'expired' || key === 'failed' || key === 'missed' || key === 'mistake') return 'danger';
     if (key === 'gcash' || key === 'detected') return 'info';
     if (key === 'pending') return 'warning';
     if (key === 'maya' || key === 'other') return 'default';
@@ -560,13 +560,31 @@ export default function Reports() {
             </div>
             <div className={CARD_GRID}>
               {pageRows.map((row, rowIndex) => (
+                isPaymentTransactionReport ? (
+                  // Payment rows: [Txn ID, Date, Member, Details, Method, Amount, Status].
+                  // A short card like the Transactions page, not one line per column.
+                  <MobileCard key={rowIndex} index={rowIndex}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">{renderCellContent(row[2], 'Member Details')}</div>
+                      <div className="shrink-0 text-right">{renderCellContent(row[5], 'Amount')}</div>
+                    </div>
+                    <div className="mt-3 border-t border-line pt-3">
+                      {renderCellContent(row[3], 'Details')}
+                      <p className="mt-1 truncate tabular-nums text-xs text-muted">{row[0]} · {row[1]}</p>
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        {renderCellContent(row[4], 'Method')}
+                        {renderCellContent(row[6], 'Payment Status')}
+                      </div>
+                    </div>
+                  </MobileCard>
+                ) : (
                 <MobileCard key={rowIndex} index={rowIndex}>
-                  <dl className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
                     {getDisplayRow(row).map((values, cellIndex) => {
                       const column = reportDisplayColumns[cellIndex];
                       const isStatus = column.toLowerCase().includes('status');
                       return (
-                        <div key={column} className="min-w-0">
+                        <div key={column} className={`min-w-0${values[0] && typeof values[0] === 'object' ? ' col-span-2' : ''}`}>
                           <dt className="mb-1 text-[13px] text-muted">{column}</dt>
                           <dd className={`break-words text-sm text-ink-2${isStatus ? ' flex justify-start' : ''}`}>
                             {values.length === 2 ? (
@@ -581,6 +599,7 @@ export default function Reports() {
                     })}
                   </dl>
                 </MobileCard>
+                )
               ))}
               {filteredRows.length === 0 && emptyState}
             </div>

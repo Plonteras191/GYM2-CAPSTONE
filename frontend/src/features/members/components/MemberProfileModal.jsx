@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   FiX, FiMapPin, FiPhone, FiCalendar,
-  FiChevronDown, FiChevronUp, FiLock, FiPlus, FiTrash2, FiInfo, FiCamera, FiCheck, FiCopy, FiPrinter, FiLoader
+  FiChevronDown, FiChevronUp, FiLock, FiPlus, FiTrash2, FiInfo, FiCamera, FiCheck, FiCopy, FiPrinter, FiLoader, FiSearch
 } from 'react-icons/fi';
 import api from '../../../api';
 import { openPrintWindow, workoutLogHtml, workoutPlanHtml } from '../workoutPrint';
@@ -42,12 +42,19 @@ const formatExerciseName = (name) => name.toLowerCase().replace(/\b\w/g, letter 
 const getGestureClass = (exercise) => exercise?.gesture_class || null;
 const VIEW_NAMES = { FRONT: 'front', LEFT: 'left side', RIGHT: 'right side' };
 
+/** The member's current subscription when it is a With Coach one (running or paused), else null. */
+const coachMembership = (member) => {
+  const membership = member?.activeMembership || member?.active_membership;
+  if (!membership) return null;
+  const isCoach = membership.plan?.category === 'with_coach'
+    || (!membership.plan && String(membership.plan_type || '').toLowerCase().includes('with coach'));
+  return isCoach ? membership : null;
+};
+
 /** True while the member has a running With Coach package: the only members the camera tracks for workouts. */
 const hasCoachPackage = (member) => {
-  const membership = member?.activeMembership || member?.active_membership;
-  if (!membership || membership.status === 'Paused') return false;
-  return membership.plan?.category === 'with_coach'
-    || (!membership.plan && String(membership.plan_type || '').toLowerCase().includes('with coach'));
+  const membership = coachMembership(member);
+  return Boolean(membership) && membership.status !== 'Paused';
 };
 
 /** The date a weekday's tasks are scheduled for: today, or the next upcoming one (same rule the save uses). */
@@ -65,8 +72,23 @@ const getPlanDate = (dayIndex) => {
   return new Date(today.getFullYear(), today.getMonth(), today.getDate() + daysUntil);
 };
 
+// The week as the member will live it: today first, then the next six days,
+// so the dates always go up (Thu Dec 10, Fri Dec 11, ... Wed Dec 16).
+const todayPlanIndex = () => (new Date().getDay() + 6) % 7;
+const planDaysFromToday = () => daysOfWeek.map((_, offset) => daysOfWeek[(todayPlanIndex() + offset) % 7]);
+const todayPlanDay = () => daysOfWeek[todayPlanIndex()];
+
 export default function MemberProfileModal({ isOpen, member, onClose, onShowAlert, initialTab = 'workouts' }) {
   const [activeTab, setActiveTab] = useState(initialTab);
+  // Phone and tablet: the profile sits above the tabs, so a tab's content starts
+  // below the screen. Choosing a tab scrolls the tabs up to the top, so what was
+  // picked is in view at once (no thinking the button did nothing).
+  const tabsRef = React.useRef(null);
+  const showTabContent = React.useCallback(() => {
+    if (typeof window === 'undefined' || window.innerWidth >= 1024) return;
+    requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }, []);
+  const chooseTab = (key) => { setActiveTab(key); showTabContent(); };
   const [attendance, setAttendance] = useState([]);
   const [isManualCheckInOpen, setIsManualCheckInOpen] = useState(false);
   const [workouts, setWorkouts] = useState([]);
@@ -80,7 +102,7 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
   const [expandedDate, setExpandedDate] = useState(null);
   const [weeklyRoutine, setWeeklyRoutine] = useState(defaultRoutine);
   const [planLogs, setPlanLogs] = useState(null);
-  const [activeDay, setActiveDay] = useState('Monday');
+  const [activeDay, setActiveDay] = useState(todayPlanDay);
   const [exercisesLib, setExercisesLib] = useState([]);
   // Exercise class -> camera sides its repetitions cannot be counted from (written when the model is trained).
   const [notCountedViews, setNotCountedViews] = useState({});
@@ -90,6 +112,8 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
   const [isCopyOpen, setIsCopyOpen] = useState(false);
   const [exercisePage, setExercisePage] = useState(1);
   const [mobileCoachView, setMobileCoachView] = useState('routine');
+  // The exercise just added on a phone, to say so under the day picker.
+  const [lastAdded, setLastAdded] = useState(null);
   const [isSavingPlan, setIsSavingPlan] = useState(false);
   // The dates of the printed workout log: the last 7 days unless the coach picks others.
   const [printFrom, setPrintFrom] = useState(() => localDayKey(6));
@@ -103,6 +127,7 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
     if (!isOpen || !member) return;
     let isCurrent = true;
     setActiveTab(initialTab || 'workouts');
+    if (initialTab && initialTab !== 'workouts') showTabContent();
     setWorkoutPage(1);
     setExpandedDate(null);
     setCoachNotes('');
@@ -110,7 +135,7 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
     notesLoadedRef.current = false;
     setWeeklyRoutine(defaultRoutine);
     setPlanLogs(null);
-    setActiveDay('Monday');
+    setActiveDay(todayPlanDay());
     setIsProfileDataLoading(true);
     setProfileDataError('');
 
@@ -166,7 +191,7 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
       .then(d => { if (isCurrent) setNotCountedViews(d.not_counted || {}); })
       .catch(() => {});
     return () => { isCurrent = false; };
-  }, [isOpen, member, profileDataRetry, initialTab]);
+  }, [isOpen, member, profileDataRetry, initialTab, showTabContent]);
 
   // The routine as last loaded from, or saved to, the server. Anything different is unsaved.
   const savedRoutineRef = React.useRef('');
@@ -278,12 +303,13 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
       savedRoutineRef.current = JSON.stringify(weeklyRoutine);
       const scheduled = saved.data?.scheduled_count ?? tasks.length;
       if (saved.data?.has_coach_subscription === false) {
-        onShowAlert('Plan saved', 'The weekly plan is saved, but no tasks were made: tasks are only made while the member has a running With Coach subscription. They start on their own when the member subscribes or resumes.', 'success');
+        onShowAlert('Plan saved', 'It starts when the member has a running With Coach subscription.', 'success');
       } else {
-        const notAll = scheduled < tasks.length
-          ? ` ${tasks.length - scheduled} ${tasks.length - scheduled === 1 ? 'was' : 'were'} left out: already done today, or after the subscription ends.`
-          : '';
-        onShowAlert('Plan saved', `${scheduled} exercise${scheduled === 1 ? ' is' : 's are'} scheduled, and the plan repeats every week until you change it.${notAll} The camera checks the exercises marked “Camera checks”; for the others, confirm them yourself with Verify.`, 'success');
+        const skipped = tasks.length - scheduled;
+        const lines = [`${scheduled} exercise${scheduled === 1 ? '' : 's'} set. It repeats every week.`];
+        if (skipped > 0) lines.push(`${skipped} skipped (done today or after the subscription ends).`);
+        if (tasks.some(task => !task.gesture_class)) lines.push("If the camera doesn't check an exercise, press Verify when it's done.");
+        onShowAlert('Plan saved', lines.join('\n'), 'success');
       }
 
       try {
@@ -291,10 +317,10 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
         setWorkouts(res.data);
       } catch (err) {
         console.error('Plan was saved, but workout logs could not be refreshed', err);
-        onShowAlert('Plan Saved, Refresh Needed', 'The weekly plan was saved, but the workout logs could not be refreshed. Reopen this profile to load the latest logs.', 'error');
+        onShowAlert('Plan saved', "The logs didn't refresh. Reopen the profile to see them.", 'error');
       }
     } catch (err) {
-      onShowAlert('Error', err.response?.data?.message || 'Failed to assign workout plan.', 'error');
+      onShowAlert("Couldn't save the plan", err.response?.data?.message || 'Try again.', 'error');
     } finally {
       setIsSavingPlan(false);
     }
@@ -306,6 +332,7 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
         ...weeklyRoutine, 
         [activeDay]: [...weeklyRoutine[activeDay], { ...ex, sets: 3, reps: 10 }] 
       });
+      setLastAdded({ name: ex.name, day: activeDay });
     }
   };
 
@@ -334,7 +361,6 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
       .some(value => value?.toLowerCase().includes(exSearch.trim().toLowerCase()))
   );
   const plannedExerciseCount = daysOfWeek.reduce((total, day) => total + weeklyRoutine[day].length, 0);
-  const plannedCameraCount = daysOfWeek.reduce((total, day) => total + weeklyRoutine[day].filter(ex => getGestureClass(ex)).length, 0);
   // Copies the open day's exercises (with their sets and reps) onto another day, skipping ones already there.
   const copyDayTo = (targetDay) => {
     const existingIds = new Set(weeklyRoutine[targetDay].map(ex => ex.id));
@@ -349,6 +375,12 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
   const localDateKey = (date = new Date()) =>
     `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   const visitsThisMonth = attendance.filter(log => String(log.date).startsWith(localDateKey().slice(0, 7))).length;
+  // The newest check-in day, e.g. "Today", "Yesterday" or "Dec 8".
+  const lastVisitDate = attendance.reduce((latest, log) => (String(log.date) > latest ? String(log.date).slice(0, 10) : latest), '');
+  const lastVisitLabel = !lastVisitDate ? 'None yet'
+    : lastVisitDate === localDateKey() ? 'Today'
+      : lastVisitDate === localDayKey(1) ? 'Yesterday'
+        : new Date(`${lastVisitDate}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: lastVisitDate.slice(0, 4) === localDateKey().slice(0, 4) ? undefined : 'numeric' });
 
   const uncountedNote = (exercise) => {
     const views = notCountedViews[getGestureClass(exercise)];
@@ -362,6 +394,10 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
 
   // Printed copies for the member: only With Coach members get plans and checked workouts.
   const canPrintWorkouts = hasCoachPackage(member);
+  // Training plans are part of With Coach. A paused With Coach member keeps theirs.
+  const planMembership = coachMembership(member);
+  const canPlanWorkouts = Boolean(planMembership);
+  const planIsPaused = planMembership?.status === 'Paused';
   const memberFullName = `${member.firstName || member.first_name || ''} ${member.lastName || member.last_name || ''}`.trim();
   const printBlocked = () => onShowAlert('Print window blocked', 'The browser blocked the print window. Allow pop-ups for this page, then try again.', 'error');
   const printDatesValid = Boolean(printFrom && printTo && printFrom <= printTo);
@@ -376,20 +412,55 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
   };
 
   const profileBmi = getBmiInfo(member.height, member.weight);
+
+  // "Not saved yet" + Save plan + Print, shown in one place per screen size.
+  const planSaveBar = (
+    <>
+      <p aria-live="polite" className={`mb-2 flex items-center gap-1.5 px-1 text-sm font-medium ${isPlanDirty ? 'text-warn' : 'text-muted'}`}>
+        {isPlanDirty
+          ? <>Not saved yet. Press “Save plan” to keep your changes.</>
+          : <><FiCheck size={14} aria-hidden="true" /> All changes saved</>}
+      </p>
+      <div className="mx-1 flex gap-2">
+      {canPrintWorkouts && (
+        <button
+          type="button"
+          onClick={handlePrintWorkoutPlan}
+          disabled={isPlanDirty || plannedExerciseCount === 0}
+          title={isPlanDirty ? 'Save the plan first, so the printed copy matches it.' : plannedExerciseCount === 0 ? 'Nothing planned yet.' : undefined}
+          className="flex min-h-[38px] min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-line bg-panel px-3.5 py-2 text-[15px] font-medium text-ink shadow-sm transition-all hover:bg-hover active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <FiPrinter size={16} aria-hidden="true" /> <span className="sm:hidden">Print</span><span className="hidden sm:inline">Print workout plan</span>
+        </button>
+      )}
+      <button onClick={handleAssignWeeklyPlan} disabled={isSavingPlan || !isPlanDirty} className="flex min-h-[38px] min-w-0 flex-1 items-center justify-center rounded-lg border-0 bg-brand-gold hover:bg-brand-gold-500 px-3.5 py-2 font-sans text-[15px] font-medium normal-case text-brand-dark shadow-sm transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-60">
+        {isSavingPlan ? 'Saving plan…' : 'Save plan'}
+      </button>
+      </div>
+    </>
+  );
   const requestClose = () => unsavedChangesGuard.requestClose(onClose);
 
   return (
     <>
-    <div className="animate-fade-in fixed inset-0 z-[70] flex items-center justify-center bg-brand-dark/70 p-4 backdrop-blur-sm lg:p-8">
-      <div role="dialog" aria-modal="true" aria-labelledby="member-profile-name" className="animate-in fade-in zoom-in-95 slide-in-from-bottom-2 relative flex h-[90vh] w-full max-w-7xl flex-col overflow-hidden rounded-3xl border border-line bg-panel shadow-2xl">
+    <div className="animate-fade-in fixed inset-0 z-[70] flex items-center justify-center bg-brand-dark/70 p-0 backdrop-blur-sm sm:p-4 lg:p-8">
+      <div role="dialog" aria-modal="true" aria-labelledby="member-profile-name" className="animate-in fade-in zoom-in-95 slide-in-from-bottom-2 relative flex h-dvh w-full max-w-7xl flex-col overflow-hidden rounded-none border-0 border-line bg-panel shadow-2xl sm:h-[90vh] sm:rounded-3xl sm:border">
 
-        <div className="absolute top-4 right-4 z-20">
+        {/* Phone and tablet: a top bar with the close button, so it never sits on the content. */}
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line bg-panel py-2 pl-4 pr-2 lg:hidden">
+          <p className="text-[15px] font-semibold text-ink">Member profile</p>
+          <button onClick={requestClose} aria-label="Close member profile" className="press flex h-10 w-10 items-center justify-center rounded-lg text-muted hover:bg-negative-soft hover:text-negative">
+            <FiX size={20} />
+          </button>
+        </div>
+
+        <div className="absolute top-4 right-4 z-20 hidden lg:block">
           <button onClick={requestClose} aria-label="Close member profile" className="press flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-panel/90 text-muted backdrop-blur-md hover:border-negative/40 hover:bg-negative-soft hover:text-negative">
             <FiX size={16} />
           </button>
         </div>
 
-        <div className="flex flex-col lg:flex-row h-full overflow-y-auto lg:overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
 
           {/* LEFT SIDEBAR */}
           <div className="w-full lg:w-[32%] bg-field border-r border-line p-4 sm:p-6 lg:p-8 flex flex-col items-center flex-shrink-0 lg:overflow-y-auto">
@@ -477,7 +548,7 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                   {notesStatus === 'saving' ? 'Saving…'
                     : notesStatus === 'saved' ? 'Saved'
                       : notesStatus === 'error' ? 'Notes could not be saved or loaded. Check the connection and try again.'
-                        : 'Saved automatically for all staff.'}
+                        : ''}
                 </p>
               </div>
             </div>
@@ -486,10 +557,12 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
           {/* RIGHT CONTENT */}
           <div className="w-full lg:w-[68%] flex flex-col h-full bg-panel">
             {/* Tabs */}
-            <div className="flex items-center gap-6 px-8 pt-6 border-b border-line flex-shrink-0 overflow-x-auto">
-              {[['workouts', 'Workout Logs'], ['attendance', 'Attendance Calendar'], ['plan', 'Training plan']].map(([key, label]) => (
-                <button key={key} onClick={() => setActiveTab(key)} className={`press relative whitespace-nowrap pb-4 text-[15px] font-semibold transition-colors ${activeTab === key ? 'text-ink' : 'text-muted hover:text-ink'}`}>
-                  {label}
+            {/* Phone: three equal tabs with short names, so all of them fit on any screen. */}
+            <div ref={tabsRef} className="grid shrink-0 scroll-mt-0 grid-cols-3 border-b border-line px-2 pt-3 sm:flex sm:items-center sm:gap-6 sm:px-8 sm:pt-6">
+              {[['workouts', 'Workout Logs', 'Workouts'], ['attendance', 'Attendance Calendar', 'Attendance'], ['plan', 'Training plan', 'Plan']].map(([key, label, short]) => (
+                <button key={key} onClick={() => chooseTab(key)} className={`press relative min-w-0 whitespace-nowrap pb-3 text-center text-sm font-semibold transition-colors sm:shrink-0 sm:pb-4 sm:text-[15px] ${activeTab === key ? 'text-ink' : 'text-muted hover:text-ink'}`}>
+                  <span className="sm:hidden">{short}</span>
+                  <span className="hidden sm:inline">{label}</span>
                   {activeTab === key && <div className="animate-in fade-in absolute bottom-0 left-0 h-1 w-full rounded-t-full bg-brand-gold" />}
                 </button>
               ))}
@@ -517,18 +590,30 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
               {activeTab === 'attendance' && (
                 <div className="animate-in fade-in slide-in-from-bottom-2 h-full flex flex-col min-h-0">
                   <div className="border border-line rounded-xl p-4 bg-panel shadow-sm relative flex-1 overflow-hidden flex flex-col min-h-0">
-                    <p className="mb-2 text-xs font-semibold text-muted">
-                      Visits this month: <span className="font-medium text-ink">{visitsThisMonth}</span>
-                      <span aria-hidden="true" className="mx-2 text-line-strong">|</span>
-                      Last 2 years: <span className="font-medium text-ink">{attendance.length}</span>
+                    {/* Two quick facts on the left, the button on the right, always one line
+                        (the button says just "Check in" on a phone). */}
+                    <div className="mb-3 flex items-center justify-between gap-3">
+                      <dl className="flex min-w-0 items-center gap-4 text-[13px] sm:gap-5">
+                        <div>
+                          <dt className="text-muted">This month</dt>
+                          <dd className="font-semibold text-ink">{visitsThisMonth} {visitsThisMonth === 1 ? 'visit' : 'visits'}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-muted">Last visit</dt>
+                          <dd className="font-semibold text-ink">{lastVisitLabel}</dd>
+                        </div>
+                      </dl>
                       <button
                         type="button"
                         onClick={() => setIsManualCheckInOpen(true)}
-                        className="float-right rounded-lg border border-line px-2.5 py-1 text-[11px] font-medium text-ink-2 hover:bg-hover dark:border-line dark:text-ink-2 dark:hover:bg-hover"
+                        title="Check in this member by hand"
+                        className="press inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-panel px-3 text-sm font-medium normal-case text-ink-2 hover:border-line-strong hover:text-ink"
                       >
-                        Manual check-in
+                        <FiPlus size={14} aria-hidden="true" />
+                        <span className="sm:hidden">Check in</span>
+                        <span className="hidden sm:inline">Manual check-in</span>
                       </button>
-                    </p>
+                    </div>
                     <ManualCheckInModal
                       isOpen={isManualCheckInOpen}
                       member={{
@@ -557,17 +642,18 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                         <p className="text-sm font-semibold text-ink">Workout history</p>
                         {!printDatesValid && <p role="alert" className="text-xs font-medium text-negative">Pick a From date on or before the To date.</p>}
                       </div>
-                      <div className="flex flex-wrap items-center justify-end gap-2">
-                        <label className="flex items-center gap-1.5">
+                      {/* From, To and Print stay on one row; on a phone the dates shrink to fit. */}
+                      <div className="grid w-full grid-cols-[1fr_1fr_auto] items-end gap-2 sm:flex sm:w-auto sm:items-center">
+                        <label className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-1.5">
                           <span className="text-xs font-medium text-muted">From</span>
-                          <input type="date" value={printFrom} max={printTo || undefined} onChange={e => setPrintFrom(e.target.value)} className="h-9 rounded-lg border border-line bg-field px-2.5 text-sm text-ink" />
+                          <input type="date" value={printFrom} max={printTo || undefined} onChange={e => setPrintFrom(e.target.value)} className="h-9 w-full min-w-0 rounded-lg border border-line bg-field px-2 text-sm text-ink sm:w-auto sm:px-2.5" />
                         </label>
-                        <label className="flex items-center gap-1.5">
+                        <label className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-1.5">
                           <span className="text-xs font-medium text-muted">To</span>
-                          <input type="date" value={printTo} min={printFrom || undefined} onChange={e => setPrintTo(e.target.value)} className="h-9 rounded-lg border border-line bg-field px-2.5 text-sm text-ink" />
+                          <input type="date" value={printTo} min={printFrom || undefined} onChange={e => setPrintTo(e.target.value)} className="h-9 w-full min-w-0 rounded-lg border border-line bg-field px-2 text-sm text-ink sm:w-auto sm:px-2.5" />
                         </label>
-                        <button type="button" onClick={handlePrintWorkoutLog} disabled={!printDatesValid} className="press flex h-9 items-center gap-2 whitespace-nowrap rounded-lg bg-brand-gold px-3.5 text-sm font-medium text-brand-dark shadow-sm transition-colors hover:bg-brand-gold-500 disabled:cursor-not-allowed disabled:opacity-60">
-                          <FiPrinter size={15} aria-hidden="true" /> Print
+                        <button type="button" onClick={handlePrintWorkoutLog} disabled={!printDatesValid} aria-label="Print workout history" className="press flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-brand-gold px-3 text-sm font-medium text-brand-dark shadow-sm transition-colors hover:bg-brand-gold-500 disabled:cursor-not-allowed disabled:opacity-60 sm:px-3.5">
+                          <FiPrinter size={15} aria-hidden="true" /> <span className="hidden sm:inline">Print</span>
                         </button>
                       </div>
                     </div>
@@ -576,9 +662,9 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                     <table className="w-full text-left border-collapse">
                       <thead className="sticky top-0 z-10 bg-field border-b border-line">
                         <tr>
-                          <th className="px-6 py-3 text-xs font-medium text-muted w-1/4 text-center">Date</th>
-                          <th className="px-6 py-3 text-xs font-medium text-muted text-center">Exercises Logged</th>
-                          <th className="px-6 py-3 text-xs font-medium text-muted w-1/4 text-center">Verification</th>
+                          <th className="px-3 py-3 text-left text-xs font-medium text-muted sm:w-1/4 sm:px-6 sm:text-center">Date</th>
+                          <th className="hidden px-6 py-3 text-center text-xs font-medium text-muted sm:table-cell">Exercises Logged</th>
+                          <th className="px-3 py-3 text-right text-xs font-medium text-muted sm:w-1/4 sm:px-6 sm:text-center">Verification</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-line">
@@ -609,10 +695,13 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                           return (
                             <React.Fragment key={idx}>
                               <tr onClick={() => setExpandedDate(prev => prev === group.date ? null : group.date)} className="hover:bg-hover transition-colors cursor-pointer group">
-                                <td className="px-6 py-4 whitespace-nowrap text-center"><div className="font-medium text-ink dark:text-muted text-sm">{group.date}</div></td>
-                                <td className="px-6 py-4 text-center"><span className="text-sm font-medium text-muted group-hover:text-neutral-900 dark:group-hover:text-neutral-100 transition-colors">{group.exercises.length} {group.exercises.length === 1 ? 'exercise' : 'exercises'}</span></td>
-                                <td className="px-6 py-4 whitespace-nowrap">
-                                  <div className="flex items-center justify-center gap-3">
+                                <td className="px-3 py-3 text-left sm:px-6 sm:py-4 sm:text-center">
+                                  <div className="whitespace-nowrap font-medium text-ink dark:text-muted text-sm">{group.date}</div>
+                                  <div className="mt-0.5 text-xs text-muted sm:hidden">{group.exercises.length} {group.exercises.length === 1 ? 'exercise' : 'exercises'}</div>
+                                </td>
+                                <td className="hidden px-6 py-4 text-center sm:table-cell"><span className="text-sm font-medium text-muted group-hover:text-neutral-900 dark:group-hover:text-neutral-100 transition-colors">{group.exercises.length} {group.exercises.length === 1 ? 'exercise' : 'exercises'}</span></td>
+                                <td className="whitespace-nowrap px-3 py-3 sm:px-6 sm:py-4">
+                                  <div className="flex items-center justify-end gap-2 sm:justify-center sm:gap-3">
                                     {groupBadge}
                                     {isExpanded ? <FiChevronUp className="text-muted" size={18} /> : <FiChevronDown className="text-muted group-hover:text-neutral-900 transition-colors" size={18} />}
                                   </div>
@@ -620,7 +709,7 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                               </tr>
                               {isExpanded && (
                                 <tr className="bg-field dark:bg-field shadow-inner">
-                                  <td colSpan="3" className="px-6 py-4 border-t border-line dark:border-line animate-in fade-in slide-in-from-top-2">
+                                  <td colSpan="3" className="px-3 py-4 sm:px-6 border-t border-line dark:border-line animate-in fade-in slide-in-from-top-2">
                                     <div className="flex flex-wrap gap-2 justify-center">
                                       {group.exercises.map(log => {
                                         const taskStatus = getTaskStatus(log);
@@ -678,94 +767,126 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                 </div>
               )}
 
-              {/* COACH PLAN */}
-              {activeTab === 'plan' && (
-                <div className="animate-in fade-in slide-in-from-bottom-2 h-full flex flex-col min-h-[580px] lg:min-h-0 relative">
-                  {/* Mobile Sub-Navigation Switcher */}
-                  <div className="mb-2 grid w-full grid-cols-2 rounded-xl border border-line bg-hover p-1 shadow-sm sm:hidden dark:border-line dark:bg-field">
-                    <button
-                      onClick={() => setMobileCoachView('library')}
-                      aria-pressed={mobileCoachView === 'library'}
-                      className={`mx-1 flex min-h-[38px] flex-1 items-center justify-center rounded-lg px-3.5 py-2 font-sans text-[15px] font-medium normal-case transition-all active:scale-[0.98] ${mobileCoachView === 'library' ? 'bg-brand-gold hover:bg-brand-gold-500 text-brand-dark shadow-sm' : 'text-ink-2 hover:bg-white dark:text-ink-2 dark:hover:bg-hover'}`}
-                    >
-                      Browse Exercises
-                    </button>
-                    <button
-                      onClick={() => setMobileCoachView('routine')}
-                      aria-pressed={mobileCoachView === 'routine'}
-                      className={`mx-1 flex min-h-[38px] flex-1 items-center justify-center rounded-lg px-3.5 py-2 font-sans text-[15px] font-medium normal-case transition-all active:scale-[0.98] ${mobileCoachView === 'routine' ? 'bg-brand-gold hover:bg-brand-gold-500 text-brand-dark shadow-sm' : 'text-ink-2 hover:bg-white dark:text-ink-2 dark:hover:bg-hover'}`}
-                    >
-                      Plan ({activeDay.slice(0, 3)})
-                    </button>
+              {/* COACH PLAN: only for With Coach members */}
+              {activeTab === 'plan' && !canPlanWorkouts && (
+                <div className="animate-in fade-in flex min-h-80 flex-1 flex-col items-center justify-center px-6 py-12 text-center">
+                  <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-hover text-muted">
+                    <FiLock size={22} aria-hidden="true" />
+                  </div>
+                  <p className="text-base font-semibold text-ink">Training plans are for With Coach members.</p>
+                  <p className="mt-1 max-w-sm text-sm text-muted">
+                    {member.firstName || 'This member'} is not on With Coach. Sell or upgrade to With Coach in Packages to make a plan.
+                  </p>
+                </div>
+              )}
+              {activeTab === 'plan' && canPlanWorkouts && (
+                <div className="animate-in fade-in slide-in-from-bottom-2 relative flex h-full min-h-0 flex-col">
+                  {/* Phone: switch between the exercise list and the day's plan. */}
+                  <div className="mb-2 grid w-full shrink-0 grid-cols-2 gap-1 rounded-xl border border-line bg-field p-1 sm:hidden">
+                    {[['library', 'Browse exercises'], ['routine', `${activeDay.slice(0, 3)} plan (${weeklyRoutine[activeDay].length})`]].map(([view, label]) => (
+                      <button
+                        key={view}
+                        type="button"
+                        onClick={() => setMobileCoachView(view)}
+                        aria-pressed={mobileCoachView === view}
+                        className={`press flex min-h-8 items-center justify-center rounded-lg px-2 text-sm font-semibold normal-case ${mobileCoachView === view ? 'bg-panel text-ink shadow-[0_1px_2px_rgb(13_13_13/0.08),0_0_0_1px_var(--ui-line)]' : 'text-muted hover:text-ink'}`}
+                      >
+                        {label}
+                      </button>
+                    ))}
                   </div>
 
-                  {!hasCoachPackage(member) && (
+                  {planIsPaused && (
                     <div role="note" className="mb-2 flex items-start gap-3 rounded-xl border border-warn/40 bg-warn-soft px-4 py-3 text-sm text-ink">
                       <FiInfo size={18} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
                       <p>
-                        <span className="font-semibold">{member.firstName} is not on a With Coach package right now.</span>{' '}
-                        You can still save a plan, but the camera only checks exercises for members with an active With Coach package, so each task will need the coach to confirm it with Verify.
+                        <span className="font-semibold">{member.firstName}'s With Coach package is paused.</span>{' '}
+                        You can still change the plan. Its tasks start again when the package is resumed.
                       </p>
                     </div>
                   )}
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 text-xs text-muted">
-                    <p className="flex min-w-0 items-center gap-1.5">
-                      <FiInfo size={13} className="shrink-0" aria-hidden="true" />
-                      Pick exercises on the left, then the day on the right. A saved plan starts today and repeats every week.
-                    </p>
-                    <p className="shrink-0 font-medium">
-                      {plannedExerciseCount === 0
-                        ? 'Nothing planned yet'
-                        : `${plannedExerciseCount} exercise${plannedExerciseCount === 1 ? '' : 's'} a week · ${plannedCameraCount} checked by camera`}
-                    </p>
-                  </div>
 
-                  <div className="relative flex min-h-[520px] flex-1 flex-col lg:min-h-0">
-                  <div className="lg:absolute lg:inset-0 border border-line rounded-xl bg-panel shadow-sm flex flex-col sm:flex-row flex-1 overflow-y-auto sm:overflow-hidden min-h-[520px] lg:min-h-0">
+                  <div className="relative flex min-h-0 flex-1 flex-col">
+                  <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-panel shadow-sm sm:flex-row lg:absolute lg:inset-0">
 
                     {/* Exercise Library */}
-                    <div className={`w-full sm:w-1/2 min-h-[14rem] min-w-0 flex flex-col border-b sm:border-b-0 sm:border-r border-line bg-field dark:bg-field sm:min-h-0 ${mobileCoachView === 'library' ? 'flex flex-1' : 'hidden sm:flex'}`}>
-                      <div className="p-3 border-b border-line flex-shrink-0 bg-panel">
+                    <div className={`w-full sm:w-1/2 min-h-0 min-w-0 flex flex-col overflow-y-auto border-b sm:overflow-hidden sm:border-b-0 sm:border-r border-line bg-field dark:bg-field ${mobileCoachView === 'library' ? 'flex flex-1' : 'hidden sm:flex'}`}>
+                      <div className="shrink-0 space-y-2 border-b border-line bg-panel p-3">
+                        {/* 1. Which day the exercises go to (on a phone you can change it here). */}
+                        <p className="hidden text-sm text-ink-2 sm:block">
+                          Adding to <span className="font-semibold text-ink">{activeDay}, {getPlanDate(daysOfWeek.indexOf(activeDay)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+                        </p>
+                        <div className="sm:hidden">
+                          <label className="flex items-center gap-2">
+                            <span className="shrink-0 text-[13px] font-medium text-muted">Adding to</span>
+                            <StyledSelect
+                              value={activeDay}
+                              onChange={event => { setActiveDay(event.target.value); setIsCopyOpen(false); }}
+                              aria-label="Day to add exercises to"
+                              className="h-10 w-full min-w-0 rounded-lg border border-line bg-panel px-3 text-sm font-semibold text-ink"
+                            >
+                              {planDaysFromToday().map(day => {
+                                const dayIndex = daysOfWeek.indexOf(day);
+                                const count = weeklyRoutine[day].length;
+                                const when = dayIndex === todayPlanIndex()
+                                  ? `Today (${day.slice(0, 3)})`
+                                  : `${day.slice(0, 3)}, ${getPlanDate(dayIndex).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+                                return (
+                                  <option key={day} value={day}>
+                                    {when} — {count === 0 ? 'no exercises' : `${count} exercise${count === 1 ? '' : 's'}`}
+                                  </option>
+                                );
+                              })}
+                            </StyledSelect>
+                          </label>
+                          <p aria-live="polite" className="mt-1 truncate px-0.5 text-xs text-muted">
+                            {lastAdded?.day === activeDay
+                              ? <span className="text-positive"><FiCheck size={12} className="mr-1 inline" aria-hidden="true" />Added {formatExerciseName(lastAdded.name)}</span>
+                              : weeklyRoutine[activeDay].length === 0 ? 'Nothing on this day yet. Tap Add below.' : null}
+                          </p>
+                        </div>
+
+                        {/* 2. Find an exercise. */}
                         <div className="relative">
-                          <input 
-                            type="text" 
-                            placeholder="Search name, muscle, or equipment..." 
-                            value={exSearch} 
-                            onChange={e => { setExSearch(e.target.value); setExercisePage(1); }} 
-                            className="w-full pl-3 pr-8 py-2 text-xs bg-field border border-line rounded-lg outline-none text-ink placeholder:text-muted font-medium shadow-sm focus:ring-1 focus:ring-focus/25 focus:border-focus" 
+                          <FiSearch size={15} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+                          <input
+                            type="text"
+                            placeholder="Search name, muscle or equipment"
+                            aria-label="Search exercises"
+                            value={exSearch}
+                            onChange={e => { setExSearch(e.target.value); setExercisePage(1); }}
+                            className="h-10 w-full rounded-lg border border-line bg-field pl-9 pr-9 text-sm text-ink outline-none placeholder:text-muted focus:border-focus focus:ring-2 focus:ring-focus/25"
                           />
                           {exSearch && (
-                            <button onClick={() => { setExSearch(''); setExercisePage(1); }} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink dark:text-muted dark:hover:text-ink">
-                              <FiX size={12} />
+                            <button onClick={() => { setExSearch(''); setExercisePage(1); }} aria-label="Clear search" className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted hover:text-ink">
+                              <FiX size={14} />
                             </button>
                           )}
                         </div>
-                        <label className="block mt-2">
-                          <span className="sr-only">Filter exercises by body part</span>
+
+                        {/* 3. Narrow it down: body part, and camera-checked only. */}
+                        <div className="flex items-center gap-2">
                           <StyledSelect
-                            value={selectedBodyPart} 
-                            onChange={e => { setSelectedBodyPart(e.target.value); setExercisePage(1); }} 
+                            value={selectedBodyPart}
+                            onChange={e => { setSelectedBodyPart(e.target.value); setExercisePage(1); }}
                             aria-label="Filter exercises by body part"
-                            className="w-full rounded-xl border border-line bg-panel px-3 py-2.5 text-sm font-semibold text-ink shadow-sm outline-none transition-colors hover:border-warn/40 focus:ring-2 focus:ring-focus/25 focus:border-focus dark:border-line dark:bg-field dark:text-ink dark:hover:border-neutral-100"
+                            className="h-10 w-full min-w-0 rounded-lg border border-line bg-panel px-3 text-sm font-medium text-ink outline-none focus:border-focus focus:ring-2 focus:ring-focus/25"
                           >
-                            <option value="all">All Body Parts</option>
+                            <option value="all">All body parts</option>
                             {bodyPartOptions.map(bodyPart => <option key={bodyPart} value={bodyPart}>{formatExerciseName(bodyPart)}</option>)}
                           </StyledSelect>
-                        </label>
-                        <p className="mt-2 text-sm text-ink-2">
-                          Adding to <span className="font-semibold text-ink">{activeDay}, {getPlanDate(daysOfWeek.indexOf(activeDay)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
-                        </p>
-                        <label className="mt-2 flex min-h-9 cursor-pointer items-center gap-2 text-sm text-ink-2">
-                          <input
-                            type="checkbox"
-                            checked={cameraOnly}
-                            onChange={event => { setCameraOnly(event.target.checked); setExercisePage(1); }}
-                            className="h-4 w-4 accent-[var(--ui-accent,#0bb8d6)]"
-                          />
-                          <FiCamera size={14} aria-hidden="true" /> Only exercises the camera can check
-                        </label>
+                          <button
+                            type="button"
+                            aria-pressed={cameraOnly}
+                            title="Show only exercises the camera can check"
+                            onClick={() => { setCameraOnly(on => !on); setExercisePage(1); }}
+                            className={`press inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-sm font-medium normal-case transition-colors ${cameraOnly ? 'border-positive/50 bg-positive-soft text-positive' : 'border-line bg-panel text-ink-2 hover:border-line-strong hover:text-ink'}`}
+                          >
+                            {cameraOnly ? <FiCheck size={14} aria-hidden="true" /> : <FiCamera size={14} aria-hidden="true" />} Camera only
+                          </button>
+                        </div>
                       </div>
-                      <div className="p-3 flex-1 overflow-y-auto space-y-2">
+                      <div className="space-y-2 p-3 sm:flex-1 sm:overflow-y-auto">
                         {currentExercises.length === 0 ? (
                           <p className="py-8 text-center text-xs font-medium text-muted">No matching exercises</p>
                         ) : currentExercises.map(ex => {
@@ -782,9 +903,15 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                                 )}
                                 {uncountedNote(ex) && <span className="mt-0.5 block text-xs font-medium text-warn">{uncountedNote(ex)}</span>}
                               </div>
-                              <button onClick={() => handleAddExercise(ex)} aria-label={`Add ${ex.name} to ${activeDay}`} className="inline-flex min-h-9 flex-shrink-0 items-center gap-1 rounded-lg bg-brand-gold px-3 text-sm font-medium text-brand-dark shadow-sm transition-all hover:bg-brand-gold-500 active:scale-95">
-                                <FiPlus size={15} aria-hidden="true" /> Add
-                              </button>
+                              {weeklyRoutine[activeDay].some(item => item.id === ex.id) ? (
+                                <span className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-positive/40 bg-positive-soft px-3 text-sm font-medium text-positive">
+                                  <FiCheck size={15} aria-hidden="true" /> Added
+                                </span>
+                              ) : (
+                                <button onClick={() => handleAddExercise(ex)} aria-label={`Add ${ex.name} to ${activeDay}`} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg bg-brand-gold px-3 text-sm font-medium text-brand-dark shadow-sm transition-all hover:bg-brand-gold-500 active:scale-95">
+                                  <FiPlus size={15} aria-hidden="true" /> Add
+                                </button>
+                              )}
                             </div>
                           );
                         })}
@@ -803,9 +930,10 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                     {/* Selected Routine */}
                     <div className={`w-full sm:w-1/2 min-h-[14rem] min-w-0 flex flex-col bg-panel sm:min-h-0 ${mobileCoachView === 'routine' ? 'flex flex-1' : 'hidden sm:flex'}`}>
                       <div className="grid w-full flex-shrink-0 grid-cols-7 gap-1 border-b border-line bg-field p-1.5 dark:border-line dark:bg-field">
-                        {daysOfWeek.map((day, dayIndex) => {
+                        {planDaysFromToday().map(day => {
+                          const dayIndex = daysOfWeek.indexOf(day);
                           const date = getPlanDate(dayIndex);
-                          const isToday = dayIndex === (new Date().getDay() + 6) % 7;
+                          const isToday = dayIndex === todayPlanIndex();
                           const count = weeklyRoutine[day].length;
                           const dateLabel = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
                           return (
@@ -825,18 +953,20 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                       </div>
 
                       <div className="p-3 flex-1 overflow-y-auto space-y-2 bg-field dark:bg-black/10">
-                        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-                          <h4 className="text-sm font-semibold text-ink">
-                            {activeDay}, {getPlanDate(daysOfWeek.indexOf(activeDay)).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}
+                        {/* The day and the copy button share one line (shorter date on a phone). */}
+                        <div className="flex items-center justify-between gap-2 px-1">
+                          <h4 className="min-w-0 truncate text-sm font-semibold text-ink">
+                            <span className="sm:hidden">{activeDay.slice(0, 3)}, {getPlanDate(daysOfWeek.indexOf(activeDay)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+                            <span className="hidden sm:inline">{activeDay}, {getPlanDate(daysOfWeek.indexOf(activeDay)).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}</span>
                           </h4>
                           {weeklyRoutine[activeDay].length > 0 && (
                             <button
                               type="button"
                               onClick={() => setIsCopyOpen(open => !open)}
                               aria-expanded={isCopyOpen}
-                              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line bg-panel px-3 text-sm font-medium text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
+                              className="ml-auto inline-flex min-h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-panel px-2.5 text-xs font-medium normal-case text-ink-2 transition-colors hover:border-line-strong hover:text-ink sm:min-h-9 sm:px-3 sm:text-sm"
                             >
-                              <FiCopy size={14} aria-hidden="true" /> Copy to other days
+                              <FiCopy size={13} aria-hidden="true" /> Copy to other days
                             </button>
                           )}
                         </div>
@@ -860,12 +990,12 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                         {weeklyRoutine[activeDay].length === 0
                           ? <p className="mt-4 text-center text-sm font-medium text-muted">Nothing planned for {activeDay} yet. Press “Add” next to an exercise on the left.</p>
                           : weeklyRoutine[activeDay].map((ex, i) => (
-                            <div key={i} className="flex flex-col bg-panel p-3 rounded-xl border border-line shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md animate-in fade-in zoom-in-95 duration-200">
-                              <div className="flex justify-between items-center">
+                            <div key={i} className="flex flex-col bg-panel p-2.5 sm:p-3 rounded-xl border border-line shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md animate-in fade-in zoom-in-95 duration-200">
+                              <div className="flex items-start justify-between gap-2">
                                 <div className="flex items-center gap-3 min-w-0">
-                                  <ExerciseThumb exercise={ex} cameraChecks={Boolean(getGestureClass(ex))} className="h-12 w-12" iconSize={18} />
+                                  <ExerciseThumb exercise={ex} cameraChecks={Boolean(getGestureClass(ex))} className="h-11 w-11 sm:h-12 sm:w-12" iconSize={18} />
                                   <div className="min-w-0">
-                                    <span className="font-medium text-sm text-ink truncate block">{formatExerciseName(ex.name)}</span>
+                                    <span className="block text-sm font-medium leading-snug text-ink">{formatExerciseName(ex.name)}</span>
                                     <span className={`mt-0.5 flex items-center gap-1 text-xs font-medium ${getGestureClass(ex) ? 'text-positive' : 'text-warn'}`}>
                                       {getGestureClass(ex)
                                         ? <><FiCamera size={12} aria-hidden="true" /> Camera checks this</>
@@ -874,31 +1004,32 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                                     {uncountedNote(ex) && <span className="mt-0.5 block text-xs font-medium text-warn">{uncountedNote(ex)}</span>}
                                   </div>
                                 </div>
-                                <button onClick={() => { const arr = [...weeklyRoutine[activeDay]]; arr.splice(i, 1); setWeeklyRoutine({ ...weeklyRoutine, [activeDay]: arr }); }} aria-label={`Remove ${ex.name}`} className="inline-flex min-h-9 flex-shrink-0 items-center gap-1 rounded-lg bg-negative-soft px-2.5 text-xs font-medium text-negative transition-colors hover:bg-brand-red hover:text-white">
-                                  <FiTrash2 size={14} aria-hidden="true" /> Remove
+                                <button onClick={() => { const arr = [...weeklyRoutine[activeDay]]; arr.splice(i, 1); setWeeklyRoutine({ ...weeklyRoutine, [activeDay]: arr }); }} aria-label={`Remove ${ex.name}`} title="Remove" className="inline-flex h-8 min-w-8 shrink-0 sm:h-9 sm:min-w-9 items-center justify-center gap-1 rounded-lg bg-negative-soft px-2 text-xs font-medium text-negative transition-colors hover:bg-brand-red hover:text-white">
+                                  <FiTrash2 size={15} aria-hidden="true" /> <span className="hidden xl:inline">Remove</span>
                                 </button>
                               </div>
 
                               {/* --- REPS & SETS INPUTS --- */}
-                              <div className="flex flex-wrap items-center gap-4 mt-3 pl-[3.75rem]">
-                                <label className="flex items-center gap-2 text-sm font-medium text-ink-2">
+                              {/* Phone: small boxes on one line under the name. Wider: each box half the card. */}
+                              <div className="mt-2 flex items-center gap-4 pl-14 sm:mt-3 sm:grid sm:grid-cols-2 sm:gap-3 sm:border-t sm:border-line sm:pl-0 sm:pt-3">
+                                <label className="flex min-w-0 items-center gap-2 text-xs font-medium text-muted sm:flex-col sm:items-stretch sm:gap-1">
                                   Sets
                                   <input
                                     type="number"
                                     min="1"
                                     value={ex.sets || ''}
                                     onChange={(e) => updateExerciseDetail(i, 'sets', e.target.value)}
-                                    className="w-16 px-2 py-1.5 rounded-md bg-field border border-line focus:outline-none focus:ring-1 focus:ring-focus/25 focus:border-focus text-ink shadow-sm text-center"
+                                    className="h-9 w-14 rounded-lg border border-line bg-field px-1 text-center text-base font-medium sm:h-10 sm:w-full sm:px-2 text-ink shadow-sm focus:border-focus focus:outline-none focus:ring-1 focus:ring-focus/25"
                                   />
                                 </label>
-                                <label className="flex items-center gap-2 text-sm font-medium text-ink-2">
-                                  Reps per set
+                                <label className="flex min-w-0 items-center gap-2 text-xs font-medium text-muted sm:flex-col sm:items-stretch sm:gap-1">
+                                  <span className="whitespace-nowrap"><span className="sm:hidden">Reps</span><span className="hidden sm:inline">Reps per set</span></span>
                                   <input
                                     type="number" 
                                     min="1" 
                                     value={ex.reps || ''} 
                                     onChange={(e) => updateExerciseDetail(i, 'reps', e.target.value)}
-                                    className="w-16 px-2 py-1.5 rounded-md bg-field border border-line focus:outline-none focus:ring-1 focus:ring-focus/25 focus:border-focus text-ink shadow-sm text-center"
+                                    className="h-9 w-14 rounded-lg border border-line bg-field px-1 text-center text-base font-medium sm:h-10 sm:w-full sm:px-2 text-ink shadow-sm focus:border-focus focus:outline-none focus:ring-1 focus:ring-focus/25"
                                   />
                                 </label>
                               </div>
@@ -907,31 +1038,32 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                         }
                       </div>
 
-                      <div className="p-3 border-t border-line bg-field dark:bg-field flex-shrink-0">
-                        <p aria-live="polite" className={`mb-2 flex items-center gap-1.5 px-1 text-sm font-medium ${isPlanDirty ? 'text-warn' : 'text-muted'}`}>
-                          {isPlanDirty
-                            ? <>Not saved yet. Press “Save plan” to keep your changes.</>
-                            : <><FiCheck size={14} aria-hidden="true" /> All changes saved</>}
-                        </p>
-                        <div className="mx-1 flex gap-2">
-                        <button onClick={handleAssignWeeklyPlan} disabled={isSavingPlan || !isPlanDirty} className="flex min-h-[38px] min-w-0 flex-1 items-center justify-center rounded-lg border-0 bg-brand-gold hover:bg-brand-gold-500 px-3.5 py-2 font-sans text-[15px] font-medium normal-case text-brand-dark shadow-sm transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-60">
-                          {isSavingPlan ? 'Saving plan…' : 'Save plan'}
-                        </button>
-                        {canPrintWorkouts && (
-                          <button
-                            type="button"
-                            onClick={handlePrintWorkoutPlan}
-                            disabled={isPlanDirty || plannedExerciseCount === 0}
-                            title={isPlanDirty ? 'Save the plan first, so the printed copy matches it.' : plannedExerciseCount === 0 ? 'Nothing planned yet.' : undefined}
-                            className="flex min-h-[38px] min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-line bg-panel px-3.5 py-2 text-[15px] font-medium text-ink shadow-sm transition-all hover:bg-hover active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
-                          >
-                            <FiPrinter size={16} aria-hidden="true" /> Print workout plan
-                          </button>
-                        )}
-                        </div>
+                      <div className="hidden shrink-0 border-t border-line bg-field p-3 sm:block">
+                        {planSaveBar}
                       </div>
                     </div>
                   </div>
+                  </div>
+                  {/* Phone: Save plan always shows, in both views. */}
+                  <div className="mt-2 flex shrink-0 items-center gap-2 rounded-xl border border-line bg-field p-2 sm:hidden">
+                    <p aria-live="polite" className={`min-w-0 flex-1 truncate pl-1 text-[13px] font-medium ${isPlanDirty ? 'text-warn' : 'text-muted'}`}>
+                      {isPlanDirty ? 'Not saved yet' : <><FiCheck size={13} className="mr-1 inline" aria-hidden="true" />All saved</>}
+                    </p>
+                    {canPrintWorkouts && (
+                      <button
+                        type="button"
+                        onClick={handlePrintWorkoutPlan}
+                        disabled={isPlanDirty || plannedExerciseCount === 0}
+                        aria-label="Print workout plan"
+                        title={isPlanDirty ? 'Save the plan first, so the printed copy matches it.' : plannedExerciseCount === 0 ? 'Nothing planned yet.' : 'Print workout plan'}
+                        className="press flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-panel text-ink-2 hover:bg-hover disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        <FiPrinter size={16} aria-hidden="true" />
+                      </button>
+                    )}
+                    <button onClick={handleAssignWeeklyPlan} disabled={isSavingPlan || !isPlanDirty} className="press h-10 shrink-0 rounded-lg bg-brand-gold px-4 text-sm font-semibold normal-case text-brand-dark shadow-sm hover:bg-brand-gold-500 disabled:cursor-not-allowed disabled:opacity-60">
+                      {isSavingPlan ? 'Saving…' : 'Save plan'}
+                    </button>
                   </div>
                 </div>
               )}

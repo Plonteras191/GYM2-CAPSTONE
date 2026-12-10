@@ -33,6 +33,9 @@ const ENGINE_OFFLINE_RETRY_MS = 15000;
 // The engine says the camera is connected but no picture has arrived for this
 // long: the video request is stuck, so it is opened again.
 const FEED_STUCK_MS = 8000;
+// Two status checks this far apart mean the computer slept or the tab was in
+// the background: the old video connection is likely dead, so it is reopened.
+const WAKE_GAP_MS = 20000;
 
 // The gym's cameras, shown until the engine has sent its own list once.
 const GYM_CAMERAS = {
@@ -96,6 +99,8 @@ export function useMonitorCamera(feed) {
   const feedOpenedAtRef = useRef(Date.now());
   // True once the camera was seen off (or the engine unreachable) since the video was opened.
   const seenOffRef = useRef(false);
+  // When the camera status was last asked for (to notice sleep and wake).
+  const lastCheckRef = useRef(Date.now());
 
   const showAlert = useCallback((title, message, type = 'success') => {
     setAlertDialog({ isOpen: true, title, message, type });
@@ -130,6 +135,9 @@ export function useMonitorCamera(feed) {
   // also adds a browser "Failed to load resource" line that code cannot hide),
   // and write one note to the console instead of an error every 3 s.
   useEffect(() => poll(async () => {
+    const sinceLastCheck = Date.now() - lastCheckRef.current;
+    lastCheckRef.current = Date.now();
+    if (sinceLastCheck > WAKE_GAP_MS) seenOffRef.current = true;
     if (engineOfflineRef.current && Date.now() < nextOfflineTryRef.current) return;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 3000);
@@ -203,7 +211,7 @@ export function useMonitorCamera(feed) {
     try {
       const response = await aiEngineFetch('/refresh_ai', { method: 'POST' });
       if (response.ok) showAlert('Sync Complete', 'The AI memory now matches the database.');
-      else showAlert('Sync Failed', 'The AI engine could not finish the sync. Please try again.', 'error');
+      else showAlert('Sync Failed', "The camera engine couldn't finish. Try again.", 'error');
     } catch {
       showAlert('Engine Offline', 'Could not connect to the Python AI Engine.', 'error');
     } finally {

@@ -47,6 +47,8 @@ const createCroppedImage = (imageUrl, zoom, position) => new Promise((resolve, r
 
 export default function AdminProfile() {
   const [adminData, setAdminData] = useState({ name: '', email: '' });
+  // What the server has: the card at the top shows it, and Save stays off until something differs.
+  const [savedAdmin, setSavedAdmin] = useState({ name: '', email: '' });
 
   const [passwords, setPasswords] = useState({ current: '', new: '', confirm: '' });
   const [showPass, setShowPass] = useState({ current: false, new: false, confirm: false });
@@ -68,13 +70,14 @@ export default function AdminProfile() {
       .then(({ data }) => {
         if (!active) return;
         setAdminData({ name: data.name, email: data.email });
+        setSavedAdmin({ name: data.name, email: data.email });
         if (data.logo_url) setImages({ profile: data.logo_url });
       })
       .catch((error) => {
         if (!active) return;
         setAlertDialog({
           isOpen: true,
-          title: 'Unable to load profile',
+          title: "Couldn't load your profile",
           message: getErrorMessage(error, 'Please refresh and try again.'),
           type: 'error',
         });
@@ -128,9 +131,9 @@ export default function AdminProfile() {
       notifySystemLogoChanged(data.logo_url);
       if (imageModal.tempUrl) URL.revokeObjectURL(imageModal.tempUrl);
       setImageModal({ isOpen: false, type: null, tempUrl: null, rawFile: null });
-      setAlertDialog({ isOpen: true, title: 'Logo Updated', message: 'Your new system logo is saved and will remain after refresh.', type: 'success' });
+      setAlertDialog({ isOpen: true, title: 'Logo updated', message: 'Your new logo is saved.', type: 'success' });
     } catch (error) {
-      setAlertDialog({ isOpen: true, title: 'Unable to update logo', message: getErrorMessage(error, 'Please try again.'), type: 'error' });
+      setAlertDialog({ isOpen: true, title: "Couldn't update the logo", message: getErrorMessage(error, 'Please try again.'), type: 'error' });
     } finally {
       setIsSavingLogo(false);
     }
@@ -199,11 +202,12 @@ export default function AdminProfile() {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       setAdminData({ name: data.admin.name, email: data.admin.email });
+      setSavedAdmin({ name: data.admin.name, email: data.admin.email });
       localStorage.setItem('admin_name', data.admin.name);
       window.dispatchEvent(new CustomEvent('admin-profile-updated', { detail: data.admin.name }));
-      setAlertDialog({ isOpen: true, title: 'Profile Updated', message: 'Your account details and logo have been saved.', type: 'success' });
+      setAlertDialog({ isOpen: true, title: 'Profile updated', message: 'Your changes are saved.', type: 'success' });
     } catch (error) {
-      setAlertDialog({ isOpen: true, title: 'Unable to update profile', message: getErrorMessage(error, 'Please try again.'), type: 'error' });
+      setAlertDialog({ isOpen: true, title: "Couldn't update your profile", message: getErrorMessage(error, 'Please try again.'), type: 'error' });
     } finally {
       setIsSavingProfile(false); 
     }
@@ -212,7 +216,7 @@ export default function AdminProfile() {
   const handleSavePassword = async (e) => {
     e.preventDefault();
     if (passwords.new !== passwords.confirm) {
-      setAlertDialog({ isOpen: true, title: 'Error', message: 'New passwords do not match!', type: 'error' });
+      setAlertDialog({ isOpen: true, title: "Passwords don't match", message: 'Type the same new password twice.', type: 'error' });
       return;
     }
     
@@ -223,36 +227,53 @@ export default function AdminProfile() {
         new_password: passwords.new,
         new_password_confirmation: passwords.confirm,
       });
-      setAlertDialog({ isOpen: true, title: 'Security Updated', message: 'Password changed successfully!', type: 'success' });
+      setAlertDialog({ isOpen: true, title: 'Password changed', message: 'Use it next time you sign in.', type: 'success' });
       setPasswords({ current: '', new: '', confirm: '' }); 
     } catch (error) {
-      setAlertDialog({ isOpen: true, title: 'Unable to update password', message: getErrorMessage(error, 'Please try again.'), type: 'error' });
+      setAlertDialog({ isOpen: true, title: "Couldn't change the password", message: getErrorMessage(error, 'Please try again.'), type: 'error' });
     } finally {
       setIsSavingSecurity(false);
     }
   };
 
+  const isProfileChanged = adminData.name.trim() !== savedAdmin.name || adminData.email.trim() !== savedAdmin.email;
+  // Phone and tablet: slightly shorter boxes. Desktop: as before.
+  const smallField = `${fieldClass} max-lg:min-h-10 max-lg:py-2`;
+  const logoPicker = (size) => (
+    <div className="relative shrink-0">
+      <img
+        src={images.profile || systemLogo}
+        alt="System logo"
+        className={`${size} rounded-full bg-white object-cover p-1 ring-2 ring-brand-dark ring-offset-2 ring-offset-panel dark:ring-brand-gold`}
+      />
+      <label className="press absolute -bottom-0.5 -right-0.5 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-brand-gold text-brand-dark shadow-md ring-2 ring-panel hover:bg-brand-gold-500" title="Change system logo">
+        <FiCamera size={14} />
+        <span className="sr-only">Change system logo</span>
+        <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => handleFileSelect(e, 'profile')} />
+      </label>
+    </div>
+  );
   const eyeButton = 'press absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted hover:bg-hover hover:text-ink';
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 p-6 lg:space-y-6">
+    <div className="mx-auto max-w-5xl space-y-4 p-4 sm:space-y-5 sm:p-6 lg:space-y-6">
 
-      <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2 lg:gap-6">
-        <Panel index={0} title="Account Details" icon={FiUser} bodyClassName="flex flex-col">
-          <form onSubmit={handleSaveProfile} className="flex flex-1 flex-col gap-5">
-            <div className="flex items-center gap-4">
-              <div className="group relative shrink-0">
-                <img
-                  src={images.profile || systemLogo}
-                  alt="System logo"
-                  className="h-20 w-20 rounded-full bg-white object-cover p-1 ring-2 ring-brand-dark ring-offset-2 ring-offset-panel dark:ring-brand-gold"
-                />
-                <label className="press absolute -bottom-0.5 -right-0.5 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-brand-gold text-brand-dark shadow-md ring-2 ring-panel hover:bg-brand-gold-500" title="Change system logo">
-                  <FiCamera size={14} />
-                  <span className="sr-only">Change system logo</span>
-                  <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => handleFileSelect(e, 'profile')} />
-                </label>
-              </div>
+      {/* Phone and tablet: who is signed in, in its own card at the top.
+          The desktop keeps the logo inside Account Details, as before. */}
+      <section className="rise flex flex-col items-center gap-3 rounded-2xl border border-edge bg-panel p-4 text-center sm:flex-row sm:gap-4 sm:p-5 sm:text-left lg:hidden" style={{ '--i': 0 }}>
+        {logoPicker('h-20 w-20')}
+        <div className="min-w-0">
+          <p className="break-words text-lg font-semibold leading-tight text-ink sm:text-xl">{savedAdmin.name || '—'}</p>
+          <p className="mt-0.5 break-all text-sm text-muted">{savedAdmin.email}</p>
+          <span className="mt-2 inline-block rounded-full bg-hover px-2.5 py-0.5 text-xs font-semibold text-ink-2">System administrator</span>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 items-start gap-4 sm:gap-5 lg:grid-cols-2 lg:items-stretch lg:gap-6">
+        <Panel index={1} title="Account Details" icon={FiUser} bodyClassName="flex flex-col">
+          <form onSubmit={handleSaveProfile} className="flex flex-1 flex-col gap-3.5 lg:gap-5">
+            <div className="hidden items-center gap-4 lg:flex">
+              {logoPicker('h-20 w-20')}
               <div className="min-w-0">
                 <p className="break-words font-display text-2xl font-semibold leading-tight text-ink">{adminData.name}</p>
                 <p className="mt-1 text-xs font-semibold uppercase tracking-[0.08em] text-muted">System Administrator</p>
@@ -265,52 +286,61 @@ export default function AdminProfile() {
                 type="text"
                 value={adminData.name}
                 onChange={(e) => setAdminData({ ...adminData, name: e.target.value })}
-                className={fieldClass}
+                className={smallField}
                 required
               />
             </label>
             <label className="block">
               <span className={labelClass}>Email Address</span>
-              <input type="email" value={adminData.email} onChange={(e) => setAdminData({...adminData, email: e.target.value})} className={fieldClass} required />
+              <input type="email" value={adminData.email} onChange={(e) => setAdminData({...adminData, email: e.target.value})} className={smallField} required />
             </label>
 
-            <div className="mt-auto flex justify-end pt-1">
-              <Button type="submit" disabled={isSavingProfile} isLoading={isSavingProfile} icon={<FiSave size={17} />} className="w-full sm:w-auto">
+            {/* Phone and tablet: a small Save that wakes up once something changed. */}
+            <div className="flex items-center justify-end gap-3 lg:hidden">
+              {isProfileChanged && <span className="text-xs text-muted">Not saved yet</span>}
+              <Button type="submit" size="sm" disabled={isSavingProfile || !isProfileChanged} isLoading={isSavingProfile} icon={<FiSave size={15} />}>
+                {isSavingProfile ? 'Saving…' : 'Save changes'}
+              </Button>
+            </div>
+            <div className="mt-auto hidden justify-end pt-1 lg:flex">
+              <Button type="submit" disabled={isSavingProfile} isLoading={isSavingProfile} icon={<FiSave size={17} />}>
                 {isSavingProfile ? 'Saving…' : 'Update Details'}
               </Button>
             </div>
           </form>
         </Panel>
 
-        <Panel index={1} title="Security" icon={FiShield} bodyClassName="flex flex-col">
-          <p className="mb-5 text-sm text-muted">Use your current password to set a new one. New passwords must be at least 8 characters.</p>
-          <form onSubmit={handleSavePassword} className="flex flex-1 flex-col gap-5">
+        <Panel index={2} title="Security" icon={FiShield} bodyClassName="flex flex-col">
+          <p className="mb-5 hidden text-sm text-muted lg:block">Use your current password to set a new one. New passwords must be at least 8 characters.</p>
+          <form onSubmit={handleSavePassword} className="flex flex-1 flex-col gap-3.5 lg:gap-5">
 
             <label className="block">
               <span className={labelClass}>Current Password</span>
               <div className="relative">
-                <input type={showPass.current ? "text" : "password"} value={passwords.current} onChange={(e) => setPasswords({...passwords, current: e.target.value})} placeholder="••••••••" className={`${fieldClass} pr-11`} required />
+                <input type={showPass.current ? "text" : "password"} value={passwords.current} onChange={(e) => setPasswords({...passwords, current: e.target.value})} placeholder="••••••••" className={`${smallField} pr-11`} required />
                 <button type="button" onClick={() => togglePass('current')} aria-label={showPass.current ? 'Hide password' : 'Show password'} className={eyeButton}>
                   {showPass.current ? <FiEyeOff size={17} /> : <FiEye size={17} />}
                 </button>
               </div>
             </label>
 
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:gap-5">
               <label className="block">
                 <span className={labelClass}>New Password</span>
                 <div className="relative">
-                  <input type={showPass.new ? "text" : "password"} value={passwords.new} onChange={(e) => setPasswords({...passwords, new: e.target.value})} placeholder="••••••••" className={`${fieldClass} pr-11`} minLength={8} required />
+                  <input type={showPass.new ? "text" : "password"} value={passwords.new} onChange={(e) => setPasswords({...passwords, new: e.target.value})} placeholder="••••••••" className={`${smallField} pr-11`} minLength={8} required />
                   <button type="button" onClick={() => togglePass('new')} aria-label={showPass.new ? 'Hide password' : 'Show password'} className={eyeButton}>
                     {showPass.new ? <FiEyeOff size={17} /> : <FiEye size={17} />}
                   </button>
                 </div>
+                {/* Phone and tablet: the rule right where it applies. */}
+                <span className="mt-1 block text-xs text-muted lg:hidden">At least 8 characters.</span>
               </label>
 
               <label className="block">
                 <span className={labelClass}>Confirm New Password</span>
                 <div className="relative">
-                  <input type={showPass.confirm ? "text" : "password"} value={passwords.confirm} onChange={(e) => setPasswords({...passwords, confirm: e.target.value})} placeholder="••••••••" className={`${fieldClass} pr-11`} minLength={8} required />
+                  <input type={showPass.confirm ? "text" : "password"} value={passwords.confirm} onChange={(e) => setPasswords({...passwords, confirm: e.target.value})} placeholder="••••••••" className={`${smallField} pr-11`} minLength={8} required />
                   <button type="button" onClick={() => togglePass('confirm')} aria-label={showPass.confirm ? 'Hide password' : 'Show password'} className={eyeButton}>
                     {showPass.confirm ? <FiEyeOff size={17} /> : <FiEye size={17} />}
                   </button>
@@ -318,8 +348,13 @@ export default function AdminProfile() {
               </label>
             </div>
 
-            <div className="mt-auto flex justify-end pt-1">
-              <Button type="submit" disabled={isSavingSecurity} isLoading={isSavingSecurity} icon={<FiSave size={17} />} className="w-full sm:w-auto">
+            <div className="flex justify-end lg:hidden">
+              <Button type="submit" size="sm" disabled={isSavingSecurity} isLoading={isSavingSecurity} icon={<FiSave size={15} />}>
+                {isSavingSecurity ? 'Saving…' : 'Save password'}
+              </Button>
+            </div>
+            <div className="mt-auto hidden justify-end pt-1 lg:flex">
+              <Button type="submit" disabled={isSavingSecurity} isLoading={isSavingSecurity} icon={<FiSave size={17} />}>
                 {isSavingSecurity ? 'Saving…' : 'Update Password'}
               </Button>
             </div>

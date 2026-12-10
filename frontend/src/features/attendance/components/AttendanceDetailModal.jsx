@@ -110,22 +110,29 @@ export default function AttendanceDetailModal({ row, weekStart, onClose, onCheck
 
   return (
     <>
-      <div className="animate-fade-in fixed inset-0 z-70 flex items-center justify-center bg-brand-dark/70 p-4 backdrop-blur-sm lg:p-8">
+      <div className="animate-fade-in fixed inset-0 z-70 flex items-center justify-center bg-brand-dark/70 p-0 backdrop-blur-sm sm:p-4 lg:p-8">
         <div
           ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby="attendance-detail-name"
           tabIndex={-1}
-          className="animate-in fade-in zoom-in-95 slide-in-from-bottom-2 relative flex h-[90vh] w-full max-w-7xl flex-col overflow-hidden rounded-3xl border border-line bg-panel shadow-2xl"
+          className="animate-in fade-in zoom-in-95 slide-in-from-bottom-2 relative flex h-dvh w-full max-w-7xl flex-col overflow-hidden rounded-none border-0 border-line bg-panel shadow-2xl sm:h-[90vh] sm:rounded-3xl sm:border"
         >
-          <div className="absolute right-4 top-4 z-20">
+          {/* Phone and tablet: a top bar with the close button, so it never sits on the content. */}
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line bg-panel py-2 pl-4 pr-2 lg:hidden">
+            <p className="text-[15px] font-semibold text-ink">Attendance</p>
+            <button onClick={onClose} aria-label="Close attendance" className="press flex h-10 w-10 items-center justify-center rounded-lg text-muted hover:bg-negative-soft hover:text-negative">
+              <FiX size={20} />
+            </button>
+          </div>
+          <div className="absolute right-4 top-4 z-20 hidden lg:block">
             <button onClick={onClose} aria-label="Close attendance" className="press flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-panel/90 text-muted backdrop-blur-md hover:border-negative/40 hover:bg-negative-soft hover:text-negative">
               <FiX size={16} />
             </button>
           </div>
 
-          <div className="flex h-full flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
             {/* LEFT: member and attendance summary */}
             <div className="flex w-full shrink-0 flex-col border-r border-line bg-field p-4 sm:p-6 lg:w-[32%] lg:overflow-y-auto lg:p-8">
               <div className="flex items-center gap-4 lg:flex-col lg:text-center">
@@ -139,7 +146,7 @@ export default function AttendanceDetailModal({ row, weekStart, onClose, onCheck
                 <div className="min-w-0">
                   <h2 id="attendance-detail-name" className="truncate text-lg font-medium tracking-[-0.02em] text-ink lg:text-2xl">{member.name}</h2>
                   <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted lg:justify-center">
-                    <span className="font-mono">#{member.id}</span>
+                    <span className="tabular-nums">#{member.id}</span>
                     <span aria-hidden="true">·</span>
                     <span>{subscription.plan_type}</span>
                     <SubscriptionBadge status={subscription.status} />

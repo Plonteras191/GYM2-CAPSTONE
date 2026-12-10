@@ -1,24 +1,21 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { FiTag, FiList, FiCalendar, FiFilter, FiUser } from 'react-icons/fi';
+import { FiTag, FiList, FiCalendar, FiUser } from 'react-icons/fi';
 import { useSubscriptions } from '../features/subscriptions/hooks/useSubscriptions';
 import { useTransactions } from '../features/transactions/hooks/useTransactions';
 import TransactionFormModal from '../features/transactions/components/TransactionFormModal';
 import WalkInsView from '../features/subscriptions/components/WalkInsView';
 import SubscriptionsTable from '../features/subscriptions/components/SubscriptionsTable';
 import SubscriptionsCalendarView from '../features/subscriptions/components/SubscriptionsCalendarView';
-import { getActivePackageCategoryOptions, getCoachEventCategoryOptions, isWalkInPackage } from '../features/subscriptions/packageCategories';
+import { isWalkInPackage } from '../features/subscriptions/packageCategories';
 import SubscriptionFormModal from '../features/subscriptions/components/SubscriptionFormModal';
 import CoachEventModal from '../features/subscriptions/components/CoachEventModal';
 import PriceListView from '../features/subscriptions/components/PriceListView';
 import PackageFormModal from '../features/subscriptions/components/PackageFormModal';
 import { countSubscriptionsInUse } from '../features/subscriptions/pricing';
 import RenewSubscriptionModal from '../features/subscriptions/components/RenewSubscriptionModal';
-import CalendarCategoryFilters from '../features/subscriptions/components/CalendarCategoryFilters';
-import CalendarShowSwitch from '../features/subscriptions/components/CalendarShowSwitch';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import AlertDialog from '../components/ui/AlertDialog';
-import Panel from '../components/ui/Panel';
 import LoadErrorBanner from '../components/ui/LoadErrorBanner';
 import { StatStrip, StatCell } from '../components/ui/StatStrip';
 import { getLocalDateString } from '../utils/dateFormat';
@@ -28,7 +25,7 @@ const VIEWS = [
   { id: 'list', label: 'Subscriptions', icon: FiList },
   { id: 'walkins', label: 'Walk-ins', icon: FiUser },
   { id: 'calendar', label: 'Calendar', icon: FiCalendar },
-  { id: 'prices', label: 'Price list', icon: FiTag },
+  { id: 'prices', label: 'Price list', short: 'Prices', icon: FiTag },
 ];
 
 export default function Subscriptions() {
@@ -150,8 +147,8 @@ export default function Subscriptions() {
 
       {/* Top Header Actions */}
       <div className="rise flex w-full flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end" style={{ '--i': 0 }}>
-        <div role="tablist" aria-label="Packages page view" className="hidden-scrollbar inline-flex w-full overflow-x-auto rounded-xl border border-line-strong bg-field p-1 sm:w-auto">
-          {VIEWS.map(({ id, label, icon: Icon }) => {
+        <div role="tablist" aria-label="Packages page view" className="grid w-full grid-cols-4 gap-0.5 rounded-xl border border-line-strong bg-field p-1 sm:inline-flex sm:w-auto sm:gap-0">
+          {VIEWS.map(({ id, label, short, icon: Icon }) => {
             const active = activeView === id;
             return (
               <button
@@ -159,9 +156,12 @@ export default function Subscriptions() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveView(id)}
-                className={`press flex min-h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-1.5 text-[13px] min-[400px]:px-2.5 font-semibold sm:gap-2 sm:px-4 sm:text-sm ${active ? 'bg-panel text-ink shadow-[0_1px_2px_rgb(13_13_13/0.08)]' : 'text-muted hover:text-ink'}`}
+                className={`press flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-lg px-1 py-1 text-[11px] font-semibold sm:min-h-9 sm:flex-row sm:gap-2 sm:px-4 sm:text-sm ${active ? 'bg-panel text-ink shadow-[0_1px_2px_rgb(13_13_13/0.08)]' : 'text-muted hover:text-ink'}`}
               >
-                <Icon size={15} aria-hidden="true" className={`hidden shrink-0 min-[400px]:block ${active ? 'text-accent' : ''}`} /> {label}
+                <Icon size={15} aria-hidden="true" className={`shrink-0 ${active ? 'text-accent' : ''}`} />
+                {/* Phone: icon on top, short name under it; one row for all four. */}
+                <span className="sm:hidden">{short || label}</span>
+                <span className="hidden sm:inline">{label}</span>
               </button>
             );
           })}
@@ -170,48 +170,11 @@ export default function Subscriptions() {
 
       {(activeView === 'list' || activeView === 'calendar') && (
       <StatStrip index={1}>
-        <StatCell label="Active subscriptions" hint="Running right now" tone="orange" isLoading={isLoading} value={activeCount} />
+        <StatCell shortLabel="Active" label="Active subscriptions" hint="Running right now" tone="orange" isLoading={isLoading} value={activeCount} />
         <StatCell label="Ending in 7 days" hint="Members to remind about renewal" tone="red" isLoading={isLoading} value={endingSoonCount} />
         <StatCell label="Expired" hint="Not renewed yet" tone="slate" isLoading={isLoading} value={expiredCount} />
-        <StatCell label="Upcoming classes & events" hint="From today onward" tone="gold" isLoading={isLoading} value={upcomingEventCount} />
+        <StatCell shortLabel="Upcoming events" label="Upcoming classes & events" hint="From today onward" tone="gold" isLoading={isLoading} value={upcomingEventCount} />
       </StatStrip>
-      )}
-
-      {activeView === 'calendar' && (
-        <div className="space-y-4 xl:hidden">
-          <div className="rise" style={{ '--i': 2 }}>
-            <CalendarShowSwitch
-              showSubscriptions={showSubscriptions}
-              setShowSubscriptions={setShowSubscriptions}
-              showCoachEvents={showCoachEvents}
-              setShowCoachEvents={setShowCoachEvents}
-              selectedSubscriptionCategories={selectedSubscriptionCategories}
-              setSelectedSubscriptionCategories={setSelectedSubscriptionCategories}
-              selectedCoachCategories={selectedCoachCategories}
-              setSelectedCoachCategories={setSelectedCoachCategories}
-            />
-          </div>
-          <Panel index={2} title="Show on calendar" icon={FiFilter}>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <CalendarCategoryFilters
-                title="Client subscriptions"
-                categories={getActivePackageCategoryOptions(plans, subscriptions, todayStr)}
-                selectedCategories={selectedSubscriptionCategories}
-                onChange={setSelectedSubscriptionCategories}
-                enabled={showSubscriptions}
-                onEnabledChange={setShowSubscriptions}
-              />
-              <CalendarCategoryFilters
-                title="Classes & events"
-                categories={getCoachEventCategoryOptions(eventCategories, coachEvents, todayStr)}
-                selectedCategories={selectedCoachCategories}
-                onChange={setSelectedCoachCategories}
-                enabled={showCoachEvents}
-                onEnabledChange={setShowCoachEvents}
-              />
-            </div>
-          </Panel>
-        </div>
       )}
 
       {/* List View */}
@@ -377,6 +340,7 @@ export default function Subscriptions() {
         onConfirm={confirmDialog.onConfirm}
         onCancel={() => setConfirmDialog(prev => ({ ...prev, isOpen: false }))}
         confirmText={confirmDialog.confirmText || 'Confirm'}
+        points={confirmDialog.points}
         isDanger={confirmDialog.isDanger ?? true}
       />
 

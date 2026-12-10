@@ -1,5 +1,5 @@
 import React from 'react';
-import { FiFilter, FiPlus, FiTrash2, FiEdit2, FiCalendar, FiLoader } from 'react-icons/fi';
+import { FiFilter, FiPlus, FiTrash2, FiEdit2, FiCalendar, FiLoader, FiGrid, FiList } from 'react-icons/fi';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
@@ -41,10 +41,12 @@ export default function SubscriptionsCalendarView({
 }) {
   const calendarRef = React.useRef(null);
   const [calendarTitle, setCalendarTitle] = React.useState('');
-  const [calendarView, setCalendarView] = React.useState('dayGridMonth');
+  const [calendarView, setCalendarView] = React.useState(() => (!calendarOnly && typeof window !== 'undefined' && window.innerWidth < 640 ? 'listWeek' : 'dayGridMonth'));
   const [isCalendarCurrentMonth, setIsCalendarCurrentMonth] = React.useState(true);
   const [selectedDay, setSelectedDay] = React.useState(null);
   const [selectedDayEvents, setSelectedDayEvents] = React.useState([]);
+  // Phone and tablet: the detailed filters fold away under the switch.
+  const [isFilterOpen, setIsFilterOpen] = React.useState(false);
   const todayStr = getLocalDateString();
   const allCalendarEvents = [];
   const categoryIsVisible = (category, selected) =>
@@ -213,7 +215,7 @@ export default function SubscriptionsCalendarView({
         style={calendarOnly ? undefined : { '--i': 2 }}
       >
         {!calendarOnly && !readOnly && (
-          <p className="mb-3 text-[13px] text-muted">Click an empty day to add a class or event. Click an event to see its details.</p>
+          <p className="mb-3 hidden text-[13px] text-muted sm:block">Click an empty day to add a class or event. Click an event to see its details.</p>
         )}
 
         <MobileCalendarToolbar
@@ -222,20 +224,84 @@ export default function SubscriptionsCalendarView({
           onNext={() => calendarRef.current?.getApi().next()}
           onToday={() => calendarRef.current?.getApi().today()}
           isOnToday={isCalendarCurrentMonth}
-          actionLabel={calendarOnly || readOnly ? undefined : 'Add event'}
-          actionIcon={calendarOnly || readOnly ? undefined : <FiPlus size={18} />}
-          onAction={calendarOnly || readOnly ? undefined : onOpenEventModal}
-          views={[{ id: 'dayGridMonth', label: 'Month' }, { id: 'listWeek', label: 'List' }]}
+          // Overview: Month / List under the title (Packages has its own row below).
+          views={calendarOnly ? [{ id: 'dayGridMonth', label: 'Month' }, { id: 'listWeek', label: 'List' }] : []}
           activeView={calendarView}
           onViewChange={view => calendarRef.current?.getApi().changeView(view)}
         />
 
+        {/* Phone and tablet: what to show, right above the days (the big screen has it in the side column). */}
+        {!calendarOnly && (
+          <div className="mb-3 space-y-2 xl:hidden">
+            <div className="flex items-center gap-1.5">
+              <CalendarShowSwitch
+                className="min-w-0 flex-1"
+                showSubscriptions={showSubscriptions}
+                setShowSubscriptions={setShowSubscriptions}
+                showCoachEvents={showCoachEvents}
+                setShowCoachEvents={setShowCoachEvents}
+                selectedSubscriptionCategories={selectedSubscriptionCategories}
+                setSelectedSubscriptionCategories={setSelectedSubscriptionCategories}
+                selectedCoachCategories={selectedCoachCategories}
+                setSelectedCoachCategories={setSelectedCoachCategories}
+              />
+              {/* Phone: Month / List as one small button (the tablet has FullCalendar's own). */}
+              <button
+                type="button"
+                onClick={() => calendarRef.current?.getApi().changeView(calendarView === 'listWeek' ? 'dayGridMonth' : 'listWeek')}
+                aria-label={calendarView === 'listWeek' ? 'Show the month' : 'Show as a list'}
+                title={calendarView === 'listWeek' ? 'Show the month' : 'Show as a list'}
+                className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line-strong bg-panel text-ink-2 hover:text-ink sm:hidden"
+              >
+                {calendarView === 'listWeek' ? <FiGrid size={17} /> : <FiList size={17} />}
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsFilterOpen(open => !open)}
+                aria-expanded={isFilterOpen}
+                aria-label="Filter by package or category"
+                title="Filter by package or category"
+                className={`press relative flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium normal-case ${isFilterOpen ? 'border-focus bg-accent-soft text-ink' : 'border-line-strong bg-panel text-ink-2 hover:text-ink'}`}
+              >
+                <FiFilter size={16} aria-hidden="true" />
+                <span className="hidden sm:inline">Filter</span>
+                {(selectedSubscriptionCategories !== null || selectedCoachCategories !== null) && (
+                  <span aria-hidden="true" className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-brand-gold" />
+                )}
+              </button>
+            </div>
+            {isFilterOpen && (
+              <div className="animate-in fade-in slide-in-from-top-1 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <CalendarCategoryFilters
+                  title="Client subscriptions"
+                  categories={subscriptionCategoryOptions}
+                  selectedCategories={selectedSubscriptionCategories}
+                  onChange={setSelectedSubscriptionCategories}
+                  enabled={showSubscriptions}
+                  onEnabledChange={setShowSubscriptions}
+                />
+                <CalendarCategoryFilters
+                  title="Classes & events"
+                  categories={coachCategoryOptions}
+                  selectedCategories={selectedCoachCategories}
+                  onChange={setSelectedCoachCategories}
+                  enabled={showCoachEvents}
+                  onEnabledChange={setShowCoachEvents}
+                />
+              </div>
+            )}
+          </div>
+        )}
+
         <FullCalendar
           ref={calendarRef}
           plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, listPlugin]}
-          initialView="dayGridMonth"
+          // Packages on a phone opens on the List view; the Overview shows the month.
+          initialView={!calendarOnly && typeof window !== 'undefined' && window.innerWidth < 640 ? 'listWeek' : 'dayGridMonth'}
           buttonText={{ month: 'Month', list: 'List', today: 'Today' }}
           dayMaxEvents={2}
+          // "+2 more" opens the same day sheet as tapping the day (true = no FullCalendar popover).
+          moreLinkClick={info => { openDayDetails(getLocalDateString(info.date)); return true; }}
           displayEventTime={false}
           moreLinkContent={arg => (typeof window !== 'undefined' && window.innerWidth < 640 ? `+${arg.num}` : `+${arg.num} more`)}
           headerToolbar={{ left: 'prev,next today', center: 'title', right: 'dayGridMonth,listWeek' }}
@@ -255,7 +321,8 @@ export default function SubscriptionsCalendarView({
               && currentStart.getFullYear() === now.getFullYear();
             setIsCalendarCurrentMonth(isCurrentMonth);
           }}
-          dayHeaderContent={headerInfo => typeof window !== 'undefined' && window.innerWidth < 640 ? headerInfo.text.charAt(0) : headerInfo.text}
+          // Phone month grid: one letter per weekday. The list keeps the full day name.
+          dayHeaderContent={headerInfo => typeof window !== 'undefined' && window.innerWidth < 640 && headerInfo.view.type.startsWith('dayGrid') ? headerInfo.text.charAt(0) : headerInfo.text}
           dateClick={handleCalendarDateClick}
           eventClick={info => {
             const date = info.event.startStr.slice(0, 10);
@@ -353,7 +420,7 @@ export default function SubscriptionsCalendarView({
                         </span>
                         <span className="min-w-0 flex-1 py-0.5">
                           <span className="block truncate text-[15px] font-medium text-ink">{event.title}</span>
-                          {event.start_time && <span className="mt-0.5 block font-mono text-[12.5px] tracking-tight text-ink-2">{formatTime(event.start_time)}{event.end_time ? `–${formatTime(event.end_time)}` : ''}</span>}
+                          {event.start_time && <span className="mt-0.5 block tabular-nums text-[12.5px] tracking-tight text-ink-2">{formatTime(event.start_time)}{event.end_time ? `–${formatTime(event.end_time)}` : ''}</span>}
                           <span className="mt-0.5 block truncate text-[13px] text-muted">{meta}</span>
                         </span>
                       </button>

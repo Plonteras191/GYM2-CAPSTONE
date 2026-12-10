@@ -40,11 +40,11 @@ export default function useUnsavedChangesGuard(isDirty) {
     <ConfirmDialog
       isOpen={isConfirmOpen}
       title="Unsaved Changes"
-      message="Your changes have not been saved. Continue editing to save them, or leave without saving."
+      message="Your changes are not saved yet. If you leave now, they will be lost."
       onConfirm={discardChanges}
       onCancel={keepEditing}
-      confirmText="Leave Without Saving"
-      cancelText="Continue Editing"
+      confirmText="Discard changes"
+      cancelText="Keep editing"
       isDanger
     />
   );

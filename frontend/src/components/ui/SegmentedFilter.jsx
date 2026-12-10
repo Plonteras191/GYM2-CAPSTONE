@@ -2,13 +2,20 @@
  * A short list of filter choices shown as one row of buttons, so every option
  * and its count is visible without opening a dropdown.
  * `compact` fits three choices into a narrow side panel.
- * On a phone the choices wrap onto a second line instead of running off the
- * edge, so every choice stays visible; from tablet width they are one row.
+ * On a phone, four or more choices sit in an even two-column grid (instead of
+ * one choice left alone on a second line); three or fewer stay one row. From
+ * tablet width they are always one row.
  * options: [{ value, label, count?, dot? }]  (dot = a Tailwind bg class)
  */
 export default function SegmentedFilter({ label, options, value, onChange, compact = false, className = '' }) {
   return (
-    <div role="group" aria-label={label} className={`inline-flex flex-wrap rounded-xl border border-line bg-field p-1 sm:flex-nowrap ${className}`}>
+    <div
+      role="group"
+      aria-label={label}
+      className={`rounded-xl border border-line bg-field p-1 ${
+        options.length > 3 ? 'grid grid-cols-2 gap-1 sm:inline-flex sm:gap-0' : 'inline-flex'
+      } ${className}`}
+    >
       {options.map((option) => {
         const active = option.value === value;
         return (

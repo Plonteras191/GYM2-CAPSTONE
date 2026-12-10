@@ -23,7 +23,8 @@ export default function TableShell({ title, icon: Icon, count, action, index, cl
             </span>
           )}
         </h3>
-        {action}
+        {/* The action stays on the right, even when it drops below the title on a phone. */}
+        {action && <div className="ml-auto">{action}</div>}
       </header>
       {children}
     </section>

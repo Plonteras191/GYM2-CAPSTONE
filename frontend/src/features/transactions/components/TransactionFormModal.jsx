@@ -1,5 +1,5 @@
 import React from 'react';
-import { FiX, FiSave, FiLoader, FiCreditCard } from 'react-icons/fi';
+import { FiX, FiSave, FiLoader, FiCreditCard, FiAlertTriangle } from 'react-icons/fi';
 import useUnsavedChangesGuard from '../../../components/ui/useUnsavedChangesGuard.jsx';
 import SearchableMemberSelect from '../../../components/ui/SearchableMemberSelect.jsx';
 import StyledSelect from '../../../components/ui/StyledSelect';
@@ -13,6 +13,19 @@ const PAYMENT_METHODS = [
   { value: 'Gcash', label: 'GCash' },
   { value: 'Maya', label: 'Maya' },
 ];
+
+/** The member's running subscription (not a paused one), or null: they need no walk-in. */
+const runningSubscription = (member) => {
+  const membership = member?.activeMembership || member?.active_membership;
+  return membership && membership.status !== 'Paused' ? membership : null;
+};
+
+const formatEndDate = (value) => {
+  const date = value ? new Date(String(value).slice(0, 10) + 'T00:00:00') : null;
+  return date && !Number.isNaN(date.getTime())
+    ? date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    : null;
+};
 
 export default function TransactionFormModal({
   isOpen,
@@ -44,11 +57,17 @@ export default function TransactionFormModal({
   const inputClass = fieldClass;
   const memberRequired = formData.type !== 'Walk-In';
   const amountValue = Number(formData.amount);
+  // A member who already has a running subscription would pay twice.
+  const selectedMember = formData.member_id
+    ? membersList.find(member => String(member.id) === String(formData.member_id))
+    : null;
+  const alreadySubscribed = runningSubscription(selectedMember);
+  const alreadySubscribedEnd = formatEndDate(alreadySubscribed?.end_date);
 
   return (
     <>
-    <div className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-brand-dark/60 p-4 backdrop-blur-sm">
-      <div role="dialog" aria-modal="true" aria-labelledby="txn-form-title" className="animate-in fade-in zoom-in-95 slide-in-from-bottom-2 flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl">
+    <div className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-brand-dark/60 p-0 backdrop-blur-sm sm:p-4">
+      <div role="dialog" aria-modal="true" aria-labelledby="txn-form-title" className="animate-in fade-in zoom-in-95 slide-in-from-bottom-2 flex w-full max-w-2xl flex-col overflow-hidden border-line sm:max-h-[92vh] h-dvh max-h-none rounded-none border-0 sm:h-auto sm:rounded-2xl sm:border bg-panel shadow-2xl">
 
         <div className="flex items-start justify-between gap-4 border-b border-line py-3.5 pl-6 pr-4">
           <div className="min-w-0">
@@ -83,6 +102,31 @@ export default function TransactionFormModal({
                   placeholder="Search by member name"
                   onChange={memberId => setFormData({ ...formData, member_id: memberId })}
                 />
+                {!memberRequired && !formData.member_id && (
+                  <div className="mt-3">
+                    <label className={labelClass}>Guest name <span className="font-normal text-muted">(optional, for someone without an account)</span></label>
+                    <input
+                      type="text"
+                      maxLength={100}
+                      placeholder="e.g. Juan Dela Cruz"
+                      value={formData.guest_name || ''}
+                      onChange={(e) => setFormData({ ...formData, guest_name: e.target.value })}
+                      className={inputClass}
+                    />
+                  </div>
+                )}
+                {alreadySubscribed && (
+                  <div role="alert" className="mt-2 flex items-start gap-2.5 rounded-xl border border-warn/40 bg-warn-soft px-3.5 py-2.5 text-sm text-ink">
+                    <FiAlertTriangle size={16} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
+                    <p>
+                      <span className="font-semibold">
+                        {selectedMember.first_name || selectedMember.firstName} already has {alreadySubscribed.plan_type || 'a subscription'}
+                        {alreadySubscribedEnd ? ` until ${alreadySubscribedEnd}` : ''}.
+                      </span>{' '}
+                      They do not need to pay for a walk-in. Record it only if you are sure.
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div>
@@ -178,7 +222,7 @@ export default function TransactionFormModal({
               icon={isSaving ? <FiLoader className="animate-spin" size={18} /> : <FiSave size={18} />}
               className="w-full sm:w-auto"
             >
-              {isSaving ? 'Saving…' : submitLabel}
+              {isSaving ? 'Saving…' : alreadySubscribed ? 'Record anyway' : submitLabel}
             </Button>
           </div>
         </form>

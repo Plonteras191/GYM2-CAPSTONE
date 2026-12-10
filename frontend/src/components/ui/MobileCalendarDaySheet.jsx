@@ -149,7 +149,7 @@ export default function MobileCalendarDaySheet({
                             <span className="inline-flex items-center gap-1.5"><FiCalendar size={13} className="text-muted" />{formatDateRange(event.startDate, event.endDate, { withYear: true })}</span>
                           )}
                           {event.time && (
-                            <span className="inline-flex items-center gap-1.5"><FiClock size={13} className="text-muted" /><span className="font-mono text-[12.5px] tracking-tight">{event.time}</span></span>
+                            <span className="inline-flex items-center gap-1.5"><FiClock size={13} className="text-muted" /><span className="tabular-nums text-[12.5px] tracking-tight">{event.time}</span></span>
                           )}
                           {event.location && (
                             <span className="inline-flex min-w-0 items-center gap-1.5"><FiMapPin size={13} className="text-muted" /><span className="truncate">{event.location}</span></span>

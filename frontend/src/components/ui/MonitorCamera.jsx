@@ -1,5 +1,6 @@
 import { FiCamera, FiLoader, FiMaximize, FiRefreshCw, FiWifiOff } from 'react-icons/fi';
 import { getCameraSourceLabel } from '../../utils/cameraSourceLabel';
+import StyledSelect from './StyledSelect';
 import { formatNumber } from '../../utils/numberFormat';
 
 /** A round-cornered button on top of the video. */
@@ -47,7 +48,10 @@ function ConnectionBadge({ state }) {
 
 /** The live video with its status and controls. `children` adds buttons next to the camera choice. */
 export function MonitorCamera({ camera, alt, children }) {
+  const isLive = camera.connectionState === 'LIVE';
+  const online = camera.engineOnline;
   return (
+    <>
     <div ref={camera.containerRef} className="group relative flex aspect-video w-full flex-shrink-0 flex-col overflow-hidden rounded-2xl border border-line bg-black shadow-xl lg:aspect-auto lg:h-full lg:w-auto lg:min-w-0 lg:flex-1">
       <div className="pointer-events-none absolute left-0 right-0 top-0 z-10 flex items-start justify-end bg-gradient-to-b from-black/40 to-transparent p-3 md:p-5">
         <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-black/50 px-2 py-1 backdrop-blur-md md:gap-4 md:px-3 md:py-1.5">
@@ -89,17 +93,19 @@ export function MonitorCamera({ camera, alt, children }) {
         )}
       </div>
 
-      <div className="absolute bottom-0 left-0 right-0 z-10 flex items-end justify-end bg-gradient-to-t from-black/90 via-black/60 to-transparent p-3 md:p-5">
+      {/* Tablet and desktop: the controls on the video. A phone has them under it. */}
+      <div className="absolute bottom-0 left-0 right-0 z-10 hidden items-end justify-end bg-gradient-to-t from-black/90 via-black/60 to-transparent p-3 sm:flex md:p-5">
         <div className="flex items-center gap-2 md:gap-3">
-          <label className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/10 px-2.5 py-2 text-[10px] font-bold uppercase tracking-wider text-white shadow-sm backdrop-blur-md md:rounded-xl md:px-3.5 md:py-2.5 md:text-xs" title="Select video source">
-            <FiCamera className="size-4 text-brand-gold md:size-5" />
-            <select value={camera.source} onChange={camera.changeSource} disabled={camera.sources.length === 0} aria-label="Video source" className="camera-source-select bg-transparent font-bold text-white focus:outline-none disabled:opacity-60">
-              {camera.sources.length === 0 && <option value="" className="bg-neutral-900 text-white">No camera yet</option>}
+          <div className="flex min-w-40 items-center gap-1.5 rounded-lg border border-white/10 bg-white/10 pl-2.5 text-white shadow-sm backdrop-blur-md md:min-w-48 md:rounded-xl md:pl-3.5" title="Select video source">
+            <FiCamera className="size-4 shrink-0 text-brand-gold md:size-5" aria-hidden="true" />
+            {/* Same dropdown as the rest of the app (not the browser's own list). */}
+            <StyledSelect value={camera.source} onChange={camera.changeSource} disabled={camera.sources.length === 0} aria-label="Video source" className="min-h-9 w-full bg-transparent pr-2.5 text-xs font-bold text-white focus:outline-none disabled:opacity-60 md:min-h-11 md:pr-3.5 md:text-sm">
+              {camera.sources.length === 0 && <option value="">No camera yet</option>}
               {camera.sources.map((source) => (
-                <option key={source} value={source} className="bg-neutral-900 text-white">{getCameraSourceLabel(source, camera.sourceLabels)}</option>
+                <option key={source} value={source}>{getCameraSourceLabel(source, camera.sourceLabels)}</option>
               ))}
-            </select>
-          </label>
+            </StyledSelect>
+          </div>
           {children}
           <CameraButton label="Force AI Memory Sync" onClick={camera.syncAI} disabled={camera.isSyncing}>
             <FiRefreshCw className={`size-4 md:size-5 ${camera.isSyncing ? 'animate-spin' : ''}`} />
@@ -110,6 +116,36 @@ export function MonitorCamera({ camera, alt, children }) {
         </div>
       </div>
     </div>
+
+    {/* Phone: camera choice and buttons under the video, so nothing covers the
+        picture, and the engine status in one line. */}
+    <div className="-mt-1 space-y-1.5 sm:hidden">
+      <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-line-strong bg-panel pl-3" title="Select video source">
+          <FiCamera className="size-4 shrink-0 text-accent" aria-hidden="true" />
+          <StyledSelect value={camera.source} onChange={camera.changeSource} disabled={camera.sources.length === 0} aria-label="Video source" className="min-h-10 w-full bg-transparent pr-3 text-sm font-semibold text-ink focus:outline-none disabled:opacity-60">
+            {camera.sources.length === 0 && <option value="">No camera yet</option>}
+            {camera.sources.map((source) => (
+              <option key={source} value={source}>{getCameraSourceLabel(source, camera.sourceLabels)}</option>
+            ))}
+          </StyledSelect>
+        </div>
+        <button type="button" onClick={camera.syncAI} disabled={camera.isSyncing} title="Force AI Memory Sync" aria-label="Force AI Memory Sync" className="press flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line-strong bg-panel text-ink-2 hover:text-ink disabled:opacity-60">
+          <FiRefreshCw size={17} className={camera.isSyncing ? 'animate-spin' : ''} />
+        </button>
+        <button type="button" onClick={camera.toggleFullScreen} title="Full screen" aria-label="Full screen" className="press flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line-strong bg-panel text-ink-2 hover:text-ink">
+          <FiMaximize size={17} />
+        </button>
+      </div>
+      <p className="flex items-center gap-2 px-1 text-xs text-muted">
+        <span aria-hidden="true" className={`h-2 w-2 rounded-full ${online ? 'bg-positive' : online === null ? 'bg-line-strong' : 'bg-negative'}`} />
+        <span className={`font-semibold ${online ? 'text-positive' : online === null ? 'text-muted' : 'text-negative'}`}>
+          Engine {online === null ? 'checking' : online ? 'online' : 'offline'}
+        </span>
+        {isLive && camera.fps !== null && <span className="tabular-nums">· {formatNumber(camera.fps, { maximumFractionDigits: 1 })} fps</span>}
+      </p>
+    </div>
+    </>
   );
 }
 
@@ -119,7 +155,8 @@ export function MonitorStatus({ camera, children }) {
   const online = camera.engineOnline;
 
   return (
-    <footer className="flex-shrink-0 border-t border-line bg-field p-3">
+    // Phone: hidden (the status is under the video instead).
+    <footer className="hidden flex-shrink-0 border-t border-line bg-field p-3 sm:block">
       <div className="flex items-center justify-between text-xs text-muted">
         <span>Camera FPS <span className={`font-semibold tabular-nums ${isLive ? 'text-ink-2' : 'text-muted'}`}>{isLive && camera.fps !== null ? formatNumber(camera.fps, { maximumFractionDigits: 1 }) : '--'}</span></span>
         <span className={`flex items-center gap-2 font-semibold ${online ? 'text-positive' : online === null ? 'text-muted' : 'text-negative'}`}>

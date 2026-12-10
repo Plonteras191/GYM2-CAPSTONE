@@ -1,5 +1,5 @@
 import React from 'react';
-import { FiX, FiSave, FiLoader, FiPlus, FiEdit2 } from 'react-icons/fi';
+import { FiX, FiSave, FiLoader, FiPlus, FiEdit2, FiLock } from 'react-icons/fi';
 import { fieldClass, labelClass } from '../../../components/ui/field';
 import StyledSelect from '../../../components/ui/StyledSelect';
 import useUnsavedChangesGuard from '../../../components/ui/useUnsavedChangesGuard.jsx';
@@ -61,7 +61,7 @@ export default function PackageFormModal({
       <div className="fixed inset-0 z-[60] flex items-center justify-center bg-brand-dark/60 p-4 backdrop-blur-sm animate-fade-in" onMouseDown={event => {
         if (event.target === event.currentTarget) requestClose();
       }}>
-        <section role="dialog" aria-modal="true" aria-labelledby="package-form-title" className="animate-in fade-in zoom-in-95 slide-in-from-bottom-2 flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl">
+        <section role="dialog" aria-modal="true" aria-labelledby="package-form-title" className="animate-in fade-in zoom-in-95 slide-in-from-bottom-2 flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl">
           <div className="h-1.5 shrink-0" style={{ backgroundColor: color }} />
           <div className="flex shrink-0 items-center justify-between gap-4 border-b border-line bg-field py-3.5 pl-6 pr-4">
             <h3 id="package-form-title" className="flex items-center gap-2.5 text-[18px] font-semibold tracking-[-0.01em] text-ink">
@@ -92,8 +92,9 @@ export default function PackageFormModal({
                 />
               </label>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <label className="block">
+              {/* Category and its calendar shade in one row. */}
+              <div className="grid grid-cols-2 items-start gap-3">
+                <label className="block min-w-0">
                   <span className={labelClass}>Category</span>
                   <StyledSelect
                     required
@@ -104,20 +105,39 @@ export default function PackageFormModal({
                     aria-label="Package category"
                     className={`${fieldClass} ${plan.category ? '' : '!text-muted'}`}
                   >
-                    <option value="" disabled>Choose a category</option>
-                    <option value="normal">Normal Subscription</option>
-                    <option value="with_coach">With Coach Subscription</option>
+                    <option value="" disabled>Select</option>
+                    <option value="normal" data-short="Normal">Normal Subscription</option>
+                    <option value="with_coach" data-short="With Coach">With Coach Subscription</option>
                     <option value="walk_in">Walk-In</option>
                   </StyledSelect>
+                  {mode === 'edit' && inUseCount > 0 && (
+                    <span
+                      className="mt-1.5 flex items-center gap-1 text-xs text-muted"
+                      title="Members use this package, so its category cannot change. To sell another kind, add a new package."
+                    >
+                      <FiLock size={11} aria-hidden="true" className="shrink-0" />
+                      Locked: {inUseCount === 1 ? '1 member uses it' : `${inUseCount} members use it`}
+                    </span>
+                  )}
                 </label>
-                {/* Right under Category on phones; under the whole row on wider screens. */}
-                {mode === 'edit' && inUseCount > 0 ? (
-                  <p className="-mt-2.5 text-xs text-muted sm:order-last sm:col-span-2">
-                    {inUseCount === 1 ? '1 member uses' : `${inUseCount} members use`} this package, so its category cannot change. To sell another kind, add a new package.
-                  </p>
-                ) : CATEGORY_HELP[plan.category] && <p className="-mt-2.5 text-xs text-muted sm:order-last sm:col-span-2">{CATEGORY_HELP[plan.category]}</p>}
-                <label className="block">
-                  <span className={labelClass}>How long it lasts (days)</span>
+                <div className="min-w-0">
+                  <span className={labelClass}>Shade</span>
+                  <div className="flex min-h-11 items-center rounded-xl border border-line-strong bg-field px-2.5 py-1.5">
+                    <ShadePicker
+                      size="fit"
+                      label="Package shade on the calendar"
+                      value={color}
+                      onChange={shade => setPlan({ ...plan, color: shade })}
+                    />
+                  </div>
+                </div>
+              </div>
+              {!(mode === 'edit' && inUseCount > 0) && CATEGORY_HELP[plan.category] && <p className="!-mt-2.5 text-xs text-muted">{CATEGORY_HELP[plan.category]}</p>}
+
+              {/* How long and price in one row. */}
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block min-w-0">
+                  <span className={labelClass}>Lasts <span className="normal-case">(days)</span></span>
                   <input
                     type="number"
                     required
@@ -129,10 +149,7 @@ export default function PackageFormModal({
                     placeholder="30"
                   />
                 </label>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <label className="block">
+                <label className="block min-w-0">
                   <span className={labelClass}>Price (₱)</span>
                   <input
                     type="text"
@@ -147,16 +164,6 @@ export default function PackageFormModal({
                     placeholder="0.00"
                   />
                 </label>
-                <div className="min-w-0">
-                  <span className={labelClass}>Shade on the calendar</span>
-                  <div className="flex min-h-11 items-center rounded-xl border border-line-strong bg-field px-2 py-1.5">
-                    <ShadePicker
-                      label="Package shade"
-                      value={color}
-                      onChange={shade => setPlan({ ...plan, color: shade })}
-                    />
-                  </div>
-                </div>
               </div>
             </div>
 

@@ -43,7 +43,7 @@ export function getReceiptDetails(txn) {
   }
 
   let itemName = 'Walk-In Access';
-  if (isUpgrade) itemName = `${packageName} Upgrade Balance`;
+  if (isUpgrade) itemName = `${packageName} Upgrade (full price)`;
   else if (isSubscription) itemName = `${packageName} Bill`;
 
   return {

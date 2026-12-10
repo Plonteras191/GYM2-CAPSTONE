@@ -105,7 +105,8 @@ export default function Transactions() {
             message={confirmDialog.message}
             onConfirm={confirmDialog.onConfirm}
             onCancel={() => setConfirmDialog(prev => ({ ...prev, isOpen: false }))}
-            confirmText="Confirm"
+            confirmText={confirmDialog.confirmText || 'Confirm'}
+        points={confirmDialog.points}
             isDanger={true}
           />
 

@@ -115,8 +115,8 @@ export default function PriceListView({ plans, subscriptions, transactions = [],
           value={mostPopular ? mostPopular.plan.name : '—'}
           compact
         />
-        <StatCell label="Members on a package" hint="Running subscriptions" tone="orange" isLoading={isLoading && plans.length === 0} value={membersOnPackages} />
-        <StatCell label="Walk-ins sold today" hint="One-time visits paid today" tone="red" isLoading={isLoading && plans.length === 0} value={walkInsSoldToday} />
+        <StatCell shortLabel="On a package" label="Members on a package" hint="Running subscriptions" tone="orange" isLoading={isLoading && plans.length === 0} value={membersOnPackages} />
+        <StatCell shortLabel="Walk-ins today" label="Walk-ins sold today" hint="One-time visits paid today" tone="red" isLoading={isLoading && plans.length === 0} value={walkInsSoldToday} />
       </StatStrip>
 
       <TableShell

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { FiCamera, FiUserCheck, FiArrowRight, FiUserPlus } from 'react-icons/fi';
+import { FiCamera, FiUserCheck, FiArrowRight, FiUserPlus, FiPlus } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
 import { getMediaUrl } from '../utils/mediaUrl';
@@ -77,6 +77,7 @@ export default function SecurityMonitor() {
     }
   }, []);
   useEffect(() => poll(loadLogs, 3000), [loadLogs]);
+  const openFullLog = () => navigate('/reports', { state: { defaultTab: 'Attendance' } });
 
   return (
     <div className="p-3 sm:p-4 md:p-6 max-w-7xl mx-auto min-h-full h-auto lg:h-full flex flex-col">
@@ -89,23 +90,31 @@ export default function SecurityMonitor() {
           </CameraButton>
         </MonitorCamera>
 
-        <div className="flex min-h-[380px] w-full flex-shrink-0 flex-col lg:h-full lg:w-1/4">
+        <div className="flex w-full flex-shrink-0 flex-col sm:min-h-[380px] lg:h-full lg:w-1/4">
           <section className="rise flex h-full flex-col overflow-hidden rounded-2xl border border-edge bg-panel" style={{ '--i': 1 }}>
 
             <header className="flex flex-shrink-0 items-center justify-between border-b border-line bg-field px-4 py-3">
               <h3 className="flex items-center gap-2.5 text-[15px] font-semibold text-ink">
                 <FiUserCheck className="text-muted" size={16} />
-                Current Attendance
+                <span className="sm:hidden">Today's check-ins</span>
+                <span className="hidden sm:inline">Current Attendance</span>
+                <span className="rounded-full bg-hover px-2 py-0.5 font-display text-xs font-semibold tabular-nums text-ink-2 sm:hidden" title="Check-ins today">{liveLogs.length}</span>
               </h3>
-              <span className="rounded-full bg-hover px-2.5 py-0.5 font-display text-sm font-semibold tabular-nums text-ink-2" title="Check-ins today">
+              <span className="hidden rounded-full bg-hover px-2.5 py-0.5 font-display text-sm font-semibold tabular-nums text-ink-2 sm:inline" title="Check-ins today">
                 {liveLogs.length}
               </span>
+              {/* Phone: the full log is up here (the footer is hidden). */}
+              <button type="button" onClick={openFullLog} className="press -mr-1 inline-flex min-h-9 items-center gap-1 rounded-lg px-1.5 text-[13px] font-semibold text-ink-2 hover:text-ink sm:hidden">
+                Full log <FiArrowRight size={14} aria-hidden="true" />
+              </button>
             </header>
 
             <div className="hidden-scrollbar flex-1 space-y-0.5 overflow-y-auto p-2.5">
                {liveLogs.length === 0 ? (
-                   <div className="mt-8 flex flex-col items-center gap-3 px-4 text-center">
-                     <span className="flex h-11 w-11 items-center justify-center rounded-full bg-hover text-muted"><FiCamera size={20} /></span>
+                   // Phone: a short row (icon beside the text). Wider: centered.
+                   <div className="flex items-center gap-3 px-1.5 py-1 text-left sm:mt-8 sm:flex-col sm:px-4 sm:py-0 sm:text-center">
+                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-hover text-muted sm:h-11 sm:w-11"><FiCamera size={18} /></span>
+                     <div className="min-w-0 sm:space-y-3">
                      <p className="text-sm font-semibold text-ink">
                        {camera.engineOnline === false ? 'Engine offline' : 'No check-ins yet today'}
                      </p>
@@ -114,6 +123,7 @@ export default function SecurityMonitor() {
                          ? 'Start the Python engine to record attendance.'
                          : 'Members appear here when the camera recognizes them.'}
                      </p>
+                     </div>
                    </div>
                ) : (
                    liveLogs.map((log, index) => {
@@ -135,8 +145,15 @@ export default function SecurityMonitor() {
                )}
             </div>
 
+            {/* Phone: manual check-in as a labeled button (wider screens have it on the video). */}
+            <div className="border-t border-line p-2.5 sm:hidden">
+              <button type="button" onClick={() => setIsManualCheckInOpen(true)} className="press flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-line-strong bg-panel text-sm font-semibold normal-case text-ink-2 hover:text-ink">
+                <FiPlus size={16} aria-hidden="true" /> Manual check-in
+              </button>
+            </div>
+
             <MonitorStatus camera={camera}>
-              <button onClick={() => navigate('/reports', { state: { defaultTab: 'Attendance' } })} className="group press mt-2 flex min-h-10 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold text-ink-2 hover:bg-hover hover:text-ink">
+              <button onClick={openFullLog} className="group press mt-2 flex min-h-10 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold text-ink-2 hover:bg-hover hover:text-ink">
                 Full Log <FiArrowRight size={15} className="transition-transform duration-200 group-hover:translate-x-0.5" />
               </button>
             </MonitorStatus>

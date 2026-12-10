@@ -118,7 +118,7 @@ export default function CalendarHoverPopover({ data, onClick, onMouseEnter, onMo
                       <span className="block truncate text-[13.5px] font-medium leading-snug text-ink">{ev.title}</span>
                       {(ev.time || ev.location || range) && (
                         <span className="block truncate text-xs text-muted">
-                          {ev.time && <span className="font-mono tracking-tight text-ink-2">{ev.time}</span>}
+                          {ev.time && <span className="tabular-nums text-ink-2">{ev.time}</span>}
                           {ev.time && (ev.location || range) && ' · '}
                           {range || ev.location}
                         </span>

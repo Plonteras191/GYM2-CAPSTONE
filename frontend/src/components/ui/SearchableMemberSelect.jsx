@@ -156,7 +156,7 @@ export default function SearchableMemberSelect({
                 >
                   <span className="min-w-0 flex-1 truncate">
                     {name}
-                    <span className={`ml-2 font-mono text-xs ${isShared ? 'font-semibold text-ink' : 'text-muted'}`}>#{member.id}</span>
+                    <span className={`ml-2 tabular-nums text-xs ${isShared ? 'font-semibold text-ink' : 'text-muted'}`}>#{member.id}</span>
                     {isShared && <span className="ml-1.5 text-xs font-normal normal-case text-muted">same name, check the ID</span>}
                   </span>
                   {tag && (

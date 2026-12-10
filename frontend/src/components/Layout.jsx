@@ -1,6 +1,7 @@
 import { useState, useContext, useEffect, useRef } from 'react';
 import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import ErrorBoundary from './ui/ErrorBoundary';
+import EngineStatusBanner from './ui/EngineStatusBanner';
 import { createPortal } from 'react-dom';
 import { ThemeContext } from '../context/ThemeContext';
 import { 
@@ -261,8 +262,8 @@ export default function Layout() {
   const handleLogout = () => {
     setConfirmDialog({
       isOpen: true,
-      title: 'Sign Out',
-      message: 'Are you sure you want to sign out of the system?',
+      title: 'Sign out?',
+      message: "You'll need to log in again to use the system.",
       onConfirm: async () => {
         try {
           await api.post('/auth/logout');
@@ -587,6 +588,9 @@ export default function Layout() {
           </div>
         </header>
 
+        {/* Only while the camera engine or its camera is down. */}
+        <EngineStatusBanner />
+
         <main className="hidden-scrollbar relative w-full min-w-0 flex-1 overflow-y-auto overscroll-y-contain bg-canvas">
           {/* A crashing page shows "Something went wrong"; the menu keeps working,
               and opening another page clears the message. */}
@@ -609,7 +613,7 @@ export default function Layout() {
               <div className="flex justify-center gap-3 border-t border-line bg-canvas p-4">
                 <button onClick={() => setConfirmDialog({ ...confirmDialog, isOpen: false })} className="press min-h-11 flex-1 rounded-xl border border-line bg-panel px-4 py-2.5 text-sm font-semibold text-ink-2 hover:bg-hover hover:text-ink">Cancel</button>
                 <button onClick={() => { confirmDialog.onConfirm(); setConfirmDialog({ ...confirmDialog, isOpen: false }); }} className="press flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-brand-red px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-red-800">
-                  Confirm
+                  Sign out
                 </button>
               </div>
             </div>

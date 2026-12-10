@@ -5,8 +5,8 @@ import Button from '../../../components/ui/Button';
 import { formatNumber } from '../../../utils/numberFormat';
 
 /**
- * Void a payment that was recorded by mistake. It stays in the list as
- * "Voided" and no longer counts as income. Not a refund: the gym gives none.
+ * Mark a payment as a mistake (recorded by mistake). It stays in the list
+ * marked "Mistake" and no longer counts as income. Not a refund: the gym gives none.
  */
 export default function VoidPaymentModal({ transaction, isSaving, error, onClose, onConfirm }) {
   const titleId = useId();
@@ -36,7 +36,7 @@ export default function VoidPaymentModal({ transaction, isSaving, error, onClose
             <FiSlash size={20} aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <h4 id={titleId} className="font-display text-xl font-semibold leading-tight text-ink">Void this payment?</h4>
+            <h4 id={titleId} className="font-display text-xl font-semibold leading-tight text-ink">Mark this payment as a mistake?</h4>
             <p className="mt-1.5 text-sm text-muted">
               {transaction.transaction_id} · ₱ {formatNumber(Number(transaction.amount))} · {transaction.package_details?.title || transaction.type}
             </p>
@@ -45,7 +45,7 @@ export default function VoidPaymentModal({ transaction, isSaving, error, onClose
 
         <p className="mt-4 rounded-xl border border-line bg-field p-3 text-sm text-ink-2">
           Only for a payment <strong className="font-semibold text-ink">recorded by mistake</strong>, such as a wrong amount or one entered twice.
-          It stays in the list as Voided and no longer counts as income. <strong className="font-semibold text-ink">This is not a refund.</strong>
+          It stays in the list marked "Mistake" and no longer counts as income. <strong className="font-semibold text-ink">This is not a refund.</strong>
         </p>
 
         <label htmlFor={reasonId} className="mt-4 block text-[13px] font-medium text-ink-2">What was the mistake?</label>
@@ -63,7 +63,7 @@ export default function VoidPaymentModal({ transaction, isSaving, error, onClose
 
         <div className="mt-6 flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>Cancel</Button>
-          <Button type="submit" variant="danger" disabled={tooShort || isSaving} isLoading={isSaving}>Void payment</Button>
+          <Button type="submit" variant="danger" disabled={tooShort || isSaving} isLoading={isSaving}>Mark as mistake</Button>
         </div>
       </form>
     </div>

@@ -89,8 +89,8 @@ export default function WalkInsView({ transactions, isLoading, onAdd }) {
     <div className="space-y-5 lg:space-y-6">
       <StatStrip index={1} columns="lg:grid-cols-3">
         <StatCell label="Walk-ins today" hint="Visits paid for today" tone="orange" isLoading={isLoading} value={today.length} />
-        <StatCell label="Walk-in income today" hint="Collected today" tone="gold" isLoading={isLoading} value={sum(today)} format={peso} />
-        <StatCell label="Walk-ins, all time" hint="Completed walk-in payments" tone="slate" isLoading={isLoading} value={walkIns.length} className="min-[360px]:col-span-2 lg:col-span-1" />
+        <StatCell shortLabel="Income today" label="Walk-in income today" hint="Collected today" tone="gold" isLoading={isLoading} value={sum(today)} format={peso} />
+        <StatCell shortLabel="All time" label="Walk-ins, all time" hint="Completed walk-in payments" tone="slate" isLoading={isLoading} value={walkIns.length} className="min-[360px]:col-span-2 lg:col-span-1" />
       </StatStrip>
 
       <Toolbar index={2} className="md:flex-row md:items-center">
@@ -136,7 +136,7 @@ export default function WalkInsView({ transactions, isLoading, onAdd }) {
                 return (
                   <tr key={txn.id} className="rise transition-colors hover:bg-hover" style={{ '--i': Math.min(i, 8) * 0.5 + 3 }}>
                     <td className={`${tdClass} overflow-hidden whitespace-nowrap`}>
-                      <div className="truncate font-mono text-[13px] text-ink">{txn.transaction_id}</div>
+                      <div className="truncate tabular-nums text-[13px] text-ink">{txn.transaction_id}</div>
                       <div className="mt-0.5 truncate text-[13px] text-muted">{formatDate(txn.transaction_date)}</div>
                     </td>
                     <td className={`${tdClass} overflow-hidden`}>
@@ -178,7 +178,7 @@ export default function WalkInsView({ transactions, isLoading, onAdd }) {
                 <div className="mt-3 border-t border-line pt-3">
                   <p className="text-sm font-medium text-ink">{getPackageDetails(txn).title}</p>
                   <p className="mt-0.5 text-[13px] text-muted">{getPackageDetails(txn).category}</p>
-                  <p className="mt-2 text-[13px] text-muted"><span className="font-mono text-ink-2">{txn.transaction_id}</span> · {formatDate(txn.transaction_date)}</p>
+                  <p className="mt-2 text-[13px] text-muted"><span className="tabular-nums text-ink-2">{txn.transaction_id}</span> · {formatDate(txn.transaction_date)}</p>
                   <div className="mt-2"><Badge variant="default">{getPaymentMethodLabel(txn.payment_method)}</Badge></div>
                 </div>
               </MobileCard>

@@ -10,6 +10,7 @@ export default function CalendarShowSwitch({
   setSelectedSubscriptionCategories,
   selectedCoachCategories,
   setSelectedCoachCategories,
+  className = 'w-full',
 }) {
   const choose = (choice) => {
     const subscriptionsOn = choice !== 'events';
@@ -25,13 +26,13 @@ export default function CalendarShowSwitch({
     <SegmentedFilter
       compact
       label="Show on the calendar"
-      className="w-full border-line-strong!"
+      className={`${className} border-line-strong!`}
       value={showSubscriptions && showCoachEvents ? 'both' : showSubscriptions ? 'subscriptions' : showCoachEvents ? 'events' : ''}
       onChange={choose}
       options={[
-        { value: 'both', label: 'Everything' },
+        { value: 'both', label: <><span className="sm:hidden">All</span><span className="hidden sm:inline">Everything</span></> },
         { value: 'subscriptions', label: 'Subscriptions' },
-        { value: 'events', label: 'Classes & events' },
+        { value: 'events', label: <><span className="sm:hidden">Classes</span><span className="hidden sm:inline">Classes &amp; events</span></> },
       ]}
     />
   );

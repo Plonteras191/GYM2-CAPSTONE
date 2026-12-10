@@ -1,13 +1,13 @@
 import React from 'react';
 import { fieldClass, labelClass as sharedLabelClass } from '../../../components/ui/field';
-import { FiX, FiSave, FiLoader, FiPlus, FiEdit2, FiInfo, FiRefreshCw } from 'react-icons/fi';
+import { FiX, FiSave, FiLoader, FiPlus, FiEdit2, FiInfo, FiRefreshCw, FiAlertTriangle } from 'react-icons/fi';
 import useUnsavedChangesGuard from '../../../components/ui/useUnsavedChangesGuard.jsx';
 import SearchableMemberSelect from '../../../components/ui/SearchableMemberSelect.jsx';
 import StyledSelect from '../../../components/ui/StyledSelect';
 import { formatNumber } from '../../../utils/numberFormat';
 import { formatShortDay, getLocalDateString } from '../../../utils/dateFormat';
 import { isWalkInPackage } from '../packageCategories';
-import { addDaysToDateString, getPackageMoneyPaid, getUpgradeAmountDue } from '../pricing';
+import { addDaysToDateString, getUpgradeAmountDue } from '../pricing';
 import { describeOngoingSubscription, findOngoingSubscription, isRunningSubscription } from '../subscriptionStatus';
 import { daysLeftToday, pausedDaysLeft } from '../subscriptionPause';
 
@@ -26,13 +26,24 @@ export default function SubscriptionFormModal({
   onSave,
   onRenew
 }) {
-  const initialSnapshotRef = React.useRef('');
+  // What staff typed or chose. The expiry date is left out: the page works it
+  // out by itself (and rewrites it as the form opens), so it is not a change
+  // anyone made. Dates are compared as YYYY-MM-DD.
+  const typedFields = (data) => JSON.stringify({
+    member_id: String(data.member_id ?? ''),
+    plan_type: data.plan_type || '',
+    start_date: String(data.start_date || '').slice(0, 10),
+    payment_method: data.payment_method || '',
+    reference_number: data.reference_number || '',
+    notes: data.notes || '',
+  });
+  const initialSnapshotRef = React.useRef(null);
   React.useEffect(() => {
-    if (isOpen) initialSnapshotRef.current = JSON.stringify(formData);
+    if (isOpen) initialSnapshotRef.current = typedFields(formData);
     // The snapshot is taken once, when the form opens.
   }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   const unsavedChangesGuard = useUnsavedChangesGuard(
-    isOpen && JSON.stringify(formData) !== initialSnapshotRef.current
+    isOpen && initialSnapshotRef.current !== null && typedFields(formData) !== initialSnapshotRef.current
   );
   const requestClose = () => unsavedChangesGuard.requestClose(onClose);
 
@@ -70,11 +81,11 @@ export default function SubscriptionFormModal({
   const isUpgrade = upgradeFrom
     && selectedPlan
     && String(upgradeFrom.plan_id) !== String(selectedPlan.id);
-  // The new package at this member's price, minus the package money this period paid.
-  const upgradeFeePaid = isUpgrade ? Number(upgradeFrom.entrance_fee_paid) || 0 : 0;
+  // An upgrade costs the full price of the new package; the old one's days left end today.
   const amountDue = isUpgrade
-    ? getUpgradeAmountDue(selectedPlan, upgradeFrom)
+    ? getUpgradeAmountDue(selectedPlan)
     : calculatedPrice;
+  const upgradeDaysLeft = isUpgrade ? daysLeftToday(upgradeFrom) : null;
   const memberName = (() => {
     const member = membersList.find(item => String(item.id) === String(formData.member_id));
     return member ? `${member.first_name || ''} ${member.last_name || ''}`.trim() : 'This member';
@@ -90,7 +101,7 @@ export default function SubscriptionFormModal({
     }
     : {
       title: `${memberName} already has a ${ongoing.plan_type} subscription until ${formatShortDay(ongoing.end_date)}`,
-      text: `${daysLeftToday(ongoing)} days left. To add more days, use Renew. To move to another package, choose it under Package: only the difference is charged.`,
+      text: `${daysLeftToday(ongoing)} days left. To add more days, use Renew. Best is to let them finish it first. To upgrade now anyway, choose the new package under Package: its full price is charged.`,
     };
   // The tag beside each name in the member list: their subscription, if any.
   // An expired one is shown too, so staff see the member is already on record.
@@ -106,10 +117,21 @@ export default function SubscriptionFormModal({
   const labelClass = sharedLabelClass;
   const primaryButtonClass = "press btn-step inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-gold px-5 text-sm font-semibold text-brand-dark shadow-[inset_0_-1px_0_rgb(13_13_13/0.15)] hover:bg-brand-gold-500 disabled:cursor-not-allowed disabled:opacity-55";
 
+  // Short notes shown under a field (desktop) or under its row (phone).
+  const prettyDate = (value) => (value
+    ? new Date(`${String(value).slice(0, 10)}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    : 'the current period');
+  // A new sale or an upgrade is paid now; a plain edit charges nothing.
+  const isCharged = !isEditing || isUpgrade;
+  const showEntranceFee = isCharged && !isUpgrade && entranceFee > 0;
+  const dateNote = isUpgrade
+    ? 'An upgrade starts today and runs the full length of the new package.'
+    : hasStarted ? 'Already started, so the dates cannot be moved. Use Renew to add days.' : '';
+
   return (
     <>
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-brand-dark/60 backdrop-blur-sm animate-fade-in">
-      <div className="animate-in fade-in zoom-in-95 slide-in-from-bottom-2 flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl dark:border-line dark:bg-panel">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 bg-brand-dark/60 backdrop-blur-sm animate-fade-in">
+      <div className="animate-in fade-in zoom-in-95 slide-in-from-bottom-2 flex w-full max-w-2xl flex-col overflow-hidden border-line sm:max-h-[90vh] h-dvh max-h-none rounded-none border-0 sm:h-auto sm:rounded-2xl sm:border bg-panel shadow-2xl dark:border-line dark:bg-panel">
         <div className="flex items-center justify-between gap-4 border-b border-line bg-field py-3.5 pl-6 pr-4 dark:border-line dark:bg-hover">
           <h3 className="flex items-center gap-2.5 text-[18px] font-semibold tracking-[-0.01em] text-ink">
             <span className="flex shrink-0 items-center">{isEditing ? <FiEdit2 size={17} /> : <FiPlus size={18} />}</span>
@@ -142,7 +164,10 @@ export default function SubscriptionFormModal({
                   onChange={memberId => setFormData({ ...formData, member_id: memberId })}
                 />
               </label>
-              <label className="block">
+              {/* Phone and tablet: Package and Payment method side by side.
+                  Desktop: "contents" drops this wrapper, so the two-column form is unchanged. */}
+              <div className="grid grid-cols-2 gap-3 md:contents">
+              <label className="block min-w-0">
                 <span className={labelClass}>Package</span>
                 <StyledSelect
                   required
@@ -153,15 +178,10 @@ export default function SubscriptionFormModal({
                   className={`${inputClass} ${formData.plan_type ? '' : '!text-muted dark:!text-muted'}`}
                 >
                   <option className="bg-panel text-ink dark:bg-field dark:text-ink" value="" disabled>Choose a package</option>
-                  {filteredDropdownPlans.map(p => <option className="bg-panel text-ink dark:bg-field dark:text-ink" key={p.id} value={p.name}>{p.name} (₱{formatNumber(p.price)})</option>)}
+                  {filteredDropdownPlans.map(p => <option className="bg-panel text-ink dark:bg-field dark:text-ink" key={p.id} value={p.name} data-short={p.name}>{p.name} (₱{formatNumber(p.price)})</option>)}
                 </StyledSelect>
-                {isEditing && activeMembership && !isUpgrade && (
-                  <span className="mt-1 block text-xs font-medium text-muted">
-                    Active subscription through {activeMembership.end_date || 'the current period'}.
-                  </span>
-                )}
               </label>
-              <label className="block">
+              <label className="block min-w-0">
                 <span className={labelClass}>Payment method</span>
                 <StyledSelect
                   required
@@ -170,12 +190,41 @@ export default function SubscriptionFormModal({
                   aria-label="Payment Method"
                   className={`${inputClass} ${formData.payment_method ? '' : '!text-muted dark:!text-muted'}`}
                 >
-                  <option className="bg-panel text-ink dark:bg-field dark:text-ink" value="" disabled>Choose a payment method</option>
+                  <option className="bg-panel text-ink dark:bg-field dark:text-ink" value="" disabled>Choose method</option>
                   <option className="bg-panel text-ink dark:bg-field dark:text-ink" value="Cash">Cash</option>
                   <option className="bg-panel text-ink dark:bg-field dark:text-ink" value="Gcash">Gcash</option>
                   <option className="bg-panel text-ink dark:bg-field dark:text-ink" value="Maya">Maya</option>
                 </StyledSelect>
               </label>
+              </div>
+              {/* Phone and tablet: start and expiry side by side; desktop unchanged. */}
+              <div className="grid grid-cols-2 gap-3 md:contents">
+              <label className="block min-w-0">
+                <span className={labelClass}>Start date</span>
+                <input 
+                  type="date" 
+                  required 
+                  disabled={isLocked || hasStarted || isUpgrade}
+                  // A new sale may start up to 30 days back (a late entry) or 60 days ahead, as the server allows.
+                  min={isEditing ? (!isLocked && !hasStarted ? getLocalDateString() : undefined) : addDaysToDateString(getLocalDateString(), -30)}
+                  max={isLocked || hasStarted ? undefined : addDaysToDateString(getLocalDateString(), 60)}
+                  value={isUpgrade ? getLocalDateString() : formData.start_date}  
+                  onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
+                  className={inputClass}
+                />
+                {dateNote && <span className="mt-1 hidden text-xs font-medium text-muted md:block">{dateNote}</span>}
+              </label>
+              <label className="block min-w-0">
+                <span className={labelClass}>Expiry date <span className="hidden normal-case md:inline">(worked out for you)</span></span>
+                <input 
+                  type="date" 
+                  value={formData.end_date} 
+                  disabled 
+                  className={`${inputClass} cursor-not-allowed`}
+                />
+              </label>
+              </div>
+              {dateNote && <p className="-mt-2 text-xs font-medium text-muted md:hidden">{dateNote}</p>}
               <label className="block">
               <span className={labelClass}>Reference number <span className="font-normal text-muted">(optional)</span></span>
               <input
@@ -212,7 +261,7 @@ export default function SubscriptionFormModal({
               <div role="note" className="flex flex-col gap-3 rounded-xl border border-line-strong bg-panel p-3 text-sm text-ink-2 sm:flex-row sm:items-center sm:justify-between md:col-span-2">
                 <span>
                   {isPaused
-                    ? 'This subscription is paused, so its package and dates cannot be changed here. Resume it first. To upgrade after that, edit it again and the balance is charged.'
+                    ? 'This subscription is paused, so its package and dates cannot be changed here. Resume it first. To upgrade after that, edit it again and the full price of the new package is charged.'
                     : 'This subscription has ended, so its package and dates cannot be changed here. Use Renew to choose a package and record the payment.'}
                 </span>
                 {isEnded && onRenew && (
@@ -227,64 +276,72 @@ export default function SubscriptionFormModal({
               </div>
             )}
 
-            {!isEditing && !ongoing && entranceFee > 0 && (
-              <div className="md:col-span-2 flex items-center gap-2 rounded-lg border border-line bg-panel p-3 text-sm font-medium text-ink">
-                <FiInfo size={18} className="shrink-0 text-muted" />
-                First month: &#8369;{formatNumber(selectedPlan?.price)} + &#8369;{formatNumber(entranceFee)} one-time entrance fee. From the next month it is &#8369;{formatNumber(selectedPlan?.price)}.
-              </div>
-            )}
             {isUpgrade && (
-              <div className="md:col-span-2 rounded-xl border border-brand-navy/30 bg-brand-navy-50 p-3 text-sm font-semibold text-brand-navy dark:border-brand-navy-200/30 dark:bg-brand-navy-200/10 dark:text-brand-navy-200">
-                Upgrade price: &#8369;{formatNumber(selectedPlan.price)}
-                {' '}minus &#8369;{formatNumber(getPackageMoneyPaid(upgradeFrom))} already paid
-                {upgradeFeePaid > 0 && <> (the &#8369;{formatNumber(upgradeFeePaid)} entrance fee does not count)</>}
-                {' '}= &#8369;{formatNumber(amountDue)} due.
+              <div role="alert" className="md:col-span-2 flex items-start gap-3 rounded-xl border border-warn/40 bg-warn-soft p-3 text-sm text-ink">
+                <FiAlertTriangle size={18} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
+                <p>
+                  <span className="font-semibold">
+                    {memberName} still has {upgradeFrom.plan_type}
+                    {upgradeDaysLeft != null ? ` with ${upgradeDaysLeft} day${upgradeDaysLeft === 1 ? '' : 's'} left` : ''}
+                    {upgradeFrom.end_date ? ` (until ${formatShortDay(upgradeFrom.end_date)})` : ''}.
+                  </span>{' '}
+                  Best is to let them finish it, then sell {selectedPlan.name}. Upgrading now charges the full &#8369;{formatNumber(amountDue)}, and the days left on {upgradeFrom.plan_type} end today.
+                </p>
               </div>
             )}
 
             {selectedPlan && formData.member_id && !blocksSale && (
               <div className="md:col-span-2 rounded-xl border border-line bg-panel p-4" aria-live="polite">
                 <p className="mb-2 text-xs font-medium text-muted">Summary</p>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
-                  <dt className="text-muted">Package</dt>
-                  <dd className="text-right font-medium text-ink">{selectedPlan.name}</dd>
-                  <dt className="text-muted">Valid</dt>
-                  <dd className="text-right text-ink">{formData.start_date && formData.end_date ? `${isUpgrade ? getLocalDateString() : formData.start_date} to ${formData.end_date}` : '—'}</dd>
-                  <dt className="border-t border-line pt-2 font-medium text-ink">Amount to receive</dt>
-                  <dd className="border-t border-line pt-2 text-right font-display text-lg font-semibold tabular-nums text-ink">
-                    {/* Only an upgrade is charged when editing. */}
-                    &#8369;{formatNumber(isEditing && !isUpgrade ? 0 : amountDue)}
-                  </dd>
-                </dl>
+                {/* Like a receipt: one row per line, full-width dividers, each part of the price shown. */}
+                <div className="space-y-1.5 text-sm normal-case">
+                  <div className="flex items-baseline justify-between gap-4">
+                    <span className="text-muted">Package</span>
+                    <span className="text-right font-medium text-ink">{selectedPlan.name}</span>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-4">
+                    <span className="shrink-0 text-muted">Valid</span>
+                    <span className="text-right text-ink">
+                      {formData.start_date && formData.end_date
+                        ? <><span className="whitespace-nowrap">{prettyDate(isUpgrade ? getLocalDateString() : formData.start_date)}</span> – <span className="whitespace-nowrap">{prettyDate(formData.end_date)}</span></>
+                        : '—'}
+                    </span>
+                  </div>
+                  {isCharged && (
+                    <>
+                      <div className="!mt-3 border-t border-dashed border-line" />
+                      <div className="flex items-baseline justify-between gap-4 pt-1.5">
+                        <span className="text-ink-2">{selectedPlan.name} package{isUpgrade ? ' (upgrade)' : ''}</span>
+                        <span className="tabular-nums text-ink">&#8369;{formatNumber(selectedPlan.price)}</span>
+                      </div>
+                      {showEntranceFee && (
+                        <div className="flex items-baseline justify-between gap-4">
+                          <span className="text-ink-2">
+                            Entrance fee
+                            <span className="block text-xs text-muted">One-time, first month only</span>
+                          </span>
+                          <span className="tabular-nums text-ink">+&#8369;{formatNumber(entranceFee)}</span>
+                        </div>
+                      )}
+                    </>
+                  )}
+                  <div className="!mt-3 border-t border-line" />
+                  <div className="flex items-center justify-between gap-4 pt-1.5">
+                    <span className="font-semibold text-ink">Amount to receive</span>
+                    <span className="font-display text-xl font-semibold tabular-nums text-ink">
+                      {/* Only an upgrade is charged when editing. */}
+                      &#8369;{formatNumber(isCharged ? amountDue : 0)}
+                    </span>
+                  </div>
+                </div>
+                {showEntranceFee && (
+                  <p className="mt-3 rounded-lg bg-field px-3 py-2 text-xs normal-case text-ink-2">
+                    Next month onwards: {selectedPlan.name} is &#8369;{formatNumber(selectedPlan.price)} a month (no entrance fee).
+                  </p>
+                )}
               </div>
             )}
 
-              <label className="block">
-                <span className={labelClass}>Start date</span>
-                <input 
-                  type="date" 
-                  required 
-                  disabled={isLocked || hasStarted || isUpgrade}
-                  // A new sale may start up to 30 days back (a late entry) or 60 days ahead, as the server allows.
-                  min={isEditing ? (!isLocked && !hasStarted ? getLocalDateString() : undefined) : addDaysToDateString(getLocalDateString(), -30)}
-                  max={isLocked || hasStarted ? undefined : addDaysToDateString(getLocalDateString(), 60)}
-                  value={isUpgrade ? getLocalDateString() : formData.start_date}  
-                  onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
-                  className={inputClass}
-                />
-                {isUpgrade
-                  ? <span className="mt-1 block text-xs font-medium text-muted">An upgrade starts today and runs the full length of the new package.</span>
-                  : hasStarted && <span className="mt-1 block text-xs font-medium text-muted">Already started, so the dates cannot be moved. Use Renew to add days.</span>}
-              </label>
-              <label className="block">
-                <span className={labelClass}>Expiry date (worked out for you)</span>
-                <input 
-                  type="date" 
-                  value={formData.end_date} 
-                  disabled 
-                  className="mt-1 w-full p-2.5 bg-hover dark:bg-hover border border-line dark:border-line rounded-xl text-muted cursor-not-allowed font-medium" 
-                />
-              </label>
           </form>
         </div>
         <div className="flex justify-end gap-3 border-t border-line bg-field p-4 dark:border-line dark:bg-hover sm:p-5">

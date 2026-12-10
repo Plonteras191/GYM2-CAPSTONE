@@ -1,5 +1,5 @@
 import React from 'react';
-import { FiX, FiRefreshCw, FiLoader, FiInfo } from 'react-icons/fi';
+import { FiX, FiRefreshCw, FiLoader } from 'react-icons/fi';
 import { fieldClass, labelClass } from '../../../components/ui/field';
 import StyledSelect from '../../../components/ui/StyledSelect';
 import { formatNumber } from '../../../utils/numberFormat';
@@ -60,8 +60,8 @@ export default function RenewSubscriptionModal({ subscription, subscriptions, pl
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-dark/60 p-4 backdrop-blur-sm animate-fade-in">
-      <div role="dialog" aria-modal="true" aria-labelledby="renew-title" className="animate-in fade-in zoom-in-95 slide-in-from-bottom-2 flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-dark/60 p-0 backdrop-blur-sm animate-fade-in sm:p-4">
+      <div role="dialog" aria-modal="true" aria-labelledby="renew-title" className="animate-in fade-in zoom-in-95 slide-in-from-bottom-2 flex w-full max-w-lg flex-col overflow-hidden border-line sm:max-h-[90vh] h-dvh max-h-none rounded-none border-0 sm:h-auto sm:rounded-2xl sm:border bg-panel shadow-2xl">
         <div className="flex items-center justify-between gap-4 border-b border-line bg-field py-3.5 pl-6 pr-4">
           <h3 id="renew-title" className="flex items-center gap-2.5 text-[18px] font-semibold tracking-[-0.01em] text-ink">
             <span className="flex shrink-0 items-center"><FiRefreshCw size={18} /></span> Renew subscription
@@ -79,71 +79,44 @@ export default function RenewSubscriptionModal({ subscription, subscriptions, pl
 
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-hover p-4 sm:p-5">
-            <p className="text-[15px] text-ink">
-              Renewing <span className="font-semibold">{memberName}</span>
-              <span className="text-muted">
+            {/* Who and what, in one small card. */}
+            <div className="rounded-xl border border-line bg-panel px-4 py-3">
+              <p className="truncate text-[15px] font-semibold text-ink">{memberName}</p>
+              <p className="mt-0.5 text-[13px] text-muted">
+                {currentPlan?.name || subscription.plan_type}
+                {' · '}
                 {isRunning
-                  ? ` — current subscription runs until ${formatDateString(subscription.end_date)}.`
-                  : ` — their subscription ended on ${formatDateString(subscription.end_date) || 'an earlier date'}.`}
-              </span>
-            </p>
-
-            <label className="block">
-              <span className={labelClass}>Package</span>
-              <StyledSelect
-                value={planId}
-                onChange={event => setChosenPlanId(event.target.value)}
-                disabled={isRunning}
-                aria-label="Package"
-                className={fieldClass}
-              >
-                {!selectedPlan && <option value="" disabled>Choose a package</option>}
-                {selectablePlans.map(plan => (
-                  <option key={plan.id} value={plan.id}>{plan.name} (₱{formatNumber(plan.price)})</option>
-                ))}
-              </StyledSelect>
-              {isRunning && (
-                <span className="mt-1.5 block text-xs text-muted">
-                  A running subscription is renewed with the same package. To change the package, use Edit.
-                </span>
-              )}
-              {!isRunning && !selectedPlan && (
-                <span role="alert" className="mt-1.5 block text-xs font-medium text-warn">
-                  The old package no longer exists. Choose one to continue.
-                </span>
-              )}
-            </label>
-
-            <div className="rounded-xl border border-line bg-panel p-4">
-              <p className="mb-2 text-xs font-medium text-muted">What will happen</p>
-              <p className="flex items-start gap-2 text-sm text-ink-2">
-                <FiInfo size={15} className="mt-0.5 shrink-0 text-muted" aria-hidden="true" />
-                {isRunning
-                  ? 'The subscription is extended from its current end date, so no paid days are lost.'
-                  : 'A new period of the same subscription starts today. The one that ended is kept in its history.'}
+                  ? `runs until ${formatDateString(subscription.end_date)}`
+                  : `ended ${formatDateString(subscription.end_date) || 'earlier'}`}
               </p>
-              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                <dt className="text-muted">{isRunning ? 'Extra time starts' : 'Starts'}</dt>
-                <dd className="text-right font-medium text-ink">{formatDateString(periodStart)}</dd>
-                <dt className="text-muted">New end date</dt>
-                <dd className="text-right font-medium text-ink">{selectedPlan ? formatDateString(periodEnd) : '—'}</dd>
-                <dt className="text-muted">Package price</dt>
-                <dd className="text-right tabular-nums text-ink">{selectedPlan ? `₱${formatNumber(selectedPlan.price)}` : '—'}</dd>
-                {entranceFee > 0 && (
-                  <>
-                    <dt className="text-muted">Entrance fee (first month only)</dt>
-                    <dd className="text-right tabular-nums text-ink">+₱{formatNumber(entranceFee)}</dd>
-                  </>
-                )}
-                <dt className="border-t border-line pt-2 font-medium text-ink">Amount to receive</dt>
-                <dd className="border-t border-line pt-2 text-right font-display text-lg font-semibold tabular-nums text-ink">
-                  {selectedPlan ? `₱${formatNumber(price)}` : '—'}
-                </dd>
-              </dl>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {/* A running subscription keeps its package (use Edit to change it), so the box shows only for an ended one. */}
+            {!isRunning && (
               <label className="block">
+                <span className={labelClass}>Package</span>
+                <StyledSelect
+                  value={planId}
+                  onChange={event => setChosenPlanId(event.target.value)}
+                  aria-label="Package"
+                  className={fieldClass}
+                >
+                  {!selectedPlan && <option value="" disabled>Choose a package</option>}
+                  {selectablePlans.map(plan => (
+                    <option key={plan.id} value={plan.id} data-short={plan.name}>{plan.name} (₱{formatNumber(plan.price)})</option>
+                  ))}
+                </StyledSelect>
+                {!selectedPlan && (
+                  <span role="alert" className="mt-1.5 block text-xs font-medium text-warn">
+                    The old package no longer exists. Choose one to continue.
+                  </span>
+                )}
+              </label>
+            )}
+
+            {/* Payment method and reference side by side. */}
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block min-w-0">
                 <span className={labelClass}>Payment method</span>
                 <StyledSelect
                   required
@@ -152,23 +125,60 @@ export default function RenewSubscriptionModal({ subscription, subscriptions, pl
                   aria-label="Payment method"
                   className={`${fieldClass} ${paymentMethod ? '' : '!text-muted'}`}
                 >
-                  <option value="" disabled>Choose a payment method</option>
+                  <option value="" disabled>Choose method</option>
                   <option value="Cash">Cash</option>
                   <option value="Gcash">GCash</option>
                   <option value="Maya">Maya</option>
                 </StyledSelect>
               </label>
-              <label className="block">
-                <span className={labelClass}>Reference number <span className="font-normal text-muted">(optional)</span></span>
+              <label className="block min-w-0">
+                <span className={labelClass}>Reference no. <span className="font-normal normal-case text-muted">(optional)</span></span>
                 <input
                   type="text"
                   value={referenceNumber}
                   onChange={event => setReferenceNumber(event.target.value)}
                   maxLength={100}
                   className={fieldClass}
-                  placeholder="Receipt or transaction no."
+                  placeholder="Receipt no."
                 />
               </label>
+            </div>
+
+            {/* The summary, like a receipt (same look as Subscribe a member). */}
+            <div className="rounded-xl border border-line bg-panel p-4">
+              <p className="mb-2 text-xs font-medium text-muted">Summary</p>
+              <div className="space-y-1.5 text-sm normal-case">
+                <div className="flex items-baseline justify-between gap-4">
+                  <span className="shrink-0 text-muted">New period</span>
+                  <span className="text-right">
+                    <span className="font-medium text-ink">
+                      <span className="whitespace-nowrap">{formatDateString(periodStart)}</span> → <span className="whitespace-nowrap">{selectedPlan ? formatDateString(periodEnd) : '—'}</span>
+                    </span>
+                    <span className="block text-xs text-muted">
+                      {isRunning ? `+${duration} days after the current end, no days lost` : `${duration} days, starting today`}
+                    </span>
+                  </span>
+                </div>
+                <div className="!mt-3 border-t border-dashed border-line" />
+                <div className="flex items-baseline justify-between gap-4 pt-1.5">
+                  <span className="text-ink-2">{selectedPlan ? `${selectedPlan.name} package` : 'Package'}</span>
+                  <span className="tabular-nums text-ink">{selectedPlan ? `₱${formatNumber(selectedPlan.price)}` : '—'}</span>
+                </div>
+                {entranceFee > 0 && (
+                  <div className="flex items-baseline justify-between gap-4">
+                    <span className="text-ink-2">
+                      Entrance fee
+                      <span className="block text-xs text-muted">One-time, first month only</span>
+                    </span>
+                    <span className="tabular-nums text-ink">+₱{formatNumber(entranceFee)}</span>
+                  </div>
+                )}
+                <div className="!mt-3 border-t border-line" />
+                <div className="flex items-center justify-between gap-4 pt-1.5">
+                  <span className="font-semibold text-ink">Amount to receive</span>
+                  <span className="font-display text-xl font-semibold tabular-nums text-ink">{selectedPlan ? `₱${formatNumber(price)}` : '—'}</span>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -187,7 +197,7 @@ export default function RenewSubscriptionModal({ subscription, subscriptions, pl
               className="press btn-step inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-gold px-5 text-sm font-semibold text-brand-dark shadow-[inset_0_-1px_0_rgb(13_13_13/0.15)] hover:bg-brand-gold-500 disabled:cursor-not-allowed disabled:opacity-55"
             >
               {isSaving ? <FiLoader className="animate-spin" size={18} /> : <FiRefreshCw size={18} />}
-              {isSaving ? 'Renewing…' : 'Renew and record payment'}
+              {isSaving ? 'Renewing…' : selectedPlan ? `Renew · ₱${formatNumber(price)}` : 'Renew'}
             </button>
           </div>
         </form>

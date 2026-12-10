@@ -10,6 +10,7 @@ import { getBmiInfo } from '../../../utils/bmi';
 import { getLocalDateString } from '../../../utils/dateFormat';
 import Button from '../../../components/ui/Button';
 import { fieldClass, labelClass } from '../../../components/ui/field';
+import StyledSelect from '../../../components/ui/StyledSelect';
 
 // The first view is also used as the profile picture, so keep Front first.
 // Side views are slight turns: the face recognizer cannot use full profiles.
@@ -389,18 +390,18 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
         await api.post('/members', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
       }
       aiEngineFetch('/refresh_ai', { method: 'POST' }).catch(() => {});
-      onShowAlert('Success', 'Member profile saved successfully!', 'success');
+      onShowAlert('Member saved', 'Their profile is up to date.', 'success');
       stopCamera();
       onSaved();
       onClose();
     } catch (error) {
       if (error.response?.data?.errors) {
         const msgs = Object.values(error.response.data.errors).flat().join('\n');
-        onShowAlert('Action Denied', msgs, 'error');
+        onShowAlert('Please check', msgs, 'error');
       } else if (error.response?.data?.message) {
-        onShowAlert('Server Error', error.response.data.message, 'error');
+        onShowAlert("Couldn't save", error.response.data.message, 'error');
       } else {
-        onShowAlert('Error', 'Failed to save data. Please check your connection.', 'error');
+        onShowAlert("Couldn't save", 'Check your connection and try again.', 'error');
       }
     } finally {
       setIsSaving(false);
@@ -446,12 +447,12 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
 
   return (
     <>
-    <div className="animate-fade-in fixed inset-0 z-60 flex items-center justify-center bg-brand-dark/60 p-4 backdrop-blur-sm">
+    <div className="animate-fade-in fixed inset-0 z-60 flex items-center justify-center bg-brand-dark/60 p-0 backdrop-blur-sm sm:p-4">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="member-form-title"
-        className="animate-in fade-in zoom-in-95 slide-in-from-bottom-2 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl"
+        className="animate-in fade-in zoom-in-95 slide-in-from-bottom-2 flex w-full max-w-4xl flex-col overflow-hidden border-line sm:max-h-[92vh] h-dvh max-h-none rounded-none border-0 sm:h-auto sm:rounded-2xl sm:border bg-panel shadow-2xl"
       >
 
         {/* Hide the number input spinner arrows */}
@@ -473,7 +474,7 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
               <span className="flex shrink-0 items-center text-black dark:text-neutral-300">
                 {isEditing ? <FiEdit2 size={17} /> : <FiUserPlus size={18} />}
               </span>
-              {isEditing ? 'Edit member' : 'Register a member'}
+              {isEditing ? 'Edit member' : 'Register member'}
             </h3>
           </div>
           <button
@@ -489,13 +490,13 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
 
         {/* Body */}
         <div className="flex-1 space-y-4 overflow-y-auto bg-canvas p-4 sm:p-6">
-          <FormSection step={1} title="Photos" hint="A profile photo and the face photos used for camera check-in.">
+          <FormSection step={1} title="Photos" hint="Profile photo and face photos for check-in.">
             <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2">
               {/* Profile photo */}
               <div className="flex flex-col gap-3 rounded-xl border border-line bg-panel p-4">
                 <div>
                   <h4 className="text-[15px] font-medium text-ink">Profile photo</h4>
-                  <p className="mt-0.5 text-[13px] text-muted">Optional. The front face photo is used if you skip this.</p>
+                  <p className="mt-0.5 text-[13px] text-muted">Optional. If empty, we use the front face photo.</p>
                 </div>
                 {profilePic ? (
                   <div className="flex w-full flex-1 flex-col items-center justify-center gap-4">
@@ -562,29 +563,30 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
             const field = event.target.name;
             if (field) setInvalidFields(previous => ({ ...previous, [field]: true }));
           }}>
-            <FormSection step={2} title="Personal details" hint="Used to find the member and to contact them.">
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                <label className="block">
+            <FormSection step={2} title="Personal details" hint="To find and contact the member.">
+              {/* Phone: first and last name side by side; the other fields use the full width. */}
+              <div className="grid grid-cols-2 gap-x-3 gap-y-4 md:grid-cols-2 md:gap-x-4 lg:grid-cols-3">
+                <label className="block min-w-0">
                   <span className={labelClass}>First name<Required /></span>
                   <input name="firstName" type="text" required value={formData.firstName} onChange={e => { handleNameChange(e, 'firstName'); trackFieldValidity('firstName', e.currentTarget); }} aria-invalid={Boolean(invalidFields.firstName)} className={getInputClass('firstName')} placeholder="Juan" />
                   {invalidFields.firstName && <FieldError>Enter the member's first name.</FieldError>}
                 </label>
-                <label className="block">
+                <label className="block min-w-0">
                   <span className={labelClass}>Last name<Required /></span>
                   <input name="lastName" type="text" required value={formData.lastName} onChange={e => { handleNameChange(e, 'lastName'); trackFieldValidity('lastName', e.currentTarget); }} aria-invalid={Boolean(invalidFields.lastName)} className={getInputClass('lastName')} placeholder="Dela Cruz" />
                   {invalidFields.lastName && <FieldError>Enter the member's last name.</FieldError>}
                 </label>
-                <label className="block">
+                <label className="block col-span-2 md:col-span-1">
                   <span className={labelClass}>Email<Required /></span>
                   <input name="email" type="email" required value={formData.email} onChange={e => { setFormData({...formData, email: e.target.value}); trackFieldValidity('email', e.currentTarget); }} aria-invalid={Boolean(invalidFields.email)} className={getInputClass('email')} placeholder="juan@email.com" />
                   {invalidFields.email && <FieldError>Enter a valid email address.</FieldError>}
                 </label>
-                <label className="block lg:col-span-2">
+                <label className="block col-span-2 md:col-span-1 lg:col-span-2">
                   <span className={labelClass}>Address<Required /></span>
                   <input name="address" type="text" required value={formData.address} onChange={e => { handleAddressChange(e); trackFieldValidity('address', e.currentTarget); }} aria-invalid={Boolean(invalidFields.address)} className={getInputClass('address')} placeholder="123 Gym Street, Tagoloan" />
                   {invalidFields.address && <FieldError>Enter the member's address.</FieldError>}
                 </label>
-                <label className="block">
+                <label className="block col-span-2 md:col-span-1">
                   <span className="mb-1.5 flex items-baseline justify-between gap-2">
                     <span className="text-[13px] font-medium capitalize text-ink-2">Phone number<Required /></span>
                     <span className={`text-xs tabular-nums ${phoneLength === 11 ? 'text-positive' : 'text-muted'}`}>{phoneLength} of 11 digits</span>
@@ -593,17 +595,17 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
                   {invalidFields.phone && <FieldError>Enter an 11-digit mobile number that starts with 09.</FieldError>}
                 </label>
                 {isEditing && (
-                  <label className="block">
+                  <label className="block col-span-2 md:col-span-1">
                     <span className={labelClass}>Member status</span>
-                    <select
-                      name="status"
+                    <StyledSelect
                       value={formData.status === 'Inactive' ? 'Inactive' : 'Active'}
                       onChange={e => setFormData({ ...formData, status: e.target.value })}
+                      aria-label="Member status"
                       className={inputClass}
                     >
                       <option value="Active">Active</option>
                       <option value="Inactive">Inactive</option>
-                    </select>
+                    </StyledSelect>
                     <span className="mt-1.5 block text-xs text-muted">
                       Set automatically: Inactive after 1 month without a visit, Active again on check-in.
                     </span>
@@ -612,15 +614,16 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
               </div>
             </FormSection>
 
-            <FormSection step={3} title="Body measurements" hint="Height and weight work out the body mass index (BMI); the body type helps the coach assign a program.">
-              <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 lg:grid-cols-5">
-                <label className="block">
-                  <span className={labelClass}>Date of birth<Required /></span>
+            <FormSection step={3} title="Body measurements" hint="For the BMI and the coach's program.">
+              {/* Phone: height and weight side by side; the other fields use the full width. */}
+              <div className="grid grid-cols-2 items-start gap-x-3 gap-y-4 md:grid-cols-2 md:gap-x-4 lg:grid-cols-5">
+                <label className="block col-span-2 md:col-span-1">
+                  <span className={labelClass}>Date <span className="normal-case">of</span> Birth<Required /></span>
                   <input name="dob" type="date" required min={yearsAgo(100)} max={yearsAgo(10)} value={formData.dob || ''} onChange={e => { setFormData({...formData, dob: e.target.value}); trackFieldValidity('dob', e.currentTarget); }} aria-invalid={Boolean(invalidFields.dob)} className={getInputClass('dob')} />
                   {invalidFields.dob && <FieldError>Check the date of birth. A member must be at least 10 years old.</FieldError>}
                 </label>
-                <label className="block">
-                  <span className={labelClass}>Height (cm)<Required /></span>
+                <label className="block min-w-0">
+                  <span className={labelClass}>Height <span className="normal-case">(cm)</span><Required /></span>
                   <input name="height" type="number" min="50" max="250" step="any" required value={formData.height || ''} onChange={e => { setFormData({...formData, height: e.target.value}); trackFieldValidity('height', e.currentTarget); }} aria-invalid={Boolean(invalidFields.height)} className={`${getInputClass('height')} tabular-nums`} placeholder="170" />
                   {invalidFields.height && <FieldError>Enter the height in cm, from 50 to 250.</FieldError>}
                   {Number(formData.height) > 0 && (
@@ -629,18 +632,21 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
                     </span>
                   )}
                 </label>
-                <label className="block">
-                  <span className={labelClass}>Weight (kg)<Required /></span>
+                <label className="block min-w-0">
+                  <span className={labelClass}>Weight <span className="normal-case">(kg)</span><Required /></span>
                   <input name="weight" type="number" min="20" max="300" step="any" required value={formData.weight || ''} onChange={e => { setFormData({...formData, weight: e.target.value}); trackFieldValidity('weight', e.currentTarget); }} aria-invalid={Boolean(invalidFields.weight)} className={`${getInputClass('weight')} tabular-nums`} placeholder="65" />
                   {invalidFields.weight && <FieldError>Enter the weight in kg, from 20 to 300.</FieldError>}
                 </label>
-                <label className="block">
+                <label className="block col-span-2 md:col-span-1">
                   <span className={labelClass}>Body type<Required /></span>
-                  <select
+                  <StyledSelect
                     name="bodyType"
                     required
                     value={formData.bodyType || ''}
-                    onChange={e => { setFormData({ ...formData, bodyType: e.target.value }); trackFieldValidity('bodyType', e.currentTarget); }}
+                    onChange={e => {
+                      setFormData({ ...formData, bodyType: e.target.value });
+                      if (hasAttemptedSubmit) setInvalidFields(previous => ({ ...previous, bodyType: !e.target.value }));
+                    }}
                     aria-invalid={Boolean(invalidFields.bodyType)}
                     className={getInputClass('bodyType')}
                   >
@@ -648,11 +654,11 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
                     <option value="Ectomorph">Ectomorph (lean, slim build)</option>
                     <option value="Mesomorph">Mesomorph (muscular, medium build)</option>
                     <option value="Endomorph">Endomorph (wider, heavier build)</option>
-                  </select>
+                  </StyledSelect>
                   {invalidFields.bodyType && <FieldError>Choose a body type.</FieldError>}
                 </label>
 
-                <div className="block min-w-0">
+                <div className="block min-w-0 col-span-2 md:col-span-1">
                   <span className={labelClass}>Body mass index</span>
                   <div aria-live="polite" className={`flex min-h-11 items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 transition-colors duration-200 ${bmiData.color}`}>
                     <span className="min-w-0 truncate text-sm font-medium">{bmiData.label === 'Need Data' ? 'Add height and weight' : bmiData.label}</span>
@@ -665,15 +671,16 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
         </div>
 
         {/* Footer */}
-        <div className="flex flex-col-reverse gap-2 border-t border-line px-4 py-3.5 sm:flex-row sm:items-center sm:justify-end sm:px-6">
-          <Button variant="outline" onClick={requestClose} disabled={isSaving} className="w-full sm:w-auto">Cancel</Button>
+        {/* One row: Cancel on the left, Save filling the rest (on a phone). */}
+        <div className="flex items-center gap-2 border-t border-line px-4 py-3.5 sm:justify-end sm:px-6">
+          <Button variant="outline" size="lg" onClick={requestClose} disabled={isSaving} className="shrink-0">Cancel</Button>
           <Button
             form="memberForm"
             type="submit"
             size="lg"
             disabled={isSaving || (phoneLength > 0 && phoneLength < 11)}
             icon={isSaving ? <FiLoader className="animate-spin" size={18} /> : <FiSave size={18} />}
-            className="w-full sm:w-auto"
+            className="min-w-0 flex-1 sm:flex-none"
           >
             {isSaving ? 'Saving…' : (isEditing ? 'Save changes' : 'Save member')}
           </Button>

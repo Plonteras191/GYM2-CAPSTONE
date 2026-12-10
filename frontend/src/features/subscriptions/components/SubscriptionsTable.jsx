@@ -231,8 +231,8 @@ export default function SubscriptionsTable({
       {
         label: 'Delete',
         hint: hasHistory
-          ? 'Only for a sale recorded by mistake. Goes back to the previous period, and this payment is marked Voided. Not a refund.'
-          : 'Only for a sale recorded by mistake. Its payment is marked Voided. Not a refund.',
+          ? 'Only for a sale recorded by mistake. Goes back to the previous period, and this payment is marked as a mistake. Not a refund.'
+          : 'Only for a sale recorded by mistake. Its payment is marked as a mistake. Not a refund.',
         icon: deletingId === sub.id ? FiLoader : FiTrash2,
         tone: 'danger',
         disabled: deletingId === sub.id,
@@ -311,29 +311,33 @@ export default function SubscriptionsTable({
       <div className="min-w-0">
         <span className={`block truncate text-[15px] font-medium text-ink${sub.member ? ' link-draw' : ''}`}>{memberNameOf(sub)}</span>
         <span className="mt-0.5 block truncate text-[13px] normal-case text-muted">
-          <span className="font-mono text-ink-2">#{sub.member?.id ?? sub.member_id ?? '-'}</span>
+          <span className="tabular-nums text-ink-2">#{sub.member?.id ?? sub.member_id ?? '-'}</span>
           {sub.member?.email && <> · {sub.member.email}</>}
         </span>
       </div>
     </button>
   );
 
-  const packageCell = (sub) => (
+  const canOpenTrainingPlan = (sub) => Boolean(sub.member && sub.status === 'Active' && getSubscriptionFilterGroup(sub, plans) === 'With Coach');
+  const trainingPlanLink = (sub, className = '') => (
+    <button
+      type="button"
+      onClick={() => onOpenTrainingPlan(sub.member)}
+      className={`link-draw inline-flex items-center gap-1 text-[13px] font-medium text-ink-2 hover:text-ink ${className}`}
+    >
+      Training plan <FiArrowRight size={13} aria-hidden="true" />
+    </button>
+  );
+
+  // The phone card shows "Training plan" above its buttons instead (same as Members).
+  const packageCell = (sub, withTrainingPlan = true) => (
     <div className="min-w-0">
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="truncate font-medium text-ink">{sub.plan_type}</span>
         {sub.has_upgraded && <Badge variant="info" size="sm">Upgraded</Badge>}
       </div>
       <span className="mt-0.5 block truncate text-[13px] text-muted">{getPackageCategoryLabel(plans.find(item => item.name === sub.plan_type))}</span>
-      {sub.member && sub.status === 'Active' && getSubscriptionFilterGroup(sub, plans) === 'With Coach' && (
-        <button
-          type="button"
-          onClick={() => onOpenTrainingPlan(sub.member)}
-          className="link-draw mt-1 inline-flex items-center gap-1 text-[13px] font-medium text-ink-2 hover:text-ink"
-        >
-          Training plan <FiArrowRight size={13} aria-hidden="true" />
-        </button>
-      )}
+      {withTrainingPlan && canOpenTrainingPlan(sub) && trainingPlanLink(sub, 'mt-1')}
     </div>
   );
 
@@ -443,11 +447,17 @@ export default function SubscriptionsTable({
                   <StatusBadge sub={sub} />
                 </div>
                 <div className="mt-3 grid gap-3 border-t border-line pt-3 sm:grid-cols-2">
-                  {packageCell(sub)}
+                  {packageCell(sub, false)}
                   <Duration sub={sub} />
                 </div>
-                <div className="mt-3 flex flex-wrap items-center justify-end gap-3 border-t border-line pt-3">
-                  {rowActions(sub)}
+                {/* Phone: "Training plan" on its own line above the buttons. Tablet: one row. */}
+                <div className="mt-3 flex flex-col items-stretch gap-3 border-t border-line pt-3 sm:flex-row sm:items-center sm:justify-between">
+                  {canOpenTrainingPlan(sub)
+                    ? trainingPlanLink(sub, 'self-start sm:self-auto')
+                    : <span className="hidden sm:block" />}
+                  <div className="flex flex-wrap items-center justify-end gap-3">
+                    {rowActions(sub)}
+                  </div>
                 </div>
                 {group.earlier.length > 0 && (
                   <div className="mt-2 border-t border-line pt-2">

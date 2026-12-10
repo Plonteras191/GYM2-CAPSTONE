@@ -80,7 +80,7 @@ function MemberCell({ row, size = 'md' }) {
       <div className="min-w-0">
         <span className="block truncate text-[15px] font-medium text-ink">{member.name}</span>
         <span className="mt-0.5 block truncate text-[13px] text-muted">
-          <span className="font-mono">#{member.id}</span> · {subscription.plan_type}
+          <span className="tabular-nums">#{member.id}</span> · {subscription.plan_type}
         </span>
       </div>
     </div>

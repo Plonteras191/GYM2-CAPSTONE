@@ -1,4 +1,5 @@
-import { Children, isValidElement, useEffect, useId, useRef, useState } from 'react';
+import { Children, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { FiCheck, FiChevronDown } from 'react-icons/fi';
 
 export default function StyledSelect({
@@ -8,6 +9,7 @@ export default function StyledSelect({
   className = '',
   required = false,
   disabled = false,
+  name,
   ...props
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -16,11 +18,18 @@ export default function StyledSelect({
   const rootRef = useRef(null);
   const triggerRef = useRef(null);
   const optionRefs = useRef([]);
+  const listRef = useRef(null);
+  // Where the open list sits on screen. It floats above everything (a portal),
+  // so a form's scroll box can never cut it off, and it opens upward when
+  // there is no room below the box.
+  const [listPosition, setListPosition] = useState(null);
   const options = Children.toArray(children)
     .filter(option => isValidElement(option) && option.type === 'option')
     .map(option => ({
       value: String(option.props.value ?? option.props.children ?? ''),
       label: option.props.children,
+      // <option data-short="..."> shows a shorter text in the closed box (the list keeps the full text).
+      shortLabel: option.props['data-short'],
       disabled: Boolean(option.props.disabled),
     }));
   const selectedIndex = options.findIndex(option => option.value === String(value));
@@ -29,7 +38,7 @@ export default function StyledSelect({
   useEffect(() => {
     if (!isOpen) return undefined;
     const handlePointerDown = event => {
-      if (!rootRef.current?.contains(event.target)) setIsOpen(false);
+      if (!rootRef.current?.contains(event.target) && !listRef.current?.contains(event.target)) setIsOpen(false);
     };
     const handleKeyDown = event => {
       if (event.key === 'Escape') {
@@ -45,9 +54,39 @@ export default function StyledSelect({
     };
   }, [isOpen]);
 
+  useLayoutEffect(() => {
+    if (!isOpen) { setListPosition(null); return undefined; }
+    const place = () => {
+      const box = triggerRef.current?.getBoundingClientRect();
+      if (!box) return;
+      const gap = 6;
+      const edge = 8;
+      const roomBelow = window.innerHeight - box.bottom - gap - edge;
+      const roomAbove = box.top - gap - edge;
+      const wanted = Math.min(240, (listRef.current?.scrollHeight || 240));
+      const openUp = roomBelow < wanted && roomAbove > roomBelow;
+      setListPosition({
+        left: Math.max(edge, box.left),
+        minWidth: box.width,
+        maxWidth: window.innerWidth - Math.max(edge, box.left) - edge,
+        maxHeight: Math.max(120, Math.min(240, openUp ? roomAbove : roomBelow)),
+        ...(openUp ? { bottom: window.innerHeight - box.top + gap } : { top: box.bottom + gap }),
+      });
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [isOpen]);
+
+  // Focus moves once the list is placed, not each time it moves (scrolling).
+  const listPlaced = Boolean(listPosition);
   useEffect(() => {
-    if (isOpen) optionRefs.current[selectedIndex >= 0 ? selectedIndex : 0]?.focus();
-  }, [isOpen, selectedIndex]);
+    if (isOpen && listPlaced) optionRefs.current[selectedIndex >= 0 ? selectedIndex : 0]?.focus({ preventScroll: true });
+  }, [isOpen, selectedIndex, listPlaced]);
 
   const chooseOption = option => {
     if (option.disabled) return;
@@ -78,6 +117,7 @@ export default function StyledSelect({
         <select
           tabIndex={-1}
           aria-hidden="true"
+          name={name}
           required
           value={String(value ?? '')}
           onChange={() => {}}
@@ -112,16 +152,18 @@ export default function StyledSelect({
             else moveFocus(event, selectedIndex);
           }
         }}
-        className={`${className} flex items-center justify-between gap-3 text-left`}
+        className={`${className} flex items-center justify-between gap-3 text-left normal-case`}
       >
-        <span className="min-w-0 flex-1 truncate">{selectedOption?.label}</span>
+        <span className="min-w-0 flex-1 truncate">{selectedOption?.shortLabel ?? selectedOption?.label}</span>
         <FiChevronDown aria-hidden="true" size={17} className={`shrink-0 text-muted transition-transform duration-300 ease-out-quint ${isOpen ? 'rotate-180' : ''}`} />
       </button>
-      {isOpen && (
+      {isOpen && createPortal(
         <div
+          ref={listRef}
           id={listboxId}
           role="listbox"
-          className="animate-in fade-in zoom-in-95 slide-in-from-top-2 absolute left-0 right-0 top-full z-40 mt-2 max-h-60 origin-top overflow-y-auto rounded-xl border border-line bg-panel p-1.5 shadow-[0_12px_32px_rgb(13_13_13/0.14)] dark:shadow-[0_12px_32px_rgb(0_0_0/0.5)]"
+          style={listPosition || { top: -9999, left: -9999 }}
+          className={`animate-in fade-in zoom-in-95 fixed z-[200] w-max overflow-y-auto rounded-xl border border-line bg-panel p-1.5 shadow-[0_12px_32px_rgb(13_13_13/0.14)] dark:shadow-[0_12px_32px_rgb(0_0_0/0.5)] ${listPosition?.bottom != null ? 'origin-bottom slide-in-from-bottom-2' : 'origin-top slide-in-from-top-2'}`}
         >
           {options.map((option, index) => {
             const isSelected = option.value === String(value);
@@ -135,7 +177,7 @@ export default function StyledSelect({
                 disabled={option.disabled}
                 onClick={() => chooseOption(option)}
                 onKeyDown={event => moveFocus(event, index)}
-                className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50 ${
+                className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm normal-case transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50 ${
                   isSelected
                     ? 'bg-accent-soft font-semibold text-ink'
                     : 'font-medium text-ink-2 hover:bg-hover hover:text-ink'
@@ -146,7 +188,8 @@ export default function StyledSelect({
               </button>
             );
           })}
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

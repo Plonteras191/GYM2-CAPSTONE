@@ -48,11 +48,12 @@ export function getPackageMoneyPaid(subscription) {
 
 /**
  * What an upgrade of a running subscription to newPlan costs, as the server
- * charges it: the new package's price (never an entrance fee: the member has
- * already joined) minus the package money already paid.
+ * charges it. The gym's rule: the full price of the new package (never an
+ * entrance fee: the member has already joined). Nothing paid for the old
+ * package is credited, and its days left end on the day of the upgrade.
  */
-export function getUpgradeAmountDue(newPlan, subscription) {
-  return Math.max(0, (Number(newPlan?.price) || 0) - getPackageMoneyPaid(subscription));
+export function getUpgradeAmountDue(newPlan) {
+  return Math.max(0, Number(newPlan?.price) || 0);
 }
 
 /** A YYYY-MM-DD date string moved by `days` days (local calendar, no time zone surprises). */

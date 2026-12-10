@@ -73,7 +73,7 @@ export function useTransactions() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const defaultForm = {
     id: '', member_id: '', package_id: '', package_name: '', type: '',
-    description: '', payment_method: '', amount: '', reference_number: ''
+    description: '', payment_method: '', amount: '', reference_number: '', guest_name: ''
   };
   const [formData, setFormData] = useState(defaultForm);
   const [isSaving, setIsSaving] = useState(false);
@@ -175,11 +175,11 @@ export function useTransactions() {
   const handleSaveTransaction = async (e) => {
     e.preventDefault();
     if (!formData.package_id || !formData.package_name || !formData.type) {
-      setAlertDialog({ isOpen: true, title: 'Select a Package', message: 'Choose a package before recording the transaction.', type: 'error' });
+      setAlertDialog({ isOpen: true, title: 'Select a Package', message: 'Pick a package first.', type: 'error' });
       return;
     }
     if (!isValidPackagePrice(formData.amount)) {
-      setAlertDialog({ isOpen: true, title: 'Check the amount', message: 'Enter an amount of at least ₱1, with up to two decimal places.', type: 'error' });
+      setAlertDialog({ isOpen: true, title: 'Check the amount', message: 'Enter at least ₱1.', type: 'error' });
       return;
     }
     if (isSavingRef.current) return;
@@ -193,6 +193,8 @@ export function useTransactions() {
         ...transactionFields,
         plan_id: parseInt(formData.package_id, 10),
         member_id: formData.member_id ? parseInt(formData.member_id, 10) : null,
+        // A walk-in without an account can still be saved under a name.
+        guest_name: formData.member_id ? null : (String(formData.guest_name || '').trim() || null),
         reference_number: formData.reference_number ? formData.reference_number : null,
         description: formData.description ? formData.description : null,
         amount: Number(formData.amount)
@@ -204,10 +206,10 @@ export function useTransactions() {
       invalidateCachePrefix('reports_');
       await fetchData(false);
       setIsModalOpen(false);
-      setAlertDialog({ isOpen: true, title: 'Success', message: 'Transaction recorded successfully!', type: 'success' });
+      setAlertDialog({ isOpen: true, title: 'Payment recorded', message: 'It is now in Transactions.', type: 'success' });
     } catch (error) {
       console.error("Failed to save transaction:", error);
-      setAlertDialog({ isOpen: true, title: 'Error', message: error.response?.data?.message || 'Error saving transaction data. Make sure all required fields are filled.', type: 'error' });
+      setAlertDialog({ isOpen: true, title: "Couldn't save", message: error.response?.data?.message || 'Fill in all required fields and try again.', type: 'error' });
     } finally {
       isSavingRef.current = false;
       setIsSaving(false);
@@ -259,8 +261,8 @@ export function useTransactions() {
       console.error('Failed to export transactions:', error);
       setAlertDialog({
         isOpen: true,
-        title: 'Export Failed',
-        message: 'The transaction CSV could not be created. Please try again.',
+        title: "Couldn't export",
+        message: "Couldn't create the file. Try again.",
         type: 'error',
       });
     } finally {
@@ -283,7 +285,7 @@ export function useTransactions() {
 
     const printWindow = window.open('', '', 'width=400,height=600');
     if (!printWindow) {
-      setAlertDialog({ isOpen: true, title: 'Receipt blocked', message: 'The browser blocked the receipt window. Allow pop-ups for this page, then try again.', type: 'error' });
+      setAlertDialog({ isOpen: true, title: 'Receipt blocked', message: 'Allow pop-ups for this site, then try again.', type: 'error' });
       return;
     }
     printWindow.document.write(`
@@ -328,17 +330,18 @@ export function useTransactions() {
           </div>
           <div class="dashed-line"></div>
           <div class="flex-between"><span>${esc(receipt.itemName)}:</span><span>&#8369;${formatNumber(receipt.basePrice)}</span></div>
-          ${receipt.entranceFee > 0 ? `<div class="flex-between"><span>Entrance Fee (one-time):</span><span>&#8369;${formatNumber(receipt.entranceFee)}</span></div>` : ''}
+          ${receipt.entranceFee > 0 ? `<div class="flex-between"><span>Entrance Fee (one-time, first month only):</span><span>&#8369;${formatNumber(receipt.entranceFee)}</span></div>` : ''}
           ${receipt.discount > 0 ? `<div class="flex-between" style="font-size: 10px;"><span>Loyalty Discount:</span><span>-&#8369;${formatNumber(receipt.discount)}</span></div>` : ''}
           <div class="dashed-line"></div>
           <div class="flex-between"><span>Sub Total:</span><span>&#8369;${formatNumber(txn.amount)}</span></div>
           <div class="dashed-line"></div>
           <div class="flex-between bold" style="font-size: 14px; margin-top: 4px;"><span>Total:</span><span>&#8369;${formatNumber(txn.amount)}</span></div>
+          ${receipt.entranceFee > 0 ? `<div style="font-size: 10px; margin-top: 4px;">The entrance fee is paid once. Next month: &#8369;${formatNumber(receipt.basePrice)} only.</div>` : ''}
           <br/>
           <div class="flex-between"><span>Payment Method:</span><span class="uppercase">${esc(getPaymentMethodLabel(txn.payment_method))}</span></div>
           <div class="flex-between"><span>Receipt Number:</span><span>${esc(txn.transaction_id)}</span></div>
           ${txn.reference_number ? `<div class="flex-between"><span>Ref/Trace:</span><span>${esc(txn.reference_number)}</span></div>` : ''}
-          ${txn.status === 'Voided' ? `<br/><div class="center bold" style="font-size: 14px; border: 2px solid #000; padding: 4px;">VOIDED: NOT A VALID RECEIPT</div><div class="center" style="font-size: 10px;">${esc(txn.void_reason || '')}</div>` : ''}
+          ${txn.status === 'Voided' ? `<br/><div class="center bold" style="font-size: 14px; border: 2px solid #000; padding: 4px;">MARKED AS MISTAKE: NOT A VALID RECEIPT</div><div class="center" style="font-size: 10px;">${esc(txn.void_reason || '')}</div>` : ''}
           <br/>
           <div class="center"><div>Membership Valid Thru:</div><div class="bold">${esc(receipt.validThru)}</div></div>
           <br/>
@@ -379,11 +382,11 @@ export function useTransactions() {
       invalidateCachePrefix('reports_');
       await fetchData(false);
       setVoidTarget(null);
-      setAlertDialog({ isOpen: true, title: 'Payment voided', message: response.data?.message || 'Payment voided.', type: 'success' });
+      setAlertDialog({ isOpen: true, title: 'Marked as mistake', message: response.data?.message || 'The payment was marked as a mistake.', type: 'success' });
     } catch (error) {
       setVoidError(Object.values(error.response?.data?.errors || {}).flat()[0]
         || error.response?.data?.message
-        || 'The payment could not be voided. Check your connection and try again.');
+        || 'The payment could not be marked as a mistake. Check your connection and try again.');
     } finally {
       isVoidingRef.current = false;
       setIsVoiding(false);

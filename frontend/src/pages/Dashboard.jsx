@@ -123,13 +123,14 @@ function ChartTooltip({ active, payload, label, format = (v) => v, unit }) {
 
 function EmptyState({ icon: Icon, title, children, action }) {
   return (
-    <div className="flex h-full min-h-40 flex-col items-center justify-center gap-3 py-6 text-center">
-      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-hover text-black dark:text-neutral-300">
+    // Phone: one short row (icon beside the text) instead of a tall block.
+    <div className="flex h-full items-center gap-3 py-1 text-left sm:min-h-40 sm:flex-col sm:justify-center sm:py-6 sm:text-center">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-hover text-black sm:h-11 sm:w-11 dark:text-neutral-300">
         <Icon size={19} aria-hidden="true" />
       </span>
       <div>
         <p className="text-[15px] font-medium text-ink">{title}</p>
-        {children && <p className="mx-auto mt-1 max-w-xs text-[13px] text-muted">{children}</p>}
+        {children && <p className="mt-0.5 max-w-xs text-[13px] text-muted sm:mx-auto sm:mt-1">{children}</p>}
       </div>
       {action}
     </div>
@@ -168,19 +169,21 @@ function RowLink({ to, state, index = 0, label, className = '', children }) {
 }
 
 /** Shortcut on the dark welcome band that opens another page. */
-function BandLink({ to, state, icon: Icon, hint, children }) {
-  return (
-    <Link
-      to={to}
-      state={state}
-      title={hint}
-      className="group press btn-step inline-flex min-h-12 items-center justify-center gap-2.5 rounded-xl border border-white/20 bg-white/[0.06] px-5 text-[15px] font-semibold text-white hover:border-white/40 hover:bg-white/[0.12]"
-    >
-      <Icon size={18} aria-hidden="true" className="text-brand-gold" />
-      {children}
-      <span className="sr-only">({hint})</span>
-    </Link>
+// Phone: a small tile (icon above a two-line label), three in a row.
+// Wider screens: a normal button with the icon beside the label.
+const bandTileClass = 'group press btn-step flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-white/20 bg-white/[0.06] px-1.5 py-2 text-center text-xs font-semibold normal-case leading-tight text-white hover:border-white/40 hover:bg-white/[0.12] min-[520px]:min-h-12 min-[520px]:flex-row min-[520px]:gap-2.5 min-[520px]:px-5 min-[520px]:py-0 min-[520px]:text-[15px]';
+
+function BandLink({ to, state, onClick, icon: Icon, hint, children }) {
+  const content = (
+    <>
+      <Icon size={16} aria-hidden="true" className="shrink-0 text-brand-gold min-[520px]:size-[18px]" />
+      <span>{children}</span>
+      {hint && <span className="sr-only">({hint})</span>}
+    </>
   );
+  return onClick
+    ? <button type="button" onClick={onClick} title={hint} className={bandTileClass}>{content}</button>
+    : <Link to={to} state={state} title={hint} className={bandTileClass}>{content}</Link>;
 }
 
 export default function Dashboard() {
@@ -312,7 +315,7 @@ export default function Dashboard() {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5 p-6 lg:space-y-6">
+    <div className="mx-auto flex max-w-7xl flex-col gap-5 p-6 lg:gap-6">
       <LoadErrorBanner show={loadFailed} hasOldData={Boolean(cachedDash)} onRetry={() => fetchDashboardData(true)} isRetrying={isLoading} />
 
       {/* ── Welcome band: who, what today looks like, what to do next ── */}
@@ -326,9 +329,9 @@ export default function Dashboard() {
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(90deg,#0D0D0D_38%,rgb(13_13_13/0.82)_58%,rgb(13_13_13/0.25)_100%)]" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_0%_120%,rgb(5_89_104/0.42),transparent_55%)]" />
 
-        <div className="flex flex-col gap-6 p-5 sm:p-7 lg:px-9 lg:py-8">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="flex items-center gap-2 text-[13px] font-medium text-white/70">
+        <div className="flex flex-col gap-4 p-4 sm:gap-6 sm:p-7 lg:px-9 lg:py-8">
+          <div className="flex items-center justify-between gap-2">
+            <p className="flex min-w-0 items-center gap-2 whitespace-nowrap text-xs font-medium text-white/70 sm:text-[13px]">
               <span aria-hidden="true" className="live-dot h-2 w-2 rounded-full bg-brand-gold" />
               Today at Muscle Bros.ph
             </p>
@@ -336,19 +339,19 @@ export default function Dashboard() {
               type="button"
               onClick={handleRefresh}
               disabled={isRefreshing}
-              className="group press inline-flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-[13px] text-white/70 hover:bg-white/10 hover:text-white disabled:opacity-70"
+              className="group press -mr-2 inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs text-white/70 sm:mr-0 sm:gap-2 sm:px-2.5 sm:text-[13px] hover:bg-white/10 hover:text-white disabled:opacity-70"
               title="Load the latest numbers"
             >
               <FiRefreshCw size={14} aria-hidden="true" className={isRefreshing ? 'animate-spin' : ''} />
-              <span aria-live="polite">{isRefreshing ? 'Updating…' : `Updated ${relativeTime(updatedAt, now)}`}</span>
+              <span aria-live="polite">{isRefreshing ? 'Updating…' : <><span className="max-sm:hidden">Updated </span>{relativeTime(updatedAt, now)}</>}</span>
             </button>
           </div>
 
           <div className="max-w-2xl">
-            <p className="rise text-[clamp(1.75rem,3.4vw,2.6rem)] font-medium capitalize leading-[1.08] tracking-[-0.03em]" style={{ '--i': 1 }}>
+            <p className="rise text-2xl font-medium sm:text-[clamp(1.75rem,3.4vw,2.6rem)] capitalize leading-[1.08] tracking-[-0.03em]" style={{ '--i': 1 }}>
               {greetingFor(now)}.
             </p>
-            <p className="rise mt-3 max-w-xl text-[15px] leading-relaxed text-white/70 sm:text-base" style={{ '--i': 2 }}>
+            <p className="rise mt-2 max-w-xl text-sm leading-relaxed text-white/70 sm:mt-3 sm:text-base" style={{ '--i': 2 }}>
               {isLoading ? 'Loading today’s numbers…' : summary.map(([count, one, many], i) => (
                 <span key={one}>
                   <strong className="font-medium text-white">{formatNumber(count)}</strong> {count === 1 ? one : many}
@@ -358,16 +361,14 @@ export default function Dashboard() {
             </p>
           </div>
 
-          <div className="rise grid grid-cols-1 gap-2.5 min-[520px]:grid-cols-2 xl:flex xl:flex-wrap" style={{ '--i': 3 }}>
-            <Button size="lg" icon={<FiUserCheck size={18} />} onClick={() => setIsCheckInOpen(true)} title="Use when the camera does not recognize a member">
+          {/* Phone: Check In across the top, the other three as tiles below it. */}
+          <div className="rise grid grid-cols-3 gap-2 sm:gap-2.5 min-[520px]:grid-cols-2 xl:flex xl:flex-wrap" style={{ '--i': 3 }}>
+            <Button size="lg" className="col-span-3 max-sm:!min-h-11 max-sm:!py-2 max-sm:!text-sm min-[520px]:col-span-1" icon={<FiUserCheck size={18} />} onClick={() => setIsCheckInOpen(true)} title="Use when the camera does not recognize a member">
               Check In Member
             </Button>
             <BandLink to="/members" state={{ openRegister: true }} icon={FiUserPlus} hint="Opens the registration form">Register Member</BandLink>
             <BandLink to="/subscriptions" state={{ openNewSale: true }} icon={FiCreditCard} hint="Opens a new subscription in Packages">Record Payment</BandLink>
-            {/* normal-case keeps the small word "or" lowercase, as written. */}
-            <Button size="lg" variant="onDark" className="normal-case" icon={<FiCalendar size={18} className="text-brand-gold" />} onClick={() => handleOpenNewCoachEvent()}>
-              Add Class or Event
-            </Button>
+            <BandLink onClick={() => handleOpenNewCoachEvent()} icon={FiCalendar}>Add Class or Event</BandLink>
           </div>
         </div>
       </section>
@@ -376,25 +377,27 @@ export default function Dashboard() {
       <StatStrip index={1} columns="xl:grid-cols-4">
         <StatCell label="Total income" hint="All payments, all time" tone="gold" to="/transactions" isLoading={isLoading} value={stats.revenue} format={peso} />
         <StatCell label="Members" hint="Registered in total" tone="red" to="/members" isLoading={isLoading} value={stats.members} format={(v) => formatNumber(v)} />
-        <StatCell label="Active subscriptions" hint="Running right now" tone="orange" to="/subscriptions" isLoading={isLoading} value={stats.activeSubs} format={(v) => formatNumber(v)} />
+        <StatCell shortLabel="Active" label="Active subscriptions" hint="Running right now" tone="orange" to="/subscriptions" isLoading={isLoading} value={stats.activeSubs} format={(v) => formatNumber(v)} />
         <StatCell label="Transactions" hint="Recorded all time" tone="slate" to="/transactions" isLoading={isLoading} value={stats.reports} format={(v) => formatNumber(v)} />
       </StatStrip>
 
-      {/* ── Today: attendance and who needs a renewal ── */}
-      <div className="grid grid-cols-1 gap-5 lg:gap-6 xl:grid-cols-3">
+      {/* ── Today: attendance and who needs a renewal ──
+          Below the wide screen the rows open up (contents) and the panels are
+          put in the order a phone user needs them: today first, trends last. */}
+      <div className="grid grid-cols-1 gap-5 max-xl:contents lg:gap-6 xl:grid-cols-3">
         <Panel
           index={2}
-          className="xl:col-span-2"
+          className="max-xl:order-1 xl:col-span-2"
           title="Today's check-ins"
           icon={FiActivity} iconClassName="text-black dark:text-neutral-300"
         >
-          <div className="grid gap-5 md:grid-cols-[minmax(10rem,12rem)_minmax(0,1fr)]">
+          <div className="grid gap-3 sm:gap-5 md:grid-cols-[minmax(10rem,12rem)_minmax(0,1fr)]">
             <div className="flex items-end justify-between gap-4 md:flex-col md:items-start md:justify-between md:border-r md:border-line md:pr-5">
               <div>
                 {isLoading ? (
                   <span className="skeleton h-14 w-24" />
                 ) : (
-                  <p className="font-display text-[3.5rem] font-medium leading-none tracking-[-0.04em] text-ink">
+                  <p className="font-display text-[2.75rem] font-medium leading-none tracking-[-0.04em] text-ink sm:text-[3.5rem]">
                     {formatNumber(checkInsShown)}
                   </p>
                 )}
@@ -411,7 +414,7 @@ export default function Dashboard() {
               )}
             </div>
 
-            <div className="relative h-[200px] min-w-0">
+            <div className={`relative min-w-0 ${!isLoading && todayCheckIns === 0 ? 'sm:h-[200px]' : 'h-[200px]'}`}>
               {isLoading ? (
                 <span className="skeleton absolute inset-0" />
               ) : todayCheckIns === 0 ? (
@@ -442,6 +445,7 @@ export default function Dashboard() {
 
         <Panel
           index={3}
+          className="max-xl:order-3"
           title="Ending this week"
           icon={FiClock} iconClassName="text-black dark:text-neutral-300"
           meta={!isLoading && expiringSoon.length > 0 && (
@@ -483,10 +487,10 @@ export default function Dashboard() {
       </div>
 
       {/* ── Recent activity ── */}
-      <div className="grid grid-cols-1 gap-5 lg:gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 max-xl:contents lg:gap-6 xl:grid-cols-3">
         <Panel
           index={4}
-          className="xl:col-span-2"
+          className="max-xl:order-4 xl:col-span-2"
           title="Recent payments"
           icon={FiCreditCard} iconClassName="text-black dark:text-neutral-300"
           action={<PanelLink as={Link} to="/transactions" icon={FiArrowRight}>All transactions</PanelLink>}
@@ -496,7 +500,8 @@ export default function Dashboard() {
           ) : recentTxns.length === 0 ? (
             <EmptyState icon={FiCreditCard} title="No payments yet">Recorded payments show up here.</EmptyState>
           ) : (
-            <ul className="-my-1 space-y-0.5">
+            // Phone: the latest 3; "All transactions" has the rest.
+            <ul className="-my-1 space-y-0.5 max-sm:[&>li:nth-child(n+4)]:hidden">
               {recentTxns.map((txn, i) => {
                 const isNegative = Number(txn.amount) < 0;
                 return (
@@ -528,6 +533,7 @@ export default function Dashboard() {
 
         <Panel
           index={5}
+          className="max-xl:order-5"
           title="New members"
           icon={FiUserPlus} iconClassName="text-black dark:text-neutral-300"
           action={<PanelLink as={Link} to="/members" icon={FiArrowRight}>All members</PanelLink>}
@@ -537,7 +543,7 @@ export default function Dashboard() {
           ) : recentMembers.length === 0 ? (
             <EmptyState icon={FiUserPlus} title="No members yet">Newly registered members show up here.</EmptyState>
           ) : (
-            <ul className="-my-1 space-y-0.5">
+            <ul className="-my-1 space-y-0.5 max-sm:[&>li:nth-child(n+4)]:hidden">
               {recentMembers.map((member, i) => {
                 const name = typeof member === 'string' ? member : member.name;
                 return (
@@ -563,13 +569,13 @@ export default function Dashboard() {
       </div>
 
       {/* ── Trends and what is coming ── */}
-      <div className="grid grid-cols-1 gap-5 lg:gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 max-xl:contents lg:gap-6 xl:grid-cols-3">
         <Panel
           index={6}
-          className="xl:col-span-2"
+          className="max-xl:order-6 xl:col-span-2"
           title="Monthly income"
           icon={FiTrendingUp} iconClassName="text-black dark:text-neutral-300"
-          meta={<span className="text-[13px] font-normal text-muted">Last 6 months</span>}
+          meta={<span className="hidden text-[13px] font-normal text-muted sm:inline">Last 6 months</span>}
           action={<PanelLink as={Link} to="/reports" icon={FiArrowRight}>Reports</PanelLink>}
           bodyClassName="flex flex-col gap-4"
         >
@@ -590,7 +596,7 @@ export default function Dashboard() {
               </dd>
             </div>
           </dl>
-          <div className="relative min-h-[230px] flex-1">
+          <div className="relative min-h-[190px] flex-1 sm:min-h-[230px]">
             {isLoading ? (
               <span className="skeleton absolute inset-0" />
             ) : (
@@ -631,6 +637,7 @@ export default function Dashboard() {
 
         <Panel
           index={7}
+          className="max-xl:order-2"
           title="Coming up this week"
           icon={FiCalendar} iconClassName="text-black dark:text-neutral-300"
         >
@@ -657,7 +664,7 @@ export default function Dashboard() {
                     <div className="min-w-0 flex-1 py-0.5">
                       <p className="truncate text-[15px] font-medium text-ink">{event.title || 'Class or event'}</p>
                       <p className="mt-0.5 truncate text-[13px] text-muted">
-                        {time && <span className="font-mono text-[12.5px] tracking-tight text-ink-2">{time}</span>}
+                        {time && <span className="tabular-nums text-[12.5px] tracking-tight text-ink-2">{time}</span>}
                         {time && (event.location || category) && <span aria-hidden="true"> · </span>}
                         {event.location || category || (!time && start ? start.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) : '')}
                       </p>
@@ -673,7 +680,7 @@ export default function Dashboard() {
         </Panel>
       </div>
 
-      <Panel index={8} id="overview-calendar" title="Subscriptions & events calendar" icon={FiCalendar} iconClassName="text-black dark:text-neutral-300" className="relative w-full scroll-mt-4">
+      <Panel index={8} id="overview-calendar" title="Subscriptions & events calendar" icon={FiCalendar} iconClassName="text-black dark:text-neutral-300" className="relative w-full scroll-mt-4 max-xl:order-7">
         <Suspense fallback={<CalendarLoading />}>
         <SubscriptionsCalendarView
           subscriptions={subscriptions}
@@ -719,7 +726,8 @@ export default function Dashboard() {
         message={confirmDialog.message}
         onConfirm={confirmDialog.onConfirm}
         onCancel={() => setConfirmDialog(prev => ({ ...prev, isOpen: false }))}
-        confirmText="Confirm"
+        confirmText={confirmDialog.confirmText || 'Confirm'}
+        points={confirmDialog.points}
         isDanger
       />
       <AlertDialog

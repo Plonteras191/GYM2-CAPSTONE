@@ -70,7 +70,7 @@ function NoResults({ isFiltered, searchTerm, onClear, onAddMember }) {
       </div>
       {isFiltered
         ? <Button size="sm" variant="outline" icon={<FiX size={14} />} onClick={onClear}>Clear search and filters</Button>
-        : <Button size="sm" icon={<FiUserPlus size={14} />} onClick={onAddMember}>Register a member</Button>}
+        : <Button size="sm" icon={<FiUserPlus size={14} />} onClick={onAddMember}>Register member</Button>}
     </div>
   );
 }
@@ -143,7 +143,7 @@ export default function MemberTable({
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           onClear={() => setSearchTerm('')}
-          placeholder="Search by name, ID, email, phone or address"
+          placeholder="Search name, ID, email or phone"
           containerClassName="relative min-w-0 flex-1 md:basis-full lg:basis-0"
         />
         <SegmentedFilter
@@ -158,7 +158,7 @@ export default function MemberTable({
           ]}
         />
         <Button onClick={onAddMember} icon={<FiUserPlus size={18} />} className="w-full whitespace-nowrap md:w-auto">
-          Register a member
+          Register member
         </Button>
       </Toolbar>
 
@@ -212,7 +212,7 @@ export default function MemberTable({
                         </div>
                       </div>
                     </td>
-                    <td className={`${tdClass} font-mono text-[13px] text-muted`}>{member.id}</td>
+                    <td className={`${tdClass} tabular-nums text-[13px] text-muted`}>{member.id}</td>
                     <td className={`${tdClass} truncate whitespace-nowrap tabular-nums`}>{member.phone || <span className="text-muted">—</span>}</td>
                     <td className={`${tdClass} truncate`}><PackageName member={member} onOpenTrainingPlan={onOpenTrainingPlan} /></td>
                     <td className={`${tdClass} whitespace-nowrap`}>{getStatusBadge(member.status)}</td>
@@ -243,12 +243,14 @@ export default function MemberTable({
                     <span className="block truncate text-[15px] font-medium text-ink">{fullName(member)}</span>
                     <span className="mt-0.5 block truncate text-[13px] text-muted">{member.email}</span>
                   </span>
+                  {/* Status at the top right, like the Packages cards. */}
+                  <span className="shrink-0 self-start">{getStatusBadge(member.status)}</span>
                 </div>
-                <span className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2.5 text-[13px]">
-                  <span className="min-w-0"><span className="block text-muted">Member ID</span><span className="font-mono text-ink-2">{member.id}</span></span>
-                  <span className="min-w-0"><span className="block text-muted">Phone</span><span className="block break-all tabular-nums text-ink-2">{member.phone || '—'}</span></span>
-                  <span className="min-w-0"><span className="mb-0.5 block text-muted">Status</span>{getStatusBadge(member.status)}</span>
-                  <span className="min-w-0"><span className="block text-muted">Package</span><span className="block truncate"><PackageName member={member} /></span></span>
+                {/* ID, phone and package in three equal columns, same text style. */}
+                <span className="mt-3 grid grid-cols-3 gap-x-3 border-t border-line pt-3 text-[13px]">
+                  <span className="min-w-0"><span className="mb-0.5 block text-muted">Member ID</span><span className="block tabular-nums text-ink">{member.id}</span></span>
+                  <span className="min-w-0"><span className="mb-0.5 block text-muted">Phone</span><span className="block break-all tabular-nums text-ink">{member.phone || '—'}</span></span>
+                  <span className="min-w-0"><span className="mb-0.5 block text-muted">Package</span><span className="block truncate"><PackageName member={member} /></span></span>
                 </span>
               </div>
               {/* Phone: "Training plan" on its own line above the buttons. Tablet: one row. */}

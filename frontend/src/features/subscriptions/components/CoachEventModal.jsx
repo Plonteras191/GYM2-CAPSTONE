@@ -77,7 +77,7 @@ export default function CoachEventModal({
 
   return (
     <>
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 animate-fade-in">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-0 animate-fade-in sm:p-4">
       <button 
         type="button"
         onClick={requestClose}
@@ -85,7 +85,7 @@ export default function CoachEventModal({
         className="absolute inset-0 bg-brand-dark/60 backdrop-blur-sm transition-opacity"
       />
 
-      <div className="relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-line bg-panel text-ink shadow-2xl dark:border-line dark:bg-panel dark:text-ink animate-in zoom-in-95 duration-200">
+      <div className="relative flex w-full max-w-lg flex-col overflow-hidden border-line sm:max-h-[90vh] h-dvh max-h-none rounded-none border-0 sm:h-auto sm:rounded-2xl sm:border bg-panel text-ink shadow-2xl dark:border-line dark:bg-panel dark:text-ink animate-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between gap-4 border-b border-line bg-field py-3.5 pl-6 pr-4 dark:border-line dark:bg-hover">
           <div className="flex items-center gap-2.5">
             {eventForm.id ? <FiEdit2 size={17} /> : <FiCalendar size={18} />}
@@ -118,7 +118,9 @@ export default function CoachEventModal({
             />
           </label>
 
-          <label className="block">
+          {/* Category and its shade in one row. */}
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+          <label className="block min-w-0">
             <span className={labelClass}>Category</span>
             <div className="relative">
               <button
@@ -129,12 +131,12 @@ export default function CoachEventModal({
                 className={`${inputClass} flex items-center justify-between gap-3 text-left ${!isCreatingCategory && !existingCategory ? '!text-muted dark:!text-muted' : ''}`}
               >
                 <span className="min-w-0 truncate">
-                  {isCreatingCategory ? 'Create a new category' : existingCategory?.name || 'Choose or create a category'}
+                  {isCreatingCategory ? 'New category' : existingCategory?.name || 'Choose category'}
                 </span>
                 <FiChevronDown className={`shrink-0 text-muted transition-transform dark:text-muted ${isCategoryMenuOpen ? 'rotate-180' : ''}`} size={16} />
               </button>
               {isCategoryMenuOpen && (
-                <div className="absolute z-30 mt-1 max-h-48 w-full overflow-y-auto rounded-xl border border-line bg-panel p-1 shadow-sm dark:border-line dark:bg-field">
+                <div className="absolute z-30 mt-1 max-h-48 w-[max(100%,18rem)] overflow-y-auto rounded-xl border border-line bg-panel p-1 shadow-sm dark:border-line dark:bg-field">
                   <button
                     type="button"
                     onClick={() => {
@@ -256,8 +258,25 @@ export default function CoachEventModal({
               <span role="alert" className="mt-1 block text-xs font-semibold text-warn dark:text-warn">Select or create a category before saving.</span>
             )}
           </label>
+          <div className="block shrink-0">
+            <span className={labelClass}>Shade</span>
+            <div className="flex min-h-11 items-center rounded-xl border border-line-strong bg-field px-2 py-1.5">
+              <ShadePicker
+                size="auto"
+                label="Banner shade"
+                value={eventForm.color}
+                onChange={shade => setEventForm({ ...eventForm, color: shade })}
+              />
+            </div>
+          </div>
+          </div>
+          {shadeChangesOthers > 0 && (
+            <p role="note" className="!-mt-2 text-xs font-medium text-warn">
+              The shade belongs to the “{existingCategory.name}” category: {shadeChangesOthers === 1 ? '1 other class or event' : `${shadeChangesOthers} other classes and events`} will change to it too.
+            </p>
+          )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-2 gap-3">
             <label className="block">
               <span className={labelClass}>Start date</span>
               <input 
@@ -290,7 +309,7 @@ export default function CoachEventModal({
             </p>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-2 gap-3">
             <label className="block">
               <span className={labelClass}>Start time</span>
               <input 
@@ -313,7 +332,7 @@ export default function CoachEventModal({
             </label>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-end">
+          <div>
             <label className="block">
               <span className={labelClass}>Location</span>
               <input 
@@ -326,21 +345,6 @@ export default function CoachEventModal({
               />
             </label>
             
-            <div className="block">
-              <span className={labelClass}>Banner shade</span>
-              <div className="flex min-h-11 items-center rounded-xl border border-line-strong bg-field px-2 py-1.5">
-                <ShadePicker
-                  label="Banner shade"
-                  value={eventForm.color}
-                  onChange={shade => setEventForm({ ...eventForm, color: shade })}
-                />
-              </div>
-              {shadeChangesOthers > 0 && (
-                <p role="note" className="mt-1.5 text-xs font-medium text-warn">
-                  The shade belongs to the “{existingCategory.name}” category: {shadeChangesOthers === 1 ? '1 other class or event' : `${shadeChangesOthers} other classes and events`} will change to it too.
-                </p>
-              )}
-            </div>
           </div>
 
           <label className="block">

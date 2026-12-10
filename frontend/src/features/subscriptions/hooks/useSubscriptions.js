@@ -137,8 +137,8 @@ export function useSubscriptions() {
       console.error('Failed to load coach calendar:', error);
       setAlertDialog({
         isOpen: true,
-        title: 'Calendar Error',
-        message: error.response?.data?.message || error.message || 'Failed to load classes and events.',
+        title: "Couldn't load the calendar",
+        message: error.response?.data?.message || error.message || "Couldn't load classes and events.",
         type: 'error'
       });
       return [];
@@ -246,7 +246,7 @@ export function useSubscriptions() {
       String(subscription.member_id) === String(formData.member_id) && isRunningSubscription(subscription)
     );
     if (activeMembership && String(activeMembership.plan_id) !== String(selectedPlan.id)) {
-      // An upgrade: the new package at this member's price, minus what this period paid.
+      // An upgrade: the full price of the new package (the old one's days left end today).
       setEntranceFee(0);
       setCalculatedPrice(getUpgradeAmountDue(selectedPlan, activeMembership));
       return;
@@ -282,10 +282,23 @@ export function useSubscriptions() {
   const handleDelete = async (id) => {
     setConfirmDialog({
       isOpen: true,
-      title: 'Delete Subscription',
-      message: (subscriptions.find(sub => sub.id === id)?.periods || []).length > 0
-        ? 'Delete the latest period of this subscription? Use this only if the sale was recorded by mistake. The subscription goes back to its previous period. Its payment stays in Transactions, marked Voided, and no longer counts as income. This is not a refund, and it cannot be undone.'
-        : 'Delete this subscription? Use this only if the sale was recorded by mistake. Its payment stays in Transactions, marked Voided, and no longer counts as income. This is not a refund, and it cannot be undone.',
+      ...((subscriptions.find(sub => sub.id === id)?.periods || []).length > 0
+        ? {
+            title: 'Delete the latest period?',
+            message: "Only if it was recorded by mistake. This can't be undone.",
+            points: [
+              { text: 'Goes back to the previous period' },
+              { keep: true, text: 'Payment stays, marked as a mistake (not a refund)' },
+            ],
+          }
+        : {
+            title: 'Delete this subscription?',
+            message: "Only if it was recorded by mistake. This can't be undone.",
+            points: [
+              { keep: true, text: 'Payment stays, marked as a mistake (not a refund)' },
+            ],
+          }),
+      confirmText: 'Delete',
       onConfirm: async () => {
         setConfirmDialog(prev => ({ ...prev, isOpen: false })); 
         setDeletingId(id);
@@ -297,7 +310,7 @@ export function useSubscriptions() {
           invalidateCache('members');
           invalidateCache('dashboard');
           invalidateCachePrefix('reports_');
-          setAlertDialog({ isOpen: true, title: 'Subscription deleted', message: 'The subscription was deleted. Its payment record is kept.', type: 'success' });
+          setAlertDialog({ isOpen: true, title: 'Subscription deleted', message: 'Its payment is still in Transactions.', type: 'success' });
         } catch (error) {
           // It was not deleted, so it stays in the list.
           console.error('Failed to delete subscription:', error);
@@ -332,11 +345,11 @@ export function useSubscriptions() {
       const amt = parseFloat(calculatedPrice) || 0;
       const selectedPlan = plans.find(plan => plan.name === formData.plan_type);
       if (!memberId) {
-        setAlertDialog({ isOpen: true, title: 'Select a Member', message: 'Choose a member before saving a subscription.', type: 'error' });
+        setAlertDialog({ isOpen: true, title: 'Select a Member', message: 'Pick a member first.', type: 'error' });
         return;
       }
       if (!selectedPlan) {
-        setAlertDialog({ isOpen: true, title: 'Select a Package', message: 'Choose a valid package before saving the subscription.', type: 'error' });
+        setAlertDialog({ isOpen: true, title: 'Select a Package', message: 'Pick a package first.', type: 'error' });
         return;
       }
       const activeMembership = subscriptions.find(subscription =>
@@ -350,8 +363,8 @@ export function useSubscriptions() {
       if (!isEditing && activeMembership && !isUpgrade) {
         setAlertDialog({
           isOpen: true,
-          title: 'Subscription Already Active',
-          message: 'This member already has this active package. Choose a higher-priced package to upgrade it.',
+          title: 'Already on this package',
+          message: 'To upgrade, pick a higher-priced package.',
           type: 'error'
         });
         return;
@@ -376,7 +389,7 @@ export function useSubscriptions() {
         notes: cleanNotes
       };
       
-      let successMessage = 'Subscription saved successfully!';
+      let successMessage = 'The subscription is saved.';
       if (isEditing || isUpgrade) {
         const response = await api.put(`/memberships/${membershipToUpdate?.id || formData.id}`, payload);
         if (response.data?.amount_charged !== undefined) {
@@ -394,14 +407,14 @@ export function useSubscriptions() {
       invalidateCache('dashboard');
       await fetchData(false); 
       setIsModalOpen(false);
-      setAlertDialog({ isOpen: true, title: isUpgrade ? 'Subscription upgraded' : 'Success', message: successMessage, type: 'success' });
+      setAlertDialog({ isOpen: true, title: isUpgrade ? 'Subscription upgraded' : 'Saved', message: successMessage, type: 'success' });
     } catch (error) { 
       console.error("Failed to save:", error); 
       const errorMsg = error.response?.data?.errors?.plan_id?.[0]
         || error.response?.data?.errors?.member_id?.[0]
         || error.response?.data?.message
-        || 'Failed to save subscription. Ensure fields are formatted correctly.';
-      setAlertDialog({ isOpen: true, title: 'Error', message: errorMsg, type: 'error' });
+        || "Couldn't save the subscription. Check the details and try again.";
+      setAlertDialog({ isOpen: true, title: "Couldn't save", message: errorMsg, type: 'error' });
     } finally { 
       isSavingRef.current = false;
       setIsSaving(false); 
@@ -442,7 +455,7 @@ export function useSubscriptions() {
         isOpen: true,
         title: 'Could not renew',
         message: errors?.plan_id?.[0] || errors?.member_id?.[0] || errors?.payment_method?.[0]
-          || error.response?.data?.message || 'The subscription could not be renewed. Please try again.',
+          || error.response?.data?.message || "Couldn't renew. Try again.",
         type: 'error',
       });
     } finally {
@@ -471,8 +484,8 @@ export function useSubscriptions() {
     const left = daysLeftToday(sub);
     setConfirmDialog({
       isOpen: true,
-      title: 'Pause subscription',
-      message: `Pause ${name}'s ${sub.plan_type} subscription from today? ${left === null ? 'The days left' : `The ${left} day${left === 1 ? '' : 's'} left`} are kept and added back when you resume it.`,
+      title: `Pause ${name}?`,
+      message: `${left === null ? 'The days left are' : `The ${left} day${left === 1 ? '' : 's'} left ${left === 1 ? 'is' : 'are'}`} saved for when you resume.`,
       confirmText: 'Pause',
       isDanger: false,
       onConfirm: async () => {
@@ -483,7 +496,7 @@ export function useSubscriptions() {
           await refreshAfterPauseChange();
           setAlertDialog({ isOpen: true, title: 'Subscription paused', message: response.data.message, type: 'success' });
         } catch (error) {
-          setAlertDialog({ isOpen: true, title: 'Could not pause', message: pauseErrorMessage(error, 'The subscription could not be paused. Please try again.'), type: 'error' });
+          setAlertDialog({ isOpen: true, title: 'Could not pause', message: pauseErrorMessage(error, "Couldn't pause. Try again."), type: 'error' });
         } finally {
           setPausingId(null);
         }
@@ -501,10 +514,10 @@ export function useSubscriptions() {
       : null;
     setConfirmDialog({
       isOpen: true,
-      title: 'Resume subscription',
+      title: `Resume ${name}?`,
       message: days > 0
-        ? `Resume ${name}'s subscription now? It was paused ${days} day${days === 1 ? '' : 's'}, so it will end on ${newEndText}.`
-        : `Resume ${name}'s subscription now? It was paused today, so the end date stays the same.`,
+        ? `New end date: ${newEndText}.`
+        : 'The end date stays the same.',
       confirmText: 'Resume',
       isDanger: false,
       onConfirm: async () => {
@@ -515,7 +528,7 @@ export function useSubscriptions() {
           await refreshAfterPauseChange();
           setAlertDialog({ isOpen: true, title: 'Subscription resumed', message: response.data.message, type: 'success' });
         } catch (error) {
-          setAlertDialog({ isOpen: true, title: 'Could not resume', message: pauseErrorMessage(error, 'The subscription could not be resumed. Please try again.'), type: 'error' });
+          setAlertDialog({ isOpen: true, title: 'Could not resume', message: pauseErrorMessage(error, "Couldn't resume. Try again."), type: 'error' });
         } finally {
           setPausingId(null);
         }
@@ -559,13 +572,13 @@ export function useSubscriptions() {
       }
       await refreshCoachCalendar();
       setIsEventModalOpen(false);
-      setAlertDialog({ isOpen: true, title: 'Success', message: `Class or event ${eventForm.id ? 'updated' : 'saved'} successfully.`, type: 'success' });
+      setAlertDialog({ isOpen: true, title: eventForm.id ? 'Updated' : 'Saved', message: `The class or event is ${eventForm.id ? 'updated' : 'on the calendar'}.`, type: 'success' });
     } catch (error) {
       console.error('Failed to save coach event:', error);
       setAlertDialog({
         isOpen: true,
-        title: 'Error',
-        message: error.response?.data?.message || 'Failed to save the class or event. Check the details and try again.',
+        title: "Couldn't save",
+        message: error.response?.data?.message || 'Check the details and try again.',
         type: 'error'
       });
     } finally {
@@ -592,21 +605,22 @@ export function useSubscriptions() {
   const handleDeleteCoachEvent = (id) => {
     setConfirmDialog({
       isOpen: true,
-      title: 'Delete class or event',
-      message: 'Are you sure you want to permanently delete this class or event?',
+      title: 'Delete this class or event?',
+      message: "This can't be undone.",
+      confirmText: 'Delete',
       onConfirm: async () => {
         setConfirmDialog(prev => ({ ...prev, isOpen: false }));
         setDeletingEventId(id);
         try {
           await api.delete(`/coach-events/${id}`);
           await refreshCoachCalendar();
-          setAlertDialog({ isOpen: true, title: 'Success', message: 'Class or event deleted successfully.', type: 'success' });
+          setAlertDialog({ isOpen: true, title: 'Deleted', message: 'The class or event was removed.', type: 'success' });
         } catch (error) {
           console.error('Failed to delete coach event:', error);
           setAlertDialog({
             isOpen: true,
-            title: 'Error',
-            message: error.response?.data?.message || 'Failed to delete the class or event. Please try again.',
+            title: "Couldn't delete",
+            message: error.response?.data?.message || 'Try again.',
             type: 'error'
           });
         } finally {
@@ -626,14 +640,14 @@ export function useSubscriptions() {
           name === category.name ? updates.name : name
         ));
       }
-      setAlertDialog({ isOpen: true, title: 'Success', message: 'Category updated successfully.', type: 'success' });
+      setAlertDialog({ isOpen: true, title: 'Category updated', message: 'Your changes are saved.', type: 'success' });
       return true;
     } catch (error) {
       console.error('Failed to update coach event category:', error);
       setAlertDialog({
         isOpen: true,
-        title: 'Unable to update category',
-        message: error.response?.data?.message || 'Failed to update category. Please try again.',
+        title: "Couldn't update",
+        message: error.response?.data?.message || "Couldn't update the category. Try again.",
         type: 'error'
       });
       return false;
@@ -645,8 +659,9 @@ export function useSubscriptions() {
   const handleDeleteCoachEventCategory = (category) => {
     setConfirmDialog({
       isOpen: true,
-      title: 'Delete category',
-      message: `Delete "${category.name}" and all classes and events inside it? This cannot be undone.`,
+      title: `Delete "${category.name}"?`,
+      message: "Its classes and events are deleted too. This can't be undone.",
+      confirmText: 'Delete',
       onConfirm: async () => {
         setConfirmDialog(prev => ({ ...prev, isOpen: false }));
         setIsSavingCategory(true);
@@ -657,13 +672,13 @@ export function useSubscriptions() {
             const remainingCategories = selectedCoachCategories.filter(name => name !== category.name);
             setSelectedCoachCategories(remainingCategories.length ? remainingCategories : null);
           }
-          setAlertDialog({ isOpen: true, title: 'Success', message: 'Category deleted successfully.', type: 'success' });
+          setAlertDialog({ isOpen: true, title: 'Category deleted', message: 'It and its classes are removed.', type: 'success' });
         } catch (error) {
           console.error('Failed to delete coach event category:', error);
           setAlertDialog({
             isOpen: true,
-            title: 'Unable to delete category',
-            message: error.response?.data?.message || 'Failed to delete category. Please try again.',
+            title: "Couldn't delete",
+            message: error.response?.data?.message || "Couldn't delete the category. Try again.",
             type: 'error'
           });
         } finally {
@@ -712,11 +727,11 @@ export function useSubscriptions() {
       await api.put(`/plans/${plan.id}`, { ...plan, name: plan.name.trim() });
       invalidateCache('subscriptions_data');
       await fetchData(false);
-      setAlertDialog({ isOpen: true, title: 'Package saved', message: `“${plan.name.trim()}” was updated. Existing subscriptions keep what they already paid.`, type: 'success' });
+      setAlertDialog({ isOpen: true, title: 'Package saved', message: `“${plan.name.trim()}” is updated. Past payments don't change.`, type: 'success' });
       return true;
     } catch (error) {
       console.error('Failed to update package:', error);
-      setAlertDialog({ isOpen: true, title: 'Could not save the package', message: packageErrorMessage(error, 'Failed to update the package.'), type: 'error' });
+      setAlertDialog({ isOpen: true, title: 'Could not save the package', message: packageErrorMessage(error, "Couldn't save the package. Try again."), type: 'error' });
       return false;
     } finally {
       setIsSaving(false);
@@ -736,10 +751,10 @@ export function useSubscriptions() {
       setIsAddingPlan(false);
       invalidateCache('subscriptions_data');
       await fetchData(false);
-      setAlertDialog({ isOpen: true, title: 'Package created', message: `“${newPlan.name.trim()}” is now available when subscribing a member.`, type: 'success' });
+      setAlertDialog({ isOpen: true, title: 'Package created', message: `“${newPlan.name.trim()}” can now be picked when subscribing.`, type: 'success' });
     } catch (error) {
       console.error('Failed to add new plan:', error);
-      setAlertDialog({ isOpen: true, title: 'Could not create the package', message: packageErrorMessage(error, 'Failed to create the package.'), type: 'error' });
+      setAlertDialog({ isOpen: true, title: 'Could not create the package', message: packageErrorMessage(error, "Couldn't create the package. Try again."), type: 'error' });
     } finally { setIsSaving(false); }
   };
 
@@ -749,8 +764,8 @@ export function useSubscriptions() {
       // The server refuses too; saying so here avoids a pointless confirm step.
       setAlertDialog({
         isOpen: true,
-        title: 'This package is in use',
-        message: `“${plan.name}” cannot be deleted while ${running} ${running === 1 ? 'member is' : 'members are'} still subscribed to it. Delete it after ${running === 1 ? 'that subscription ends' : 'those subscriptions end'}.`,
+        title: "Can't delete yet",
+        message: `${running} ${running === 1 ? 'member still uses' : 'members still use'} “${plan.name}”. Delete it after ${running === 1 ? 'their subscription ends' : 'their subscriptions end'}.`,
         type: 'error',
       });
       return;
@@ -758,8 +773,9 @@ export function useSubscriptions() {
     const earlier = subscriptions.filter(sub => isSubscriptionOfPackage(sub, plan)).length;
     setConfirmDialog({
       isOpen: true,
-      title: 'Delete package',
-      message: `Delete “${plan.name}”?${earlier > 0 ? ` ${earlier} earlier ${earlier === 1 ? 'subscription' : 'subscriptions'} used it and will keep their record.` : ''} This cannot be undone.`,
+      title: `Delete “${plan.name}”?`,
+      message: `${earlier > 0 ? 'Past subscriptions keep their record. ' : ''}This can't be undone.`,
+      confirmText: 'Delete',
       onConfirm: async () => {
         setConfirmDialog(prev => ({ ...prev, isOpen: false }));
         setDeletingPlanId(plan.id);
