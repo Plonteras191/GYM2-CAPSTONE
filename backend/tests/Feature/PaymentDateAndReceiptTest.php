@@ -85,7 +85,7 @@ class PaymentDateAndReceiptTest extends TestCase
 
         Carbon::setTestNow('2026-12-15 10:00:00');
         $this->putJson("/api/memberships/{$sub->id}", ['plan_id' => $this->coach->id, 'payment_method' => 'Cash'])->assertOk();
-        $this->assertSame([$first, $renewal, ['2026-12-15', '2026-12-15', '2027-01-14', null]], $this->payments());
+        $this->assertSame([$first, $renewal, ['2026-12-15', '2026-12-15', '2027-01-14', 2500.0]], $this->payments());
 
         // A later price change or a deleted subscription does not touch them either.
         $this->monthly->update(['price' => 800]);

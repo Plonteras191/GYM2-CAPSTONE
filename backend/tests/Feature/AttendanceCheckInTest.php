@@ -197,16 +197,34 @@ class AttendanceCheckInTest extends TestCase
         $this->assertSame('10:05:42', (string) Attendance::sole()->time_in);
     }
 
-    public function test_checked_in_at_must_be_today_and_not_in_the_future(): void
+    public function test_checked_in_at_must_be_recent_and_not_in_the_future(): void
     {
         Carbon::setTestNow('2026-11-13 10:30:00');
         $member = $this->member();
 
-        $this->checkIn($member, ['checked_in_at' => '2026-11-12 10:00:00'])->assertStatus(422);
-        $this->checkIn($member, ['checked_in_at' => '2026-11-13 11:00:00'])->assertStatus(422);
+        $this->checkIn($member, ['checked_in_at' => '2026-11-09 20:00:00'])->assertStatus(422); // 4 days ago
+        $this->checkIn($member, ['checked_in_at' => '2026-11-13 11:00:00'])->assertStatus(422); // future
         $this->checkIn($member, ['checked_in_at' => 'not a date'])->assertStatus(422);
 
         $this->assertSame(0, Attendance::count());
+    }
+
+    public function test_a_check_in_saved_while_offline_overnight_is_kept_on_its_own_day(): void
+    {
+        // Seen at 8:50 PM, the internet came back the next morning.
+        Carbon::setTestNow('2026-11-13 08:00:00');
+        $member = $this->member();
+
+        $this->checkIn($member, ['checked_in_at' => '2026-11-12 20:50:00'])
+            ->assertJson(['status' => 'logged']);
+
+        $row = Attendance::sole();
+        $this->assertSame('2026-11-12', substr((string) $row->date, 0, 10));
+        $this->assertSame('20:50:00', (string) $row->time_in);
+
+        // Today's own check-in is still possible.
+        $this->checkIn($member)->assertJson(['status' => 'logged']);
+        $this->assertSame(2, Attendance::count());
     }
 
     public function test_unknown_member_is_rejected(): void

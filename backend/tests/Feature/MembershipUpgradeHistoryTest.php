@@ -147,7 +147,7 @@ class MembershipUpgradeHistoryTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_upgrade_reuses_membership_and_charges_only_the_remaining_balance(): void
+    public function test_upgrade_reuses_membership_and_charges_the_full_price(): void
     {
         $member = $this->createMember();
         $monthly = $this->createPlan('Monthly', 500, 30);
@@ -175,7 +175,7 @@ class MembershipUpgradeHistoryTest extends TestCase
             'reference_number' => 'UPGRADE-001',
         ])
             ->assertOk()
-            ->assertJsonPath('amount_charged', 5500)
+            ->assertJsonPath('amount_charged', 6000)
             ->assertJsonPath('membership.id', $membership->id)
             ->assertJsonPath('membership.plan_type', 'Annual');
 
@@ -191,13 +191,13 @@ class MembershipUpgradeHistoryTest extends TestCase
             'transaction_id' => 'TXN-002',
             'membership_id' => $membership->id,
             'type' => 'Subscription Upgrade',
-            'amount' => '5500.00',
+            'amount' => '6000.00',
             'package_name_snapshot' => 'Annual',
             'package_category_snapshot' => 'normal',
         ]);
 
         $membershipResponse = $this->getJson('/api/memberships')->assertOk();
-        $this->assertEquals(6000, (float) $membershipResponse->json('0.amount_paid'));
+        $this->assertEquals(6500, (float) $membershipResponse->json('0.amount_paid'));
         $this->assertTrue($membershipResponse->json('0.has_upgraded'));
 
         $this->getJson('/api/transactions')

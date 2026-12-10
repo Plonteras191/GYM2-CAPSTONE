@@ -144,7 +144,7 @@ class ReportController extends Controller
             $t->packageDetails($plans),
             $t->payment_method,
             (float) $t->amount,
-            $t->status,
+            $t->status === Transaction::VOIDED ? 'Mistake' : $t->status, // stored as Voided; shown as Mistake
         ]);
 
         $categoryLabel = fn ($plan, bool $upgraded) => match ($plan?->category) {

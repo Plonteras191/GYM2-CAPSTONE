@@ -113,13 +113,13 @@ class SubscriptionPricingTest extends TestCase
         $this->sale()->assertCreated()->assertJsonPath('amount_charged', 700);
     }
 
-    public function test_an_upgrade_in_the_first_month_does_not_count_the_entrance_fee_as_paid(): void
+    public function test_an_upgrade_in_the_first_month_costs_the_full_with_coach_price(): void
     {
         $this->sale()->assertCreated(); // ₱700 = ₱500 + ₱200 entrance fee
 
-        // With Coach costs ₱2,500; ₱500 of package money is already paid.
+        // The gym's rule: With Coach costs the full ₱2,500, nothing is credited.
         $this->putJson('/api/memberships/' . Membership::sole()->id, ['plan_id' => $this->coach->id, 'payment_method' => 'Cash'])
-            ->assertOk()->assertJsonPath('amount_charged', 2000);
+            ->assertOk()->assertJsonPath('amount_charged', 2500);
     }
 
     public function test_an_upgrade_after_the_first_month(): void
@@ -131,7 +131,7 @@ class SubscriptionPricingTest extends TestCase
         Carbon::setTestNow('2026-12-02 11:00:00');
 
         $this->putJson('/api/memberships/' . Membership::sole()->id, ['plan_id' => $this->coach->id, 'payment_method' => 'Cash'])
-            ->assertOk()->assertJsonPath('amount_charged', 2000);
+            ->assertOk()->assertJsonPath('amount_charged', 2500);
     }
 
     public function test_the_list_gives_the_page_the_counts_it_shows_prices_with(): void

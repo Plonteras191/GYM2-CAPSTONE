@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Tracking\WorkoutController;
 use App\Models\Member\Member;
 use App\Models\Tracking\WorkoutLog;
+use App\Services\AttendanceService;
 use App\Support\MemberMediaStorage;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Routes called by the Python Gesture Engine (guarded by the ai.engine
@@ -17,6 +19,11 @@ use Illuminate\Http\Request;
 class AiBridgeController extends Controller
 {
     private const ASSIGNED_PREFIX = WorkoutController::ASSIGNED_PREFIX;
+
+    /** The engine counts as running this long after its last heartbeat (it sends one every 30 s). */
+    public const ENGINE_ONLINE_SECONDS = 120;
+
+    private const ENGINE_STATUS_KEY = 'ai_engine_status';
 
     /** Tells Python which face image belongs to which member. */
     public function memberFaces()
@@ -181,5 +188,67 @@ class AiBridgeController extends Controller
         }
 
         return response()->json(['status' => 'ignored']);
+    }
+
+    /**
+     * The engine reports every 30 s that it is running and whether its
+     * camera gives pictures. The engine records with nobody watching it, so
+     * without this a stopped engine or camera was only noticed when someone
+     * opened a monitor page (2026-12-10). The website warns from it.
+     */
+    public function heartbeat(Request $request)
+    {
+        $validated = $request->validate([
+            'camera_connected' => 'required|boolean',
+            'camera_label' => 'nullable|string|max:60',
+            'fps' => 'nullable|numeric|min:0|max:240',
+            'pending_check_ins' => 'nullable|integer|min:0|max:100000',
+            'pending_workouts' => 'nullable|integer|min:0|max:100000',
+        ]);
+
+        $now = Carbon::now()->toIso8601String();
+        $connected = $request->boolean('camera_connected');
+        $previous = Cache::get(self::ENGINE_STATUS_KEY, []);
+        Cache::forever(self::ENGINE_STATUS_KEY, [
+            'seen_at' => $now,
+            'camera_connected' => $connected,
+            // The last time the camera gave pictures (kept while it is down).
+            'camera_seen_at' => $connected ? $now : ($previous['camera_seen_at'] ?? null),
+            'camera_label' => $validated['camera_label'] ?? null,
+            'fps' => isset($validated['fps']) ? round((float) $validated['fps'], 1) : null,
+            'pending_check_ins' => (int) ($validated['pending_check_ins'] ?? 0),
+            'pending_workouts' => (int) ($validated['pending_workouts'] ?? 0),
+        ]);
+
+        return response()->json(['status' => 'ok']);
+    }
+
+    /**
+     * For the website: is the engine running, and is its camera giving
+     * pictures? known=false until an engine has reported at least once.
+     * gym_open: within operating hours. The website warns only then, so a
+     * laptop switched off at night raises no alarm.
+     */
+    public function engineStatus(AttendanceService $attendance)
+    {
+        $status = Cache::get(self::ENGINE_STATUS_KEY);
+        if (!is_array($status) || empty($status['seen_at'])) {
+            return response()->json(['known' => false]);
+        }
+
+        $online = Carbon::parse($status['seen_at'])->gt(Carbon::now()->subSeconds(self::ENGINE_ONLINE_SECONDS));
+
+        return response()->json([
+            'known' => true,
+            'gym_open' => $attendance->isWithinOperatingHours(Carbon::now()),
+            'online' => $online,
+            'seen_at' => $status['seen_at'],
+            'camera_connected' => $online && !empty($status['camera_connected']),
+            'camera_seen_at' => $status['camera_seen_at'] ?? null,
+            'camera_label' => $status['camera_label'] ?? null,
+            'fps' => $status['fps'] ?? null,
+            'pending_check_ins' => $status['pending_check_ins'] ?? 0,
+            'pending_workouts' => $status['pending_workouts'] ?? 0,
+        ]);
     }
 }

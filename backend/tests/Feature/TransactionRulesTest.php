@@ -171,4 +171,43 @@ class TransactionRulesTest extends TestCase
             ->assertCreated();
         $this->assertSame(9999999.99, (float) $response->json('transaction.amount'));
     }
+
+    public function test_each_payment_gets_its_own_number_from_its_id(): void
+    {
+        $first = Transaction::create([
+            'transaction_date' => '2026-12-10', 'type' => 'Walk-In', 'payment_method' => 'Cash', 'amount' => 60,
+        ]);
+        $second = Transaction::create([
+            'transaction_date' => '2026-12-10', 'type' => 'Walk-In', 'payment_method' => 'Cash', 'amount' => 60,
+        ]);
+
+        $this->assertSame('TXN-' . str_pad((string) $first->id, 3, '0', STR_PAD_LEFT), $first->fresh()->transaction_id);
+        $this->assertSame('TXN-' . str_pad((string) $second->id, 3, '0', STR_PAD_LEFT), $second->fresh()->transaction_id);
+        $this->assertNotSame($first->transaction_id, $second->transaction_id);
+
+        // A number given on purpose is kept.
+        $given = Transaction::create([
+            'transaction_id' => 'TXN-OLD-7', 'transaction_date' => '2026-12-10', 'type' => 'Walk-In',
+            'payment_method' => 'Cash', 'amount' => 60,
+        ]);
+        $this->assertSame('TXN-OLD-7', $given->fresh()->transaction_id);
+    }
+
+    public function test_a_walk_in_without_an_account_keeps_the_guest_name(): void
+    {
+        $planId = \Illuminate\Support\Facades\DB::table('plans')->insertGetId([
+            'name' => 'Daily', 'price' => 60, 'duration_days' => 1, 'category' => 'walk_in',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->postJson('/api/transactions', [
+            'plan_id' => $planId, 'payment_method' => 'Cash', 'amount' => 60, 'guest_name' => '  Juan Dela Cruz ',
+        ])->assertCreated();
+        $this->postJson('/api/transactions', [
+            'plan_id' => $planId, 'payment_method' => 'Gcash', 'amount' => 60,
+        ])->assertCreated();
+
+        $names = Transaction::orderBy('id')->pluck('member_name_snapshot')->all();
+        $this->assertSame(['Juan Dela Cruz', null], $names);
+    }
 }

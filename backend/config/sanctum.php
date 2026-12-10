@@ -50,7 +50,7 @@ return [
     |
     */
 
-    'expiration' => env('SANCTUM_TOKEN_EXPIRATION', 720), // minutes (12 hours)
+    'expiration' => env('SANCTUM_TOKEN_EXPIRATION', 900), // minutes (15 hours: a 7:00 AM login lasts past the 9:00 PM closing)
 
     /*
     |--------------------------------------------------------------------------

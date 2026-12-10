@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Tracking;
 
 use App\Http\Controllers\Controller;
 use App\Models\Member\Member;
+use App\Models\Member\Membership;
 use App\Models\Tracking\WorkoutLog;
 use App\Models\Tracking\WorkoutPlanItem;
 use App\Services\WorkoutPlanScheduler;
@@ -91,6 +92,16 @@ class WorkoutController extends Controller
             'tasks.*.gesture_class' => self::gestureClassRule(),
         ]);
 
+        // Training plans are part of the With Coach package: a walk-in or a
+        // Monthly member cannot get one. A paused With Coach member keeps
+        // theirs (they are coming back). An empty plan may always be saved,
+        // so an old plan can be cleared.
+        if (!empty($validated['tasks']) && !$this->hasWithCoachSubscription((int) $id)) {
+            throw ValidationException::withMessages([
+                'tasks' => ['Training plans are for With Coach members. Sell or upgrade this member to With Coach first.'],
+            ]);
+        }
+
         // Each exercise once a day: the camera could verify neither of two copies.
         $seen = [];
         foreach ($validated['tasks'] as $index => $task) {
@@ -159,6 +170,29 @@ class WorkoutController extends Controller
             'scheduled_count' => $scheduled,
             'has_coach_subscription' => !empty($coachDays),
         ]);
+    }
+
+    /**
+     * True when the member's With Coach subscription is running, starts later,
+     * or is paused. Older subscriptions without a package row go by their name.
+     */
+    private function hasWithCoachSubscription(int $memberId): bool
+    {
+        return Membership::where('member_id', $memberId)
+            ->where(function ($query) {
+                $query->where('status', Membership::PAUSED)
+                    ->orWhere(function ($running) {
+                        $running->where('status', 'Active')->whereDate('end_date', '>=', Carbon::today());
+                    });
+            })
+            ->where(function ($query) {
+                $query->whereHas('plan', fn ($plan) => $plan->where('category', 'with_coach'))
+                    ->orWhere(function ($unlinked) {
+                        $unlinked->whereDoesntHave('plan')
+                            ->whereRaw('LOWER(plan_type) LIKE ?', ['%with coach%']);
+                    });
+            })
+            ->exists();
     }
 
     /** A member's 50 most recent workout logs. */

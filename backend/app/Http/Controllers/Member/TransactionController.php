@@ -54,7 +54,7 @@ class TransactionController extends Controller
         return DB::transaction(function () use ($id, $validated) {
             $transaction = Transaction::whereKey($id)->lockForUpdate()->firstOrFail();
             if ($transaction->status === Transaction::VOIDED) {
-                throw ValidationException::withMessages(['reason' => ['This payment is already voided.']]);
+                throw ValidationException::withMessages(['reason' => ['This payment is already marked as a mistake.']]);
             }
             if ($transaction->membership_id) {
                 throw ValidationException::withMessages([
@@ -69,7 +69,7 @@ class TransactionController extends Controller
             ]);
 
             return response()->json([
-                'message' => 'Payment voided. It stays in the list but no longer counts as income.',
+                'message' => 'Marked as a mistake. The payment stays in the list but no longer counts as income.',
                 'transaction' => $transaction->fresh(),
             ]);
         });
@@ -86,6 +86,8 @@ class TransactionController extends Controller
                 'before_or_equal:' . today()->toDateString(),
             ],
             'member_id' => 'nullable|exists:members,id',
+            // A walk-in without an account: the name to show on the payment.
+            'guest_name' => 'nullable|string|max:100',
             'plan_id' => 'required|exists:plans,id',
             'description' => 'nullable|string',
             'payment_method' => 'required|string',
@@ -129,17 +131,17 @@ class TransactionController extends Controller
         $memberId = $validatedData['member_id'] ?? null;
         $member = $memberId ? \App\Models\Member\Member::find($memberId) : null;
         $validatedData['member_id'] = $memberId;
-        $validatedData['member_name_snapshot'] = $member ? trim($member->first_name . ' ' . $member->last_name) : null;
+        $guestName = trim((string) ($validatedData['guest_name'] ?? ''));
+        unset($validatedData['guest_name']);
+        $validatedData['member_name_snapshot'] = $member
+            ? trim($member->first_name . ' ' . $member->last_name)
+            : ($guestName !== '' ? $guestName : null);
         $validatedData['member_profile_pic_snapshot'] = $member?->profile_pic;
         $validatedData['member_email_snapshot'] = $member?->email;
         $validatedData['package_name_snapshot'] = $plan->name;
         $validatedData['package_category_snapshot'] = $plan->category;
 
-        // Auto-generate the TXN-001 format
-        $latest = Transaction::latest('id')->first();
-        $nextId = $latest ? $latest->id + 1 : 1;
-        $validatedData['transaction_id'] = 'TXN-' . str_pad($nextId, 3, '0', STR_PAD_LEFT);
-
+        // The TXN-001 number is given by the Transaction model once saved.
         $transaction = Transaction::create($validatedData);
         return response()->json(['message' => 'Transaction saved', 'transaction' => $transaction], 201);
     }

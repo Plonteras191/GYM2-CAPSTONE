@@ -160,13 +160,10 @@ class MembershipController extends Controller
                 ]);
             }
 
-            $latest = Transaction::latest('id')->first();
-            $nextId = $latest ? $latest->id + 1 : 1;
             // The price is decided here (with the first-month entrance fee), not by the page.
             $price = $this->pricing()->priceFor($plan, $this->pricing()->loyaltyCount((int) $validatedData['member_id']))['price'];
 
             Transaction::create([
-                'transaction_id' => 'TXN-' . str_pad($nextId, 3, '0', STR_PAD_LEFT),
                 // The day it was paid, even when the subscription starts later.
                 'transaction_date' => today()->toDateString(),
                 'period_start' => Carbon::parse($membership->start_date)->toDateString(),
@@ -272,23 +269,11 @@ class MembershipController extends Controller
                     ]);
                 }
 
-                // Everything paid on this subscription counts, early renewals
-                // too: the upgrade starts over today, so days bought in advance
-                // would otherwise be lost.
-                $paid = (float) $this->inCurrentPeriod(Transaction::where('membership_id', $membership->id), $membership)
-                    ->where('status', 'Complete')
-                    ->where('amount', '>', 0)
-                    ->sum('amount');
-                // An entrance fee paid with this period's first month is not
-                // package money, so it does not count toward the upgrade.
-                $paid = max(0, $paid - (float) $this->inCurrentPeriod(Transaction::where('membership_id', $membership->id), $membership)
-                    ->where('status', 'Complete')
-                    ->where('amount', '>', 0)
-                    ->sum(DB::raw(self::ENTRANCE_FEE_SQL)));
-                // The new package at its price (an upgrade never adds an
-                // entrance fee: the member has already joined), minus what they paid.
-                $target = (float) $newPlan->price;
-                $difference = max(0, $target - $paid);
+                // The gym's rule: an upgrade is a new With Coach package at its
+                // full price. What was paid for the old package is not credited,
+                // and its days left end today (the page warns staff first, so the
+                // member can choose to finish the old package instead).
+                $difference = (float) $newPlan->price;
                 $upgradeStartDate = today();
                 $membership->update([
                     'plan_id' => $newPlan->id,
@@ -311,9 +296,7 @@ class MembershipController extends Controller
                         ->update(['status' => 'Expired']);
                 }
 
-                $latest = Transaction::latest('id')->first();
                 Transaction::create([
-                    'transaction_id' => 'TXN-' . str_pad(($latest?->id ?? 0) + 1, 3, '0', STR_PAD_LEFT),
                     'transaction_date' => today()->toDateString(),
                     'member_id' => $membership->member_id,
                     'member_name_snapshot' => $membership->member_name_snapshot,
@@ -321,6 +304,7 @@ class MembershipController extends Controller
                     'membership_id' => $membership->id,
                     'type' => 'Subscription Upgrade',
                     'description' => 'Upgrade from ' . $oldPlanName . ' to ' . $newPlan->name,
+                    'list_price' => $newPlan->price,
                     'payment_method' => $request->payment_method ?? $membership->payment_method,
                     'amount' => $difference,
                     'period_start' => $membership->start_date,
@@ -332,7 +316,7 @@ class MembershipController extends Controller
                 ]);
                 $this->afterChange($membership->member_id);
                 return response()->json([
-                    'message' => 'Subscription upgraded. Only the remaining balance was charged.',
+                    'message' => 'Subscription upgraded. The full price of ' . $newPlan->name . ' was charged.',
                     'amount_charged' => $difference,
                     'membership' => $membership->fresh()->load('plan'),
                 ]);
@@ -471,9 +455,7 @@ class MembershipController extends Controller
             // The package price (plus the entrance fee only if this is the
             // member's very first month, see SubscriptionPricing).
             $amount = $this->pricing()->priceFor($plan, $this->pricing()->loyaltyCount($member->id))['price'];
-            $latest = Transaction::latest('id')->first();
             Transaction::create([
-                'transaction_id' => 'TXN-' . str_pad(($latest?->id ?? 0) + 1, 3, '0', STR_PAD_LEFT),
                 'transaction_date' => $today->toDateString(),
                 'member_id' => $member->id,
                 'member_name_snapshot' => trim($member->first_name . ' ' . $member->last_name),
@@ -800,6 +782,6 @@ class MembershipController extends Controller
 
         return response()->json(['message' => ($restored
             ? 'The latest period was deleted. The subscription is back to its previous period.'
-            : 'Subscription deleted.') . ' Its payment is marked Voided and no longer counts as income.']);        return response()->json(['message' => 'Subscription deleted successfully']);
+            : 'Subscription deleted.') . ' Its payment is marked as a mistake and no longer counts as income.']);
     }
 }

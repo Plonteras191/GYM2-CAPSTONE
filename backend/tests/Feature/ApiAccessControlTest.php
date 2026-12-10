@@ -28,6 +28,7 @@ class ApiAccessControlTest extends TestCase
             ['POST', '/api/members/1/workout-plan'],
             ['PUT', '/api/workouts/1/manual-verify'],
             ['GET', '/api/workouts/live'],
+            ['GET', '/api/engine-status'],
         ];
 
         foreach ($requests as [$method, $uri]) {
@@ -48,6 +49,7 @@ class ApiAccessControlTest extends TestCase
             ['GET', '/api/ai/workout-plans'],
             ['POST', '/api/ai/log-attendance'],
             ['POST', '/api/ai/log-workout'],
+            ['POST', '/api/ai/heartbeat'],
         ];
 
         foreach ($requests as [$method, $uri]) {

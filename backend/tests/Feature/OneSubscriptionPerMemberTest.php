@@ -125,20 +125,20 @@ class OneSubscriptionPerMemberTest extends TestCase
         $this->assertSame('Expired', $rows[0]['periods'][0]['status']);
     }
 
-    public function test_an_upgrade_counts_only_the_payments_of_the_current_period(): void
+    public function test_an_upgrade_charges_the_full_price_of_the_new_package(): void
     {
         $sub = $this->endedSubscription();
         Carbon::setTestNow('2026-12-02 10:00:00');
         $this->postJson("/api/memberships/{$sub->id}/renew", ['payment_method' => 'Cash'])->assertOk();
         Carbon::setTestNow('2026-12-02 11:00:00');
 
-        // September (₱600 + ₱200 entrance fee) does not count; only this
-        // period's ₱600 does. The upgrade costs ₱2,500 minus ₱600.
+        // This period's ₱600 is still listed as paid, but the gym's rule is
+        // that an upgrade costs the full ₱2,500 (no credit for the old package).
         $listed = $this->getJson('/api/memberships')->json()[0];
         $this->assertEquals(600, $listed['amount_paid']);
         $this->putJson("/api/memberships/{$sub->id}", [
             'plan_id' => $this->coach->id, 'plan_type' => 'With Coach', 'payment_method' => 'Cash',
-        ])->assertOk()->assertJson(['amount_charged' => 1900]);
+        ])->assertOk()->assertJson(['amount_charged' => 2500]);
     }
 
     public function test_deleting_goes_back_to_the_previous_period(): void

@@ -128,7 +128,7 @@ class MembershipEditTest extends TestCase
         $this->assertSame(['Active', '2027-01-19'], [$sub->refresh()->status, substr($sub->end_date, 0, 10)]);
     }
 
-    public function test_a_running_subscription_can_still_be_upgraded_for_the_balance(): void
+    public function test_a_running_subscription_can_still_be_upgraded_at_the_full_price(): void
     {
         $coach = $this->plan('With Coach', 2500, 'with_coach');
         $sub = $this->subscription($this->plan(), '2026-11-20', '2026-12-20');
@@ -137,7 +137,8 @@ class MembershipEditTest extends TestCase
             'type' => 'Subscription Payment', 'payment_method' => 'Cash', 'amount' => 600, 'status' => 'Complete',
         ]);
 
-        $this->edit($sub, $coach)->assertOk()->assertJson(['amount_charged' => 1900]);
+        // The gym's rule: the full With Coach price, no credit for the old package.
+        $this->edit($sub, $coach)->assertOk()->assertJson(['amount_charged' => 2500]);
         $this->assertSame(['With Coach', '2027-01-01'], [$sub->refresh()->plan_type, substr($sub->end_date, 0, 10)]);
     }
 }

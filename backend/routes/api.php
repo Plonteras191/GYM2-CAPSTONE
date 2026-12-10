@@ -101,6 +101,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/members/{id}/workouts', [WorkoutController::class, 'history']);
     Route::put('/workouts/{id}/manual-verify', [WorkoutController::class, 'manualVerify']);
     Route::get('/workouts/live', [WorkoutController::class, 'live']);
+
+    // Is the camera engine running? (it records with nobody watching)
+    Route::get('/engine-status', [AiBridgeController::class, 'engineStatus']);
 });
 
 // =====================================================================
@@ -112,4 +115,5 @@ Route::middleware('ai.engine')->group(function () {
     Route::get('/ai/workout-plans', [AiBridgeController::class, 'workoutPlans']);
     Route::post('/ai/log-attendance', [AttendanceController::class, 'logAttendance']);
     Route::post('/ai/log-workout', [AiBridgeController::class, 'logWorkout']);
+    Route::post('/ai/heartbeat', [AiBridgeController::class, 'heartbeat']);
 });

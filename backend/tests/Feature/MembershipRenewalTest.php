@@ -164,7 +164,7 @@ class MembershipRenewalTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('payment_method');
     }
 
-    public function test_early_renewal_payments_count_as_upgrade_credit(): void
+    public function test_an_upgrade_charges_the_full_price_even_after_early_renewals(): void
     {
         $monthly = $this->plan('Monthly', 1200);
         $coach = $this->plan('Monthly With Coach', 2500, 30, 'with_coach');
@@ -177,33 +177,11 @@ class MembershipRenewalTest extends TestCase
         ]);
         $this->postJson("/api/memberships/{$sub->id}/renew", ['payment_method' => 'Cash'])->assertOk();
 
-        // 1,200 for the current period plus 1,200 paid in advance. The upgrade
-        // starts over today, so both count: 2,500 - 2,400 = 100.
-        $listed = collect($this->getJson('/api/memberships')->json())->firstWhere('id', $sub->id);
-        $this->assertEquals(2400, $listed['amount_paid']);
+        // The gym's rule: the old package is not credited (staff are warned
+        // that its days left end), so the full 2,500 is charged.
         $this->putJson("/api/memberships/{$sub->id}", [
             'plan_id' => $coach->id, 'plan_type' => 'Monthly With Coach', 'payment_method' => 'Cash',
-        ])->assertOk()->assertJson(['amount_charged' => 100]);
-    }
-
-    public function test_an_upgrade_never_charges_less_than_nothing(): void
-    {
-        $monthly = $this->plan('Monthly', 1200);
-        $coach = $this->plan('Monthly With Coach', 2500, 30, 'with_coach');
-        $member = $this->member();
-        $sub = $this->subscription($member, $monthly, '2026-11-01', '2026-12-01');
-        Transaction::create([
-            'transaction_id' => 'TXN-001', 'transaction_date' => '2026-11-01', 'member_id' => $member->id,
-            'membership_id' => $sub->id, 'type' => 'Subscription Payment', 'payment_method' => 'Cash',
-            'amount' => 1200, 'status' => 'Complete',
-        ]);
-        $this->postJson("/api/memberships/{$sub->id}/renew", ['payment_method' => 'Cash'])->assertOk();
-        $this->postJson("/api/memberships/{$sub->id}/renew", ['payment_method' => 'Cash'])->assertOk();
-
-        // 3,600 paid is more than the 2,500 package: nothing more is charged.
-        $this->putJson("/api/memberships/{$sub->id}", [
-            'plan_id' => $coach->id, 'plan_type' => 'Monthly With Coach', 'payment_method' => 'Cash',
-        ])->assertOk()->assertJson(['amount_charged' => 0]);
+        ])->assertOk()->assertJson(['amount_charged' => 2500]);
     }
 
     public function test_renewal_shows_in_the_payments_list_and_report(): void

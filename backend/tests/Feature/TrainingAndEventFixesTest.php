@@ -93,15 +93,42 @@ class TrainingAndEventFixesTest extends TestCase
 
     // ---- 8: tasks only while With Coach runs
 
-    public function test_no_tasks_are_made_without_a_running_with_coach_subscription(): void
+    public function test_only_with_coach_members_can_get_a_training_plan(): void
     {
-        $this->plan([$this->task('2026-12-03')])->assertOk(); // no subscription at all
-        $this->assertSame([], $this->pending());
+        // A walk-in (no subscription at all) cannot get a plan.
+        $this->plan([$this->task('2026-12-03')])
+            ->assertUnprocessable()->assertJsonValidationErrors('tasks');
+        $this->assertSame(0, \App\Models\Tracking\WorkoutPlanItem::count());
 
+        // Nor can a Monthly member.
         $monthly = Plan::create(['name' => 'Monthly', 'price' => 600, 'duration_days' => 30, 'category' => 'normal']);
         $this->sellCoach(['plan_id' => $monthly->id]);
-        $this->plan([$this->task('2026-12-03')])->assertOk(); // a normal subscription
+        $this->plan([$this->task('2026-12-03')])
+            ->assertUnprocessable()->assertJsonValidationErrors('tasks');
         $this->assertSame([], $this->pending());
+
+        // Clearing a plan is always allowed.
+        $this->plan([])->assertOk();
+    }
+
+    public function test_a_paused_with_coach_member_can_still_change_their_plan(): void
+    {
+        $sub = $this->sellCoach();
+        $this->postJson("/api/memberships/{$sub->id}/pause")->assertOk();
+
+        $this->plan([$this->task('2026-12-05')])->assertOk();
+        $this->assertSame([], $this->pending(), 'no tasks while paused');
+
+        $this->postJson("/api/memberships/{$sub->id}/resume")->assertOk();
+        $this->assertSame(['2026-12-05'], $this->pending());
+    }
+
+    public function test_an_ended_with_coach_subscription_cannot_get_a_new_plan(): void
+    {
+        $this->sellCoach(['start_date' => '2026-11-02'])->update(['end_date' => '2026-12-01']); // ended yesterday
+
+        $this->plan([$this->task('2026-12-03')])
+            ->assertUnprocessable()->assertJsonValidationErrors('tasks');
     }
 
     public function test_no_tasks_after_the_subscription_ends(): void
@@ -130,14 +157,14 @@ class TrainingAndEventFixesTest extends TestCase
         $this->assertSame(['2026-12-02', '2026-12-05'], $this->pending());
     }
 
-    public function test_a_new_with_coach_sale_gets_its_tasks_the_same_day(): void
+    public function test_a_with_coach_sale_starting_later_can_be_planned_ahead(): void
     {
-        $this->plan([$this->task('2026-12-03')])->assertOk(); // the coach planned ahead
-        $this->assertSame([], $this->pending());
+        $this->sellCoach(['start_date' => '2026-12-04']); // starts Friday
 
-        $this->sellCoach();
+        $this->plan([$this->task('2026-12-03'), $this->task('2026-12-05')])->assertOk();
 
-        $this->assertSame(['2026-12-03'], $this->pending());
+        // Only the days the subscription runs get tasks.
+        $this->assertSame(['2026-12-05'], $this->pending());
     }
 
     // ---- 12: a verified task is not verified again

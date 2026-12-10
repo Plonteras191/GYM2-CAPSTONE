@@ -12,6 +12,13 @@ use Carbon\Carbon;
 
 class AttendanceController extends Controller
 {
+    /**
+     * How many days back a check-in the engine saved while offline is still
+     * accepted (today plus this many earlier days). Keep in step with
+     * SAVED_CHECK_IN_DAYS in "Gesture Engine/attendance_queue.py".
+     */
+    public const SAVED_CHECK_IN_DAYS = 3;
+
     public function __construct(
         private AttendanceService $attendance,
         private MemberStatusService $memberStatus,
@@ -25,8 +32,9 @@ class AttendanceController extends Controller
      * per member per day, and a returning Inactive member becomes Active.
      *
      * "checked_in_at" lets the engine report the real arrival time when it
-     * had to retry later (e.g. Laravel was restarting). Only today is
-     * accepted, and never a time in the future.
+     * had to retry later (e.g. Laravel was restarting, or the internet was
+     * down overnight). Times from the last SAVED_CHECK_IN_DAYS days are
+     * accepted, never a time in the future.
      */
     public function logAttendance(Request $request)
     {
@@ -43,10 +51,11 @@ class AttendanceController extends Controller
             $at = Carbon::parse($validated['checked_in_at'], config('app.timezone'))
                 ->setTimezone(config('app.timezone'));
 
-            if (!$at->isSameDay($now) || $at->gt($now->copy()->addMinute())) {
+            $oldest = $now->copy()->startOfDay()->subDays(self::SAVED_CHECK_IN_DAYS);
+            if ($at->lt($oldest) || $at->gt($now->copy()->addMinute())) {
                 return response()->json([
                     'status' => 'rejected',
-                    'message' => 'checked_in_at must be today and not in the future.',
+                    'message' => 'checked_in_at must be within the last ' . self::SAVED_CHECK_IN_DAYS . ' days and not in the future.',
                 ], 422);
             }
         }
