@@ -22,6 +22,9 @@ class AiBridgeController extends Controller
 
     /** The engine counts as running this long after its last heartbeat (it sends one every 30 s). */
     public const ENGINE_ONLINE_SECONDS = 120;
+    // How long a ticket for watching the video from another device lasts.
+    // The website asks for a new one when it runs out.
+    public const REMOTE_VIEW_TICKET_SECONDS = 2 * 60 * 60;
 
     private const ENGINE_STATUS_KEY = 'ai_engine_status';
 
@@ -204,6 +207,8 @@ class AiBridgeController extends Controller
             'fps' => 'nullable|numeric|min:0|max:240',
             'pending_check_ins' => 'nullable|integer|min:0|max:100000',
             'pending_workouts' => 'nullable|integer|min:0|max:100000',
+            // The engine's tunnel address when REMOTE_VIEW is on (2026-12-11).
+            'public_url' => 'nullable|string|max:255|url:https',
         ]);
 
         $now = Carbon::now()->toIso8601String();
@@ -218,6 +223,7 @@ class AiBridgeController extends Controller
             'fps' => isset($validated['fps']) ? round((float) $validated['fps'], 1) : null,
             'pending_check_ins' => (int) ($validated['pending_check_ins'] ?? 0),
             'pending_workouts' => (int) ($validated['pending_workouts'] ?? 0),
+            'public_url' => isset($validated['public_url']) ? rtrim($validated['public_url'], '/') : null,
         ]);
 
         return response()->json(['status' => 'ok']);
@@ -249,6 +255,28 @@ class AiBridgeController extends Controller
             'fps' => $status['fps'] ?? null,
             'pending_check_ins' => $status['pending_check_ins'] ?? 0,
             'pending_workouts' => $status['pending_workouts'] ?? 0,
+            'remote_view' => $this->remoteView($online, $status['public_url'] ?? null),
         ]);
+    }
+
+    /**
+     * Watching the live video from a phone or another computer (2026-12-11).
+     * The engine's tunnel address, and a ticket the engine accepts because it
+     * is signed with the shared AI_ENGINE_TOKEN ("<expiry>.<hmac>", checked
+     * in remote_view.py). Only for a logged-in admin (this route needs one).
+     * Null while the engine is offline or remote viewing is off.
+     */
+    private function remoteView(bool $online, ?string $url): ?array
+    {
+        $secret = (string) config('services.ai_engine.token');
+        if (!$online || !$url || $secret === '') {
+            return null;
+        }
+        $expires = Carbon::now()->addSeconds(self::REMOTE_VIEW_TICKET_SECONDS)->getTimestamp();
+
+        return [
+            'url' => $url,
+            'ticket' => $expires . '.' . hash_hmac('sha256', 'remote-view:' . $expires, $secret),
+        ];
     }
 }

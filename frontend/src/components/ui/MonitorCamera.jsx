@@ -2,6 +2,7 @@ import { FiCamera, FiLoader, FiMaximize, FiRefreshCw, FiWifiOff } from 'react-ic
 import { getCameraSourceLabel } from '../../utils/cameraSourceLabel';
 import StyledSelect from './StyledSelect';
 import { formatNumber } from '../../utils/numberFormat';
+import { ON_TOUCH_DEVICE } from '../../utils/aiEngine';
 
 /** A round-cornered button on top of the video. */
 export function CameraButton({ label, children, ...props }) {
@@ -79,12 +80,13 @@ export function MonitorCamera({ camera, alt, children }) {
           <div className="z-10 rounded-2xl border border-white/5 bg-black/40 p-4 text-center text-muted md:p-8">
             <FiWifiOff size={40} className="mx-auto mb-2 text-ink-2 opacity-90 md:mb-4" />
             <p className="text-sm font-bold text-neutral-200 md:text-lg">
-              {camera.engineOnline === false ? 'Python Engine Offline' : 'Camera Not Connected'}
+              {camera.engineOnline !== false ? 'Camera Not Connected'
+                : ON_TOUCH_DEVICE ? 'Live video unavailable' : 'Python Engine Offline'}
             </p>
             <p className="mt-1 text-xs font-medium">
-              {camera.engineOnline === false
-                ? 'Start gesture_engine.py and wait for it to finish loading.'
-                : 'Check the camera stream URL, credentials, and network.'}
+              {camera.engineOnline !== false ? 'Check the camera stream URL, credentials, and network.'
+                : ON_TOUCH_DEVICE ? 'The engine on the gym laptop is off, or remote viewing is not turned on. The list on this page still updates.'
+                  : 'Start the engine on the gym laptop and wait for it to finish loading.'}
             </p>
             <button type="button" onClick={camera.reconnect} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/20">
               <FiRefreshCw size={14} /> Retry now
@@ -143,6 +145,7 @@ export function MonitorCamera({ camera, alt, children }) {
           Engine {online === null ? 'checking' : online ? 'online' : 'offline'}
         </span>
         {isLive && camera.fps !== null && <span className="tabular-nums">· {formatNumber(camera.fps, { maximumFractionDigits: 1 })} fps</span>}
+        {online && camera.viaInternet && <span>· over the internet</span>}
       </p>
     </div>
     </>
@@ -168,6 +171,7 @@ export function MonitorStatus({ camera, children }) {
         <span>Source <span className="font-semibold text-ink-2">{camera.source ? getCameraSourceLabel(camera.source, camera.sourceLabels) : '—'}</span></span>
         <span>
           {camera.statusError ? 'Camera status unavailable' : camera.isConnected ? 'Camera connected' : 'Camera connecting / unavailable'}
+          {!camera.statusError && camera.viaInternet && ' · over the internet'}
         </span>
       </div>
       {children}

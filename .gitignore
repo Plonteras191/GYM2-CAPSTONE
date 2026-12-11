@@ -53,3 +53,6 @@ OpenSesami.md
 Gesture Engine/data/
 # The engine's daily message logs (engine_log.py)
 Gesture Engine/logs/
+# Cloudflare's tunnel program, downloaded by setup_remote_view.bat
+Gesture Engine/cloudflared.exe
+Gesture Engine/cloudflared.download

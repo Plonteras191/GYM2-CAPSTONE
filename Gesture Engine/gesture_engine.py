@@ -18,7 +18,7 @@ os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp|fflags;nobuffe
 import cv2
 import mediapipe as mp
 import pickle
-from flask import Flask, Response, jsonify
+from flask import Flask, Response, jsonify, request
 from flask_cors import CORS
 import threading
 import time
@@ -85,6 +85,8 @@ from worker_supervisor import health_snapshot, start_supervised
 import camera_sources
 from camera_watchdog import CameraHeartbeat
 import camera_finder
+from remote_view import (QuickTunnel, came_through_tunnel, find_cloudflared, remote_view_enabled,
+                         remote_view_fps, view_ticket_valid)
 
 app = Flask(__name__)
 CORS(app)
@@ -1517,6 +1519,8 @@ def refresh_member_subscriptions():
 
 
 HEARTBEAT_SECONDS = 30
+# The Cloudflare tunnel when REMOTE_VIEW=true (remote_view.py), else None.
+remote_tunnel = None
 
 
 def send_heartbeat():
@@ -1535,6 +1539,8 @@ def send_heartbeat():
                 'fps': camera_status["fps"] if live else 0.0,
                 'pending_check_ins': attendance_sender.pending(),
                 'pending_workouts': len(pending_workouts),
+                # The tunnel's address (REMOTE_VIEW=true), for watching from other devices.
+                'public_url': remote_tunnel.public_url if remote_tunnel else None,
             },
             headers=LARAVEL_HEADERS,
             timeout=5,
@@ -2401,6 +2407,22 @@ def start_background_workers():
     start_supervised('attendance', attendance_retry_worker)
     start_supervised('heartbeat', heartbeat_worker)
     threading.Thread(target=camera_hang_watchdog, daemon=True).start()
+    start_remote_view()
+
+
+def start_remote_view():
+    """REMOTE_VIEW=true: admins can watch the live video from any device (remote_view.py)."""
+    global remote_tunnel
+    if not remote_view_enabled():
+        return
+    exe = find_cloudflared(BASE_DIR)
+    if not exe:
+        print("[REMOTE VIEW] REMOTE_VIEW is on, but cloudflared.exe was not found. "
+              "Double-click setup_remote_view.bat once, then restart the engine.")
+        return
+    print("[REMOTE VIEW] Starting the tunnel so admins can watch from any device...")
+    remote_tunnel = QuickTunnel(exe, AI_ENGINE_PORT)
+    remote_tunnel.start()
 
 
 def camera_hang_watchdog():
@@ -2430,18 +2452,21 @@ def camera_hang_watchdog():
 AI_ENGINE_HOST = os.getenv('AI_ENGINE_HOST', '127.0.0.1')
 AI_ENGINE_PORT = int(os.getenv('AI_ENGINE_PORT', '5000'))
 
-def stream_generator(feed_type):
+def stream_generator(feed_type, max_fps=None):
     """MJPEG stream: sends each newly encoded frame the moment it is ready.
 
     Each viewer waits on feed_condition for its own feed, so several open
     tabs never steal each other's wake-ups. While a viewer is connected the
     feed is counted as watched, which is what makes the worker encode it.
+    max_fps: a viewer over the internet gets fewer frames (the gym's upload).
     """
     state = feed_state[feed_type]
     with feed_condition:
         state['viewers'] += 1
     new_frame_event.set()  # encode the current frame for this viewer now
     sent_sequence = None
+    min_interval = 1.0 / max_fps if max_fps else 0.0
+    last_sent = 0.0
     try:
         while True:
             with feed_condition:
@@ -2453,6 +2478,10 @@ def stream_generator(feed_type):
             if frame_data is None or sequence == sent_sequence:
                 continue
             sent_sequence = sequence
+            if min_interval:
+                if time.monotonic() - last_sent < min_interval:
+                    continue  # skip this frame; wait for a newer one
+                last_sent = time.monotonic()
             yield (b'--frame\r\nContent-Type: image/jpeg\r\n\r\n' + frame_data + b'\r\n')
     finally:
         with feed_condition:
@@ -2464,13 +2493,19 @@ def stream_generator(feed_type):
                 state['jpeg'] = None
                 state['source_sequence'] = -1
 
+def _viewer_max_fps():
+    """None on the gym laptop; REMOTE_VIEW_FPS for a viewer over the internet."""
+    if came_through_tunnel(request.remote_addr, request.host, request.headers):
+        return remote_view_fps()
+    return None
+
 @app.route('/security_feed')
 def security_feed():
-    return Response(stream_generator('sec'), mimetype='multipart/x-mixed-replace; boundary=frame')
+    return Response(stream_generator('sec', _viewer_max_fps()), mimetype='multipart/x-mixed-replace; boundary=frame')
 
 @app.route('/gesture_feed')
 def gesture_feed():
-    return Response(stream_generator('gest'), mimetype='multipart/x-mixed-replace; boundary=frame')
+    return Response(stream_generator('gest', _viewer_max_fps()), mimetype='multipart/x-mixed-replace; boundary=frame')
 
 # --- Admin authentication for control endpoints -----------------------------
 # The React dashboard sends its Laravel Sanctum token. We confirm it with
@@ -2522,7 +2557,27 @@ def require_admin(view):
             return jsonify({"error": "Admin login required."}), 401
         return view(*args, **kwargs)
 
+    wrapper.requires_admin = True  # only_admins_from_outside lets it check the login itself
     return wrapper
+
+
+@app.before_request
+def only_admins_from_outside():
+    """A request through the tunnel (REMOTE_VIEW) must come from a logged-in admin.
+
+    Requests made on the gym laptop itself are not changed. The video and
+    the camera status need the viewing ticket the backend gives admins; the
+    control buttons check the admin's login themselves (require_admin).
+    """
+    if request.method == 'OPTIONS':
+        return None  # browser pre-check (CORS); the real request is checked
+    if not came_through_tunnel(request.remote_addr, request.host, request.headers):
+        return None
+    if getattr(app.view_functions.get(request.endpoint), 'requires_admin', False):
+        return None
+    if view_ticket_valid(request.args.get('ticket', ''), AI_ENGINE_TOKEN, server_clock.now()):
+        return None
+    return jsonify({"error": "Admin login required."}), 401
 
 
 @app.route('/refresh_ai', methods=['POST'])

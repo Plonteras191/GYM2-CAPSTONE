@@ -10,13 +10,21 @@ export const AI_BASE = (import.meta.env.VITE_AI_URL || '').trim().replace(/\/+$/
     : 'http://127.0.0.1:5000');
 
 /**
+ * A phone or tablet: it can never run the engine itself, so it watches the
+ * live video only through the engine's internet address (REMOTE_VIEW).
+ */
+export const ON_TOUCH_DEVICE = typeof window !== 'undefined'
+  && Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+
+/**
  * fetch() against the Gesture Engine with the admin's Sanctum token attached.
  * The engine's control endpoints (/refresh_ai, /switch_camera) require it.
+ * `base`: the engine's internet address when watching from another device.
  */
-export function aiEngineFetch(path, options = {}) {
+export function aiEngineFetch(path, options = {}, base = AI_BASE) {
   const token = localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token');
   const headers = { ...(options.headers || {}) };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  return fetch(`${AI_BASE}${path}`, { ...options, headers });
+  return fetch(`${base}${path}`, { ...options, headers });
 }

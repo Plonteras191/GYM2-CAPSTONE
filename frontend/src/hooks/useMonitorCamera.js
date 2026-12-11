@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AI_BASE, aiEngineFetch } from '../utils/aiEngine';
+import api from '../api';
+import { AI_BASE, ON_TOUCH_DEVICE, aiEngineFetch } from '../utils/aiEngine';
 import { getCameraSourceLabel } from '../utils/cameraSourceLabel';
 
 /**
@@ -36,6 +37,54 @@ const FEED_STUCK_MS = 8000;
 // Two status checks this far apart mean the computer slept or the tab was in
 // the background: the old video connection is likely dead, so it is reopened.
 const WAKE_GAP_MS = 20000;
+// How long to wait for the engine's camera status: on this computer, and
+// over the internet (the tunnel is slower, most of all the first time).
+const LOCAL_STATUS_TIMEOUT_MS = 3000;
+const REMOTE_STATUS_TIMEOUT_MS = 8000;
+
+/** The engine's camera status at `base`; throws when it does not answer. */
+async function cameraStatusAt(base, ticket, timeoutMs) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const query = ticket ? `?ticket=${encodeURIComponent(ticket)}` : '';
+    const response = await fetch(`${base}/camera_status${query}`, { signal: controller.signal });
+    if (!response.ok) throw new Error('Camera status request failed.');
+    return await response.json();
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * Finds the engine (2026-12-11). First on this computer (the gym laptop:
+ * unchanged); else, on a phone or another computer, at the internet address
+ * the backend gives a logged-in admin when the engine has REMOTE_VIEW on.
+ * `remote` is the address in use, or null. Returns { status, remote }.
+ */
+async function findEngine(remote) {
+  if (!remote && !ON_TOUCH_DEVICE) {
+    try {
+      return { status: await cameraStatusAt(AI_BASE, null, LOCAL_STATUS_TIMEOUT_MS), remote: null };
+    } catch {
+      // Not on this computer: try the internet address.
+    }
+  }
+  if (remote) {
+    try {
+      return { status: await cameraStatusAt(remote.url, remote.ticket, REMOTE_STATUS_TIMEOUT_MS), remote };
+    } catch {
+      // The ticket ran out or the address changed: ask the backend again.
+    }
+  }
+  const { data } = await api.get('/engine-status');
+  const offer = data?.remote_view;
+  if (typeof offer?.url !== 'string' || !offer.url.startsWith('https://') || !offer.ticket) {
+    throw new Error('The engine cannot be reached from this device.');
+  }
+  const next = { url: offer.url.replace(/\/+$/, ''), ticket: offer.ticket };
+  return { status: await cameraStatusAt(next.url, next.ticket, REMOTE_STATUS_TIMEOUT_MS), remote: next };
+}
 
 // The gym's cameras, shown until the engine has sent its own list once.
 const GYM_CAMERAS = {
@@ -72,7 +121,17 @@ function rememberCameras(status) {
 
 /** The camera part the Attendance Monitor and the Gesture Monitor share. `feed` is the engine's video path. */
 export function useMonitorCamera(feed) {
-  const newFeedUrl = useCallback(() => `${AI_BASE}/${feed}?t=${Date.now()}`, [feed]);
+  // The engine's internet address and viewing ticket while watching from
+  // another device ({ url, ticket }), or null on the gym laptop itself.
+  const remoteRef = useRef(null);
+  const [viaInternet, setViaInternet] = useState(false);
+  const engineBase = () => remoteRef.current?.url || AI_BASE;
+  // No address yet on a phone (it cannot reach 127.0.0.1): no picture is asked for.
+  const newFeedUrl = useCallback(() => {
+    const remote = remoteRef.current;
+    if (remote) return `${remote.url}/${feed}?t=${Date.now()}&ticket=${encodeURIComponent(remote.ticket)}`;
+    return ON_TOUCH_DEVICE ? null : `${AI_BASE}/${feed}?t=${Date.now()}`;
+  }, [feed]);
 
   const [connectionState, setConnectionState] = useState('CONNECTING'); // 'CONNECTING' | 'LIVE' | 'DISCONNECTED'
   const [streamUrl, setStreamUrl] = useState(newFeedUrl);
@@ -139,12 +198,13 @@ export function useMonitorCamera(feed) {
     lastCheckRef.current = Date.now();
     if (sinceLastCheck > WAKE_GAP_MS) seenOffRef.current = true;
     if (engineOfflineRef.current && Date.now() < nextOfflineTryRef.current) return;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 3000);
     try {
-      const response = await fetch(`${AI_BASE}/camera_status`, { signal: controller.signal });
-      if (!response.ok) throw new Error('Camera status request failed.');
-      const status = await response.json();
+      const { status, remote } = await findEngine(remoteRef.current);
+      // Another address than the video uses (this computer or the internet):
+      // the video is opened again at the new one.
+      if ((remote?.url || null) !== (remoteRef.current?.url || null)) seenOffRef.current = true;
+      remoteRef.current = remote;
+      setViaInternet(Boolean(remote));
       // The video is opened again when the engine comes back or the camera
       // connects, and when it has shown nothing for a while although the
       // camera is connected (a page opened while the engine was starting
@@ -172,6 +232,8 @@ export function useMonitorCamera(feed) {
       engineOfflineRef.current = false;
     } catch {
       seenOffRef.current = true;
+      remoteRef.current = null; // next time, this computer is tried first again
+      setViaInternet(false);
       connectedRef.current = false;
       setIsConnected(false);
       setEngineOnline(false);
@@ -179,12 +241,10 @@ export function useMonitorCamera(feed) {
       setStatusError(true);
       setConnectionState('DISCONNECTED');
       if (!engineOfflineRef.current) {
-        console.info(`Gesture Engine is not reachable at ${AI_BASE}. Is it running? Checking again every ${ENGINE_OFFLINE_RETRY_MS / 1000} seconds.`);
+        console.info(`Gesture Engine is not reachable from this device. Is it running? Checking again every ${ENGINE_OFFLINE_RETRY_MS / 1000} seconds.`);
       }
       engineOfflineRef.current = true;
       nextOfflineTryRef.current = Date.now() + ENGINE_OFFLINE_RETRY_MS;
-    } finally {
-      clearTimeout(timeout);
     }
   }, 3000), [reloadFeed]);
 
@@ -195,7 +255,7 @@ export function useMonitorCamera(feed) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ source: nextSource }),
-      });
+      }, engineBase());
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Camera source could not be switched.');
       setSource(data.mode);
@@ -209,7 +269,7 @@ export function useMonitorCamera(feed) {
   const syncAI = async () => {
     setIsSyncing(true);
     try {
-      const response = await aiEngineFetch('/refresh_ai', { method: 'POST' });
+      const response = await aiEngineFetch('/refresh_ai', { method: 'POST' }, engineBase());
       if (response.ok) showAlert('Sync Complete', 'The AI memory now matches the database.');
       else showAlert('Sync Failed', "The camera engine couldn't finish. Try again.", 'error');
     } catch {
@@ -229,7 +289,7 @@ export function useMonitorCamera(feed) {
 
   return {
     connectionState, streamUrl, source, sources, sourceLabels, fps, isConnected, statusError, engineOnline, gestureEnabled,
-    isSyncing, alertDialog, containerRef, feedRef,
+    viaInternet, isSyncing, alertDialog, containerRef, feedRef,
     reconnect, onFeedLoad, onFeedError, changeSource, syncAI, toggleFullScreen, showAlert, closeAlert,
   };
 }

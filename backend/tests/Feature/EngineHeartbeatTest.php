@@ -107,4 +107,35 @@ class EngineHeartbeatTest extends TestCase
     {
         $this->withAiEngineToken()->postJson('/api/ai/heartbeat', ['fps' => 'fast'])->assertUnprocessable();
     }
+
+    public function test_admins_get_the_tunnel_address_and_a_signed_ticket(): void
+    {
+        Carbon::setTestNow('2026-12-11 09:00:00');
+        $this->beat(true, ['public_url' => 'https://quiet-river-blue-moon.trycloudflare.com/'])->assertOk();
+
+        $remote = $this->engineStatus()->json('remote_view');
+
+        $this->assertSame('https://quiet-river-blue-moon.trycloudflare.com', $remote['url']);
+        [$expires, $signature] = explode('.', $remote['ticket']);
+        $this->assertSame(Carbon::now()->addSeconds(AiBridgeController::REMOTE_VIEW_TICKET_SECONDS)->getTimestamp(), (int) $expires);
+        // Same signature as remote_view.py checks, with the shared engine token.
+        $this->assertSame(hash_hmac('sha256', 'remote-view:' . $expires, self::AI_ENGINE_TEST_TOKEN), $signature);
+    }
+
+    public function test_no_remote_viewing_without_an_address_or_a_running_engine(): void
+    {
+        Carbon::setTestNow('2026-12-11 09:00:00');
+        $this->beat();
+        $this->engineStatus()->assertJson(['remote_view' => null]);
+
+        $this->beat(true, ['public_url' => 'https://quiet-river-blue-moon.trycloudflare.com']);
+        Carbon::setTestNow(Carbon::parse('2026-12-11 09:00:00')->addSeconds(AiBridgeController::ENGINE_ONLINE_SECONDS + 1));
+        $this->engineStatus()->assertJson(['online' => false, 'remote_view' => null]);
+    }
+
+    public function test_only_a_secure_tunnel_address_is_accepted(): void
+    {
+        $this->beat(true, ['public_url' => 'http://quiet-river-blue-moon.trycloudflare.com'])->assertUnprocessable();
+        $this->beat(true, ['public_url' => 'javascript:alert(1)'])->assertUnprocessable();
+    }
 }
