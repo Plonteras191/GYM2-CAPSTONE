@@ -82,17 +82,15 @@
         },
         "body_part": {
           "type": "string",
-          "description": "Body part targeted.",
+          "description": "Body part targeted. Arms include the forearms, legs the calves.",
           "enum": [
+            "arms",
             "back",
             "cardio",
             "chest",
-            "lower arms",
-            "lower legs",
+            "legs",
             "neck",
             "shoulders",
-            "upper arms",
-            "upper legs",
             "waist"
           ]
         },

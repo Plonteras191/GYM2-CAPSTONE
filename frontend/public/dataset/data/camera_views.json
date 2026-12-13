@@ -1,10 +1,32 @@
 {
   "not_counted": {
+    "DUMBBELL ROMANIAN DEADLIFT": [
+      "FRONT"
+    ],
     "DUMBBELL KICKBACK": [
       "FRONT"
     ],
     "DUMBBELL LUNGE": [
       "FRONT"
+    ],
+    "DUMBBELL SINGLE LEG DEADLIFT": [
+      "FRONT"
+    ],
+    "DUMBBELL SHRUG": [
+      "FRONT",
+      "LEFT",
+      "RIGHT"
+    ],
+    "DUMBBELL CONCENTRATION CURL": [
+      "FRONT"
+    ],
+    "DUMBBELL STEP UP": [
+      "FRONT"
+    ],
+    "DUMBBELL STANDING CALF RAISE": [
+      "FRONT",
+      "LEFT",
+      "RIGHT"
     ]
   }
 }

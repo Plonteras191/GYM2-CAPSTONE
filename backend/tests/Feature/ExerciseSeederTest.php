@@ -20,16 +20,40 @@ class ExerciseSeederTest extends TestCase
         $this->seed(ExerciseSeeder::class); // running it again changes nothing
 
         $this->assertEqualsCanonicalizing([
+            // The first 11 the camera checked.
             'INCLINE DUMBBELL PRESS', 'FLAT BENCH DUMBBELL PRESS', 'DUMBBELL PULLOVER', 'DUMBBELL ROW',
             'DUMBBELL ROMANIAN DEADLIFT', 'STANDING OVERHEAD PRESS', 'DUMBBELL KICKBACK',
             'DUMBBELL HAMMER CURL', 'GOBLET SQUAT', 'DUMBBELL LUNGE', 'DUMBBELL LATERAL RAISE',
+            // Added so each body part has 5. The coach checks these until the camera learns them
+            // (the Front Raise is camera-checked since 2026-12-12). On 2026-12-13 the palm rotational
+            // row left (it looks the same as the dumbbell row to the camera) and the one arm row became
+            // the single leg deadlift (standing, no pull).
+            'DUMBBELL FLY', 'DUMBBELL INCLINE FLY', 'DUMBBELL SINGLE LEG DEADLIFT', 'DUMBBELL DEADLIFT',
+            'DUMBBELL SHRUG', 'DUMBBELL REAR LATERAL RAISE',
+            'DUMBBELL FRONT RAISE', 'DUMBBELL UPRIGHT ROW', 'DUMBBELL ARNOLD PRESS',
+            'DUMBBELL CONCENTRATION CURL', 'DUMBBELL BICEPS CURL', 'DUMBBELL STANDING TRICEPS EXTENSION',
+            'DUMBBELL STEP UP', 'DUMBBELL STANDING CALF RAISE',
         ], Exercise::pluck('label')->all());
+
+        // The five body parts the Training Plan uses, 5 exercises each.
+        $this->assertEqualsCanonicalizing(
+            ['chest', 'back', 'shoulders', 'arms', 'legs'],
+            Exercise::distinct()->pluck('body_part')->all()
+        );
+        foreach (['chest', 'back', 'shoulders', 'arms', 'legs'] as $bodyPart) {
+            $this->assertSame(5, Exercise::where('body_part', $bodyPart)->count(), $bodyPart);
+        }
+
+        // Each camera class has its exercise; the others have none (a coach verifies them).
+        $this->assertEqualsCanonicalizing(
+            WorkoutController::GESTURE_CLASSES,
+            Exercise::whereNotNull('gesture_class')->pluck('gesture_class')->all()
+        );
 
         foreach (Exercise::all() as $exercise) {
             // Workout logs save the upper-case name, so it must equal the label.
             $this->assertSame(strtoupper($exercise->name), $exercise->label);
             $this->assertFileExists(base_path('../frontend/public' . $exercise->gif_path));
-            $this->assertContains($exercise->gesture_class, WorkoutController::GESTURE_CLASSES);
         }
     }
 

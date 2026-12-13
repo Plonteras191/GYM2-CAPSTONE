@@ -23,7 +23,11 @@ class WorkoutController extends Controller
 {
     public const ASSIGNED_PREFIX = 'ASSIGNED: ';
 
-    /** The 11 Training Plan exercises, as the Gesture Engine labels them. */
+    /**
+     * The Training Plan exercises the camera checks, as the Gesture Engine
+     * labels them (pose_features.WORKOUT_CLASSES). The library's other
+     * exercises have no class: a coach verifies them.
+     */
     public const GESTURE_CLASSES = [
         'INCLINE DUMBBELL PRESS',
         'FLAT BENCH DUMBBELL PRESS',
@@ -36,6 +40,7 @@ class WorkoutController extends Controller
         'GOBLET SQUAT',
         'DUMBBELL LUNGE',
         'DUMBBELL LATERAL RAISE',
+        'DUMBBELL FRONT RAISE',
     ];
 
     private static function gestureClassRule(): string
