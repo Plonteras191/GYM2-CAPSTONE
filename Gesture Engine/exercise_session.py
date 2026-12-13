@@ -81,16 +81,28 @@ class RepSession:
     own confirmation, so a stray reading neither counts repetitions nor
     blocks the exercise the member is really doing. Counts are kept per
     exercise, so the member may switch back and continue.
+
+    Rest (rest_seconds, see RepCounter): after every finished set, of any
+    exercise, the member rests before the next repetition counts, so the
+    member cannot go straight on to the next set or the next exercise either.
+    rest_until carries a rest that started before this session (the member
+    was out of view for a moment).
     """
 
-    def __init__(self):
+    def __init__(self, rest_seconds=0.0, rest_until=None):
         self.entries = {}
         self.confirmed = None  # the exercise being counted
         self.current = None    # the exercise last read (confirmed or not)
         self.current_since = None
+        self.rest_seconds = rest_seconds
+        self.rest_until = rest_until
+
+    def rest_left(self, now):
+        """Seconds of rest still needed before any repetition counts (0 = none)."""
+        return 0.0 if self.rest_until is None else max(0.0, self.rest_until - now)
 
     def step(self, exercise, is_confirmed, history, total, saved=0, resume=False,
-             aspect=1.0, lead_in=0.0, longest_replay=0.0, not_before=None):
+             aspect=1.0, lead_in=0.0, longest_replay=0.0, not_before=None, reps_per_set=None):
         """One frame in which `exercise` was read; returns its entry.
 
         history: (time, points), oldest first, ending with this frame.
@@ -99,13 +111,15 @@ class RepSession:
         When an exercise becomes confirmed, the repetitions done since it was
         first read (and up to lead_in seconds before) are counted too, never
         from frames already counted (up to not_before).
+        reps_per_set: repetitions of one set (a rest follows each set).
         """
         now = history[-1][0]
         if exercise != self.current:
             self.current, self.current_since = exercise, now
         entry = self.entries.get(exercise)
         if entry is None:
-            counter = RepCounter(exercise, start=saved)
+            counter = RepCounter(exercise, start=saved, reps_per_set=reps_per_set,
+                                 rest_seconds=self.rest_seconds)
             entry = self.entries[exercise] = {
                 'counter': counter,
                 'fed_until': not_before,
@@ -117,6 +131,11 @@ class RepSession:
         if is_confirmed or (resume and self.confirmed is None):
             self.confirmed = exercise
         if self.confirmed == exercise and not entry['done']:
+            counter = entry['counter']
+            # A rest started on another exercise (or before this session)
+            # holds for this one too.
+            if self.rest_until is not None and (counter.rest_until is None or counter.rest_until < self.rest_until):
+                counter.rest_until = self.rest_until
             # Already confirmed: only catch up on a short gap in the reading,
             # not on whatever the member did during a rest.
             since = now - lead_in if was_confirmed else max(
@@ -126,6 +145,8 @@ class RepSession:
                     continue
                 if entry['fed_until'] is not None and when <= entry['fed_until']:
                     continue
-                entry['counter'].update(points, when, aspect=aspect)
+                counter.update(points, when, aspect=aspect)
                 entry['fed_until'] = when
+            if counter.rest_until is not None and (self.rest_until is None or counter.rest_until > self.rest_until):
+                self.rest_until = counter.rest_until
         return entry

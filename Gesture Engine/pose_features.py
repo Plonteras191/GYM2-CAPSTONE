@@ -18,28 +18,103 @@ import numpy as np
 
 # MediaPipe pose landmark indices.
 NOSE = 0
+L_EAR, R_EAR = 7, 8
 L_SHOULDER, R_SHOULDER = 11, 12
 L_ELBOW, R_ELBOW = 13, 14
 L_WRIST, R_WRIST = 15, 16
 L_HIP, R_HIP = 23, 24
 L_KNEE, R_KNEE = 25, 26
 L_ANKLE, R_ANKLE = 27, 28
+L_FOOT_INDEX, R_FOOT_INDEX = 31, 32
 
-# The camera classes: the gym's 11 Training Plan exercises. Same labels as
-# frontend/public/dataset/data/exercises.json and
+# The camera classes: the Training Plan exercises the camera checks. They
+# are the gesture_class values in frontend/public/dataset/data/exercises.json
+# (its other exercises have none: the coach checks them) and
 # WorkoutController::GESTURE_CLASSES in the backend.
 WORKOUT_CLASSES = (
     'INCLINE DUMBBELL PRESS', 'FLAT BENCH DUMBBELL PRESS', 'DUMBBELL PULLOVER',
     'DUMBBELL ROW', 'DUMBBELL ROMANIAN DEADLIFT', 'STANDING OVERHEAD PRESS',
     'DUMBBELL KICKBACK', 'DUMBBELL HAMMER CURL', 'GOBLET SQUAT',
     'DUMBBELL LUNGE', 'DUMBBELL LATERAL RAISE',
+    # Switched on 2026-12-12 after 3 people (and the Lateral Raise re-recorded).
+    'DUMBBELL FRONT RAISE',
+)
+# The library's other exercises (their labels in exercises.json, which have no
+# gesture_class yet). They can be recorded (scripts/collect_data.py) and
+# trained (scripts/train_model.py), but the camera does not check them, so a
+# half-learned exercise never marks a member's task done; the coach presses
+# Verify. When one is recorded well enough, let the camera check it: move it
+# to WORKOUT_CLASSES, set its gesture_class in both exercises.json files
+# (frontend/public/dataset/data and backend/database/data) and add it to
+# WorkoutController::GESTURE_CLASSES.
+# With WORKOUT_CLASSES: 5 per body part. On 2026-12-13 the Palm Rotational Row
+# left (it looks the same as the Dumbbell Row to the camera: only the palms
+# turn) and the One Arm Row became the Single Leg Deadlift (standing, no
+# pull, one leg lifts straight back).
+NEW_CLASSES = (
+    'DUMBBELL FLY', 'DUMBBELL INCLINE FLY', 'DUMBBELL SINGLE LEG DEADLIFT',
+    'DUMBBELL DEADLIFT', 'DUMBBELL SHRUG', 'DUMBBELL REAR LATERAL RAISE',
+    'DUMBBELL UPRIGHT ROW',
+    'DUMBBELL ARNOLD PRESS', 'DUMBBELL CONCENTRATION CURL', 'DUMBBELL BICEPS CURL',
+    'DUMBBELL STANDING TRICEPS EXTENSION', 'DUMBBELL STEP UP',
+    'DUMBBELL STANDING CALF RAISE',
+)
+# Every exercise that can be recorded and trained.
+RECORDED_CLASSES = WORKOUT_CLASSES + NEW_CLASSES
+# Exercises that differ only in what body points cannot show: the grip. When
+# a member has both today, the camera leaves them to the coach (COACH VERIFY)
+# instead of guessing which one it saw.
+LOOK_ALIKE_PAIRS = (
+    ('DUMBBELL HAMMER CURL', 'DUMBBELL BICEPS CURL'),  # palms in vs palms up
 )
 # Sides a person is recorded from: the side of the body the camera sees.
 VIEWS = ('FRONT', 'LEFT', 'RIGHT')
 # Recorded "not exercising" frames (standing, walking, resting). Never
-# assigned, so the model can answer "none of the tasks".
+# assigned, so the model can answer "none of the tasks". Always last.
 IDLE_LABEL = 'IDLE'
-TRAINING_LABELS = WORKOUT_CLASSES + (IDLE_LABEL,)
+TRAINING_LABELS = RECORDED_CLASSES + (IDLE_LABEL,)
+
+
+def _class_key(label):
+    """Letters and digits only, upper case: 'Dumbbell Row' -> 'DUMBBELLROW'."""
+    return ''.join(character for character in str(label).upper() if character.isalnum())
+
+
+def camera_classes_by_key(model_classes):
+    """{_class_key: label} of the model's classes the camera checks.
+
+    The live engine matches a member's task to these. Exercises the model
+    learned that are not in WORKOUT_CLASSES yet (NEW_CLASSES) are left out, so
+    their tasks stay with the coach.
+    """
+    checked = set(WORKOUT_CLASSES)
+    labels = (str(label).upper() for label in (model_classes if model_classes is not None else []))
+    return {_class_key(label): label for label in labels if label in checked}
+
+
+def not_checked_classes(model_classes):
+    """The model's exercise classes the camera does not check yet (not IDLE).
+
+    The live engine leaves them out of its answer, the way it leaves out
+    exercises the body cannot be doing: while one of them is still learning,
+    it cannot make the camera unsure about the ones it checks. When the model is
+    mostly sure the member is doing one of them, nothing is verified.
+    """
+    labels = {str(label).upper() for label in (model_classes if model_classes is not None else [])}
+    return labels - set(WORKOUT_CLASSES) - {IDLE_LABEL}
+
+
+def look_alike_conflicts(planned):
+    """The exercises in `planned` (task names, any spelling) whose look-alike
+    in LOOK_ALIKE_PAIRS is planned too: the camera cannot tell which of the
+    two a member is doing, so the coach verifies both."""
+    keys = {_class_key(label) for label in planned}
+    return {
+        label
+        for pair in LOOK_ALIKE_PAIRS
+        if all(_class_key(item) in keys for item in pair)
+        for label in pair
+    }
 
 # Torso length (mid-shoulder to mid-hip, normalized image units) the rows
 # recorded by scripts/collect_data.py are rescaled to.
@@ -64,6 +139,22 @@ REQUIRED_JOINTS = {
     'GOBLET SQUAT': _LEGS,
     'DUMBBELL LUNGE': _LEGS,
     'DUMBBELL LATERAL RAISE': _ARMS + _HIPS,
+    # NEW_CLASSES
+    'DUMBBELL FLY': _ARMS + _HIPS,
+    'DUMBBELL INCLINE FLY': _ARMS + _HIPS,
+    # The arms its repetitions are measured with, and the legs (one lifts).
+    'DUMBBELL SINGLE LEG DEADLIFT': _ARMS + _LEGS,
+    'DUMBBELL DEADLIFT': [(L_SHOULDER, R_SHOULDER)] + _LEGS,
+    'DUMBBELL SHRUG': _ARMS + _HIPS,
+    'DUMBBELL REAR LATERAL RAISE': _ARMS + _HIPS,
+    'DUMBBELL FRONT RAISE': _ARMS + _HIPS,
+    'DUMBBELL UPRIGHT ROW': _ARMS + _HIPS,
+    'DUMBBELL ARNOLD PRESS': _ARMS + _HIPS,
+    'DUMBBELL CONCENTRATION CURL': _ARMS,
+    'DUMBBELL BICEPS CURL': _ARMS,
+    'DUMBBELL STANDING TRICEPS EXTENSION': _ARMS,
+    'DUMBBELL STEP UP': _LEGS,
+    'DUMBBELL STANDING CALF RAISE': _LEGS,
 }
 
 
@@ -226,6 +317,10 @@ def measured_angle(points, triples, aspect=1.0):
 UPRIGHT_EXERCISES = {
     'STANDING OVERHEAD PRESS', 'DUMBBELL HAMMER CURL', 'GOBLET SQUAT',
     'DUMBBELL LUNGE', 'DUMBBELL LATERAL RAISE',
+    # NEW_CLASSES done standing up straight (seated ones have no rule).
+    'DUMBBELL SHRUG', 'DUMBBELL FRONT RAISE', 'DUMBBELL UPRIGHT ROW',
+    'DUMBBELL BICEPS CURL', 'DUMBBELL STANDING TRICEPS EXTENSION',
+    'DUMBBELL STEP UP', 'DUMBBELL STANDING CALF RAISE',
 }
 # Torso tilt from vertical, in degrees: 0 = standing straight, 90 = flat.
 UPRIGHT_MAX_TILT = 50.0     # squats lean forward a little

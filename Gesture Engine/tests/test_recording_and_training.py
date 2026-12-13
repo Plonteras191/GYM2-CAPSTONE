@@ -84,7 +84,9 @@ class AccuracyHistoryTests(unittest.TestCase):
         self.assertEqual(row['goblet squat_%'], 50.0)
         self.assertEqual(row['idle_%'], 100.0)
         self.assertIsNone(row['dumbbell row_%'])  # not recorded yet
-        self.assertEqual(sum(key.endswith('_%') for key in row) - 1, len(collect_data.TRAINING_LABELS))
+        self.assertEqual(list(row)[:4], ['date_time', 'total_%', 'camera_%', 'verified'])
+        per_label = [key for key in row if key.endswith('_%') and key not in ('total_%', 'camera_%')]
+        self.assertEqual(len(per_label), len(collect_data.TRAINING_LABELS))
 
     def test_rows_are_added_not_overwritten(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -94,6 +96,21 @@ class AccuracyHistoryTests(unittest.TestCase):
             history = pd.read_csv(path)
         self.assertEqual(list(history['date_time']), ['2026-12-02 17:30', '2026-12-02 18:00'])
         self.assertEqual(list(history.columns[:2]), ['date_time', 'total_%'])
+
+    def test_a_file_from_before_new_exercises_is_written_again_with_every_column(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'history.csv')
+            with open(path, 'w', newline='', encoding='utf-8') as old:
+                old.write('date_time,total_%,workouts_recorded,people,frames,goblet squat_%,idle_%\n'
+                          '2026-12-02 17:26,50.2,1,3,3183,40.5,52.5\n')
+            train_model.append_history(path, self.data, self.table, pd.Timestamp('2026-12-13 09:00'))
+            history = pd.read_csv(path)
+        row = train_model.history_row(self.data, self.table)
+        self.assertEqual(list(history.columns), list(row))  # idle_% still last
+        self.assertEqual(list(history['date_time']), ['2026-12-02 17:26', '2026-12-13 09:00'])
+        self.assertEqual(list(history['goblet squat_%']), [40.5, 50.0])
+        self.assertEqual(list(history['idle_%']), [52.5, 100.0])
+        self.assertTrue(history['dumbbell biceps curl_%'].isna().all())
 
 
 class SessionPlanTests(unittest.TestCase):
@@ -113,6 +130,14 @@ class SessionPlanTests(unittest.TestCase):
         plan = collect_data.session_plan(['ALL'], 'rodel', recorded=self.done())
         self.assertEqual([label for label, _ in plan], list(collect_data.TRAINING_LABELS))
         self.assertEqual(plan[-1][0], 'IDLE')
+
+    def test_new_means_the_exercises_the_camera_does_not_check_yet(self):
+        plan = collect_data.session_plan(['NEW'], 'rodel', recorded=self.done())
+        self.assertEqual([label for label, _ in plan], list(collect_data.NEW_CLASSES))
+        self.assertIn('DUMBBELL BICEPS CURL', collect_data.NEW_CLASSES)
+        self.assertNotIn('IDLE', collect_data.NEW_CLASSES)
+        plan = collect_data.session_plan(['dumbbell biceps curl'], 'rodel', recorded=self.done())
+        self.assertEqual(plan, [('DUMBBELL BICEPS CURL', ['FRONT', 'LEFT', 'RIGHT'])])
 
     def test_finished_views_are_skipped_so_a_stopped_session_continues(self):
         done = self.done(('DUMBBELL LATERAL RAISE', 'FRONT'), ('DUMBBELL LATERAL RAISE', 'LEFT'),
@@ -145,15 +170,66 @@ class AccuracyTests(unittest.TestCase):
         guess = pd.Series(['GOBLET SQUAT', 'IDLE', 'GOBLET SQUAT', None, 'IDLE', 'IDLE'], dtype=object)
         table = train_model.accuracy_table(data, guess).set_index('exercise')
         self.assertEqual(table.loc['GOBLET SQUAT', 'front_%'], 50.0)
-        self.assertEqual(table.loc['GOBLET SQUAT', 'left_%'], 100.0)
-        self.assertTrue(pd.isna(table.loc['GOBLET SQUAT', 'right_%']))  # nobody else recorded it
+        # Only ana recorded the left side and only ben the right: no % of their own ...
+        self.assertTrue(pd.isna(table.loc['GOBLET SQUAT', 'left_%']))
+        self.assertTrue(pd.isna(table.loc['GOBLET SQUAT', 'right_%']))
+        self.assertIn('left, right: 1 person recorded this side', table.loc['GOBLET SQUAT', 'note'])
+        # ... but their frames still count in the totals.
         self.assertEqual(table.loc['GOBLET SQUAT', 'all_views_%'], 66.7)
         self.assertEqual(table.loc['OVERALL', 'all_views_%'], 80.0)
+        self.assertEqual(table.loc['OVERALL', 'left_%'], 100.0)
         self.assertEqual(table.loc['OVERALL', 'frames_tested'], 5)
         # Column H: the total for the whole model, on the OVERALL row only.
         self.assertEqual(list(table.reset_index().columns).index('total_accuracy'), 7)
         self.assertEqual(table.loc['OVERALL', 'total_accuracy'], '80.0%')
         self.assertEqual(table.loc['GOBLET SQUAT', 'total_accuracy'], '')
+        self.assertEqual(table.loc['IDLE', 'note'], '')
+        # Every exercise counted once, IDLE too.
+        self.assertEqual(table.loc['AVERAGE PER EXERCISE', 'front_%'], 75.0)
+        self.assertEqual(table.loc['AVERAGE PER EXERCISE', 'all_views_%'], round((66.7 + 100.0) / 2, 1))
+        self.assertEqual(table.loc['AVERAGE PER EXERCISE', 'total_accuracy'], '')
+
+    def test_the_camera_way_who_checks_and_verified(self):
+        data = pd.DataFrame({
+            'class_label': ['GOBLET SQUAT'] * 2 + ['DUMBBELL SHRUG'] * 2 + ['IDLE'] * 2,
+            'view': ['FRONT'] * 6,
+            'person': ['ana', 'ben'] * 3,
+        })
+        guess = pd.Series(['DUMBBELL SHRUG', 'GOBLET SQUAT', 'DUMBBELL SHRUG', 'GOBLET SQUAT', 'IDLE', 'IDLE'],
+                          dtype=object)
+        # The camera does not check the Shrug, so at the gym it is never the answer.
+        camera_guess = pd.Series(['GOBLET SQUAT', 'GOBLET SQUAT', None, None, 'IDLE', 'IDLE'], dtype=object)
+        verified = [('GOBLET SQUAT', 'ana', 'FRONT', True), ('GOBLET SQUAT', 'ben', 'FRONT', False)]
+        table = train_model.accuracy_table(data, guess, camera_guess, verified).set_index('exercise')
+        self.assertEqual(table.loc['GOBLET SQUAT', 'all_views_%'], 50.0)
+        self.assertEqual(table.loc['GOBLET SQUAT', 'camera_%'], 100.0)
+        self.assertEqual(table.loc['GOBLET SQUAT', 'verified'], '1 of 2')
+        self.assertEqual(table.loc['GOBLET SQUAT', 'checked_by'], 'camera')
+        self.assertEqual(table.loc['DUMBBELL SHRUG', 'checked_by'], 'coach')
+        self.assertTrue(pd.isna(table.loc['DUMBBELL SHRUG', 'camera_%']))
+        self.assertEqual(table.loc['DUMBBELL SHRUG', 'verified'], '')
+        self.assertEqual(table.loc['IDLE', 'checked_by'], 'camera')
+        self.assertEqual(table.loc['OVERALL', 'all_views_%'], 66.7)
+        self.assertEqual(table.loc['OVERALL', 'camera_%'], 100.0)
+        self.assertEqual(table.loc['OVERALL', 'verified'], '1 of 2')
+        self.assertEqual(table.loc['AVERAGE PER EXERCISE', 'all_views_%'], round(200 / 3, 1))
+        self.assertEqual(table.loc['AVERAGE PER EXERCISE', 'camera_%'], 100.0)
+        row = train_model.history_row(data, table.reset_index())
+        self.assertEqual((row['total_%'], row['camera_%'], row['verified']), (66.7, 100.0, '1 of 2'))
+
+    def test_a_new_exercise_only_one_person_recorded_is_not_trained_yet(self):
+        data = pd.DataFrame({
+            'class_label': ['DUMBBELL STANDING TRICEPS EXTENSION'] * 2 + ['DUMBBELL SHRUG'] * 2 + ['GOBLET SQUAT'],
+            'view': ['FRONT'] * 5,
+            'person': ['ana', 'ana', 'ana', 'ben', 'ana'],
+        })
+        # The camera's own exercises are always trained, however few people.
+        self.assertEqual(train_model.untrained_labels(data), {'DUMBBELL STANDING TRICEPS EXTENSION': 1})
+        guess = pd.Series([None, None, 'DUMBBELL SHRUG', 'DUMBBELL SHRUG', None], dtype=object)
+        table = train_model.accuracy_table(data, guess).set_index('exercise')
+        self.assertEqual(table.loc['DUMBBELL STANDING TRICEPS EXTENSION', 'frames_tested'], 0)
+        self.assertEqual(table.loc['DUMBBELL STANDING TRICEPS EXTENSION', 'note'],
+                         'not trained yet: 1 person recorded it, needs 2')
 
     def test_missing_views_are_reported(self):
         rows = [('GOBLET SQUAT', 'FRONT', person) for person in ('ana', 'ben') for _ in range(150)]
@@ -162,6 +238,74 @@ class AccuracyTests(unittest.TestCase):
             problems = train_model.report_counts(data)
         self.assertFalse(any(problem.startswith('GOBLET SQUAT FRONT') for problem in problems))
         self.assertTrue(any(problem.startswith('GOBLET SQUAT LEFT') for problem in problems))
+
+    def test_new_exercises_nobody_recorded_yet_are_not_problems(self):
+        rows = [('DUMBBELL BICEPS CURL', 'FRONT', person) for person in ('ana', 'ben') for _ in range(250)]
+        data = pd.DataFrame(rows, columns=['class_label', 'view', 'person'])
+        with mock.patch('builtins.print') as printed:
+            problems = train_model.report_counts(data)
+        self.assertTrue(any(problem.startswith('DUMBBELL BICEPS CURL LEFT') for problem in problems))
+        self.assertFalse(any(problem.startswith('DUMBBELL FLY') for problem in problems))
+        # The camera's 11 still need their recordings.
+        self.assertTrue(any(problem.startswith('GOBLET SQUAT FRONT') for problem in problems))
+        output = ' '.join(str(call.args[0]) for call in printed.call_args_list if call.args)
+        self.assertIn('Not recorded yet', output)
+        self.assertIn('DUMBBELL FLY', output)
+
+
+def body_fits(expected, history, aspect=1.0):
+    """possible_exercises stand-in: the body could be doing every task."""
+    return set(expected)
+
+
+class VerifiedReplayTests(unittest.TestCase):
+    """replay_recording: would the gym mark a recording done (gesture_engine.py's rules)?"""
+    CLASSES = ['DUMBBELL SHRUG', 'GOBLET SQUAT', 'IDLE']
+
+    def replay(self, shares, fits=body_fits):
+        probabilities = np.array([shares] * 30)  # 3 s at 10 frames a second: 10 readings
+        points = np.zeros((30, 33, 4), dtype=np.float32)
+        with mock.patch.object(train_model, 'possible_exercises', side_effect=fits):
+            return train_model.replay_recording('GOBLET SQUAT', points, probabilities, self.CLASSES)
+
+    def test_done_once_five_readings_are_sure(self):
+        self.assertTrue(self.replay([0.0, 0.8, 0.2]))
+
+    def test_not_done_when_the_model_is_unsure(self):
+        self.assertFalse(self.replay([0.0, 0.6, 0.4]))
+
+    def test_the_coachs_exercises_compete_too(self):
+        # The stricter rule (2026-12-13): the model leans to the coach's
+        # Shrug, so the Goblet Squat is not marked done (until then the Shrug
+        # was taken out and 0.4 of the 0.5 left made it done).
+        self.assertFalse(self.replay([0.5, 0.4, 0.1]))
+        self.assertTrue(self.replay([0.1, 0.8, 0.1]))
+
+    def test_not_done_while_the_body_cannot_be_doing_the_task(self):
+        self.assertFalse(self.replay([0.0, 0.9, 0.1], fits=lambda expected, history, aspect=1.0: set()))
+
+
+class UnseenPeopleTests(unittest.TestCase):
+    def test_every_label_the_camera_way_and_verified(self):
+        rows = []
+        # The Shrug's wrists far from the Goblet Squat's: since the stricter
+        # rule (2026-12-13) the coach's Shrug competes with it.
+        for person in ('ana', 'ben'):
+            for label, wrists in (('GOBLET SQUAT', 0.32), ('DUMBBELL SHRUG', 0.15), ('IDLE', 0.5)):
+                points = standing(0.1, 0.0)
+                points[15:17, 1] = wrists
+                for _ in range(20):
+                    rows.append(dict(zip(train_model.FEATURES, points.flatten()),
+                                     class_label=label, person=person, view='FRONT', aspect=1.0))
+        data = pd.DataFrame(rows)
+        with mock.patch.object(train_model, 'possible_exercises', side_effect=body_fits):
+            guess, camera_guess, verified = train_model.predict_unseen(data)
+        self.assertTrue((guess == data['class_label']).all())
+        checked = data['class_label'] != 'DUMBBELL SHRUG'
+        self.assertTrue((camera_guess[checked] == data.loc[checked, 'class_label']).all())
+        self.assertTrue(camera_guess[~checked].isna().all())  # the camera does not check the Shrug yet
+        self.assertEqual(sorted(verified), [('GOBLET SQUAT', 'ana', 'FRONT', True),
+                                            ('GOBLET SQUAT', 'ben', 'FRONT', True)])
 
 
 class RepLimitTests(unittest.TestCase):
@@ -186,6 +330,15 @@ class RepLimitTests(unittest.TestCase):
         self.assertIsNone(limits['FRONT'])
         self.assertNotIn('RIGHT', limits)
         self.assertEqual(train_model.views_not_counted({'GOBLET SQUAT': limits}), {'GOBLET SQUAT': ['FRONT']})
+
+    def test_new_exercises_get_their_limits_too(self):
+        rows = self.recording(80, 170, 'LEFT')
+        for row in rows:
+            row['class_label'] = 'DUMBBELL STEP UP'  # also counted at the knee
+        limits = train_model.measure_rep_limits(pd.DataFrame(rows))
+        self.assertEqual(list(limits), ['DUMBBELL STEP UP'])
+        flexed, extended = limits['DUMBBELL STEP UP']['LEFT']
+        self.assertTrue(80 < flexed < 115 and 135 < extended < 170)
 
 
 if __name__ == '__main__':

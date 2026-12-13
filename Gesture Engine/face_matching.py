@@ -122,15 +122,20 @@ def views_agree(distances, member_ids, member_id, threshold, min_views=2, min_en
     return sum(d < threshold for d in member_distances) >= min_views
 
 
-def still_matches(distances, member_ids, member_id, keep_threshold, strict_threshold):
+def still_matches(distances, member_ids, member_id, keep_threshold, strict_threshold, min_views=1):
     """True if a face already confirmed as member_id still looks like them.
 
     Hysteresis: keeping a name is easier than getting one. A confirmed face
     keeps its member while that member is the closest one and within
-    keep_threshold (looser than the match threshold, one enrolled view is
-    enough), so turning the head to the side does not drop the name.
+    keep_threshold (looser than the match threshold), so turning the head to
+    the side does not drop the name.
     It does not keep the name if any OTHER member matches within the strict
     threshold, so a real different member still takes over.
+
+    min_views of the member's enrolled views must be within keep_threshold
+    (see views_agree). Tested 2026-12-13 with photos of people who are not
+    enrolled: with one view they kept a member's name in 3 of 16 samples,
+    with two in 1 of 16; members kept their own name in 12 of 12 either way.
     """
     own = [float(d) for m, d in zip(member_ids, distances) if m == member_id]
     others = [float(d) for m, d in zip(member_ids, distances) if m != member_id]
@@ -139,7 +144,7 @@ def still_matches(distances, member_ids, member_id, keep_threshold, strict_thres
     best_own = min(own)
     if others and (min(others) < strict_threshold or min(others) <= best_own):
         return False
-    return best_own < keep_threshold
+    return best_own < keep_threshold and views_agree(distances, member_ids, member_id, keep_threshold, min_views)
 
 
 class IdentityVote:

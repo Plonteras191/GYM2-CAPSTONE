@@ -163,5 +163,33 @@ class RepSessionTests(unittest.TestCase):
         self.assertEqual(entry['counter'].count, 3)
 
 
+class RestTests(unittest.TestCase):
+    """After a finished set the member rests before any exercise counts (SET_REST_SECONDS)."""
+
+    def test_no_going_straight_on_to_the_next_exercise(self):
+        session = RepSession(rest_seconds=5.0)
+        curl = run(session, curls(4.5), CURL, total=2, reps_per_set=2)
+        self.assertEqual(curl['counter'].count, 2)
+        # Lunges straight after the curls: not counted, the rest starts over.
+        lunge = run(session, lunges(4, 4.5), LUNGE)
+        self.assertEqual(lunge['counter'].count, 0)
+        self.assertGreater(lunge['counter'].not_counted, 0)
+        # After resting, the lunges count.
+        run(session, lunges(8, 14.0), LUNGE)
+        self.assertGreaterEqual(lunge['counter'].count, 3)
+
+    def test_a_rest_started_before_the_session_still_holds(self):
+        # The member stepped out of view right after a set: a new session
+        # (new tracked body) still waits for the rest.
+        lunge = run(RepSession(5.0, rest_until=10.0), lunges(4, 6.0), LUNGE)
+        self.assertEqual(lunge['counter'].count, 0)
+
+    def test_no_rest_rule_without_rest_seconds(self):
+        session = RepSession()
+        run(session, curls(4.5), CURL, total=2, reps_per_set=2)
+        self.assertGreaterEqual(run(session, lunges(4, 4.5), LUNGE)['counter'].count, 1)
+        self.assertEqual(session.rest_left(9.0), 0.0)
+
+
 if __name__ == '__main__':
     unittest.main()

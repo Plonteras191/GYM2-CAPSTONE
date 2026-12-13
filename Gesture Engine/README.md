@@ -59,8 +59,15 @@ python gesture_engine.py
 ```
 
 ### 2. Record real people for the workout model
-The model learns the 11 Training Plan exercises (`WORKOUT_CLASSES` in
-`pose_features.py`) plus IDLE (standing, walking, resting). Every label is
+The model learns the 26 Training Plan exercises plus IDLE (standing, walking,
+resting). The camera checks some of them (`WORKOUT_CLASSES` in
+`pose_features.py`). The others (`NEW_CLASSES`) can be recorded and trained,
+but the coach keeps verifying them until they are moved into
+`WORKOUT_CLASSES` (and given their `gesture_class` in both `exercises.json`
+files and in `WorkoutController::GESTURE_CLASSES`). Once trained, the camera
+names them on the Gesture Monitor ("COACH VERIFY: ...") and they compete in
+every answer (the stricter rule, 2026-12-13), so the camera never takes one
+of them for an exercise it checks. Every label is
 recorded from three sides (FRONT, LEFT, RIGHT: the side of the body the camera
 sees) by at least 2 different people, from where the gym camera really is,
 about 300 frames (~30 s) per side:
@@ -69,6 +76,7 @@ python scripts/collect_data.py "GOBLET SQUAT" --person john              # all t
 python scripts/collect_data.py "GOBLET SQUAT" --person john --view left  # one side
 python scripts/collect_data.py "GOBLET SQUAT" --person john --view left --redo
 python scripts/collect_data.py IDLE --person ana --camera webcam
+python scripts/collect_data.py NEW --person john   # the new exercises the camera does not check yet
 ```
 Frames are processed exactly like the live engine, and only frames where the
 needed joints are visible and the body shows the asked side (read from the
@@ -82,8 +90,18 @@ python scripts/train_model.py
 It prints the frames and people per label and side, then the accuracy in %
 per exercise for FRONT, LEFT, RIGHT and all views, on each person after
 training on everyone else (an honest score for someone the model has never
-seen). The table and confusion matrix are saved in `reports/`. It also
-measures the joint angles of each side (`models/rep_limits.json`) for the
+seen). The table and confusion matrix are saved in `reports/`:
+- `total_accuracy` (column H, OVERALL row): every trained label competes.
+- `camera_%`: the same, on the frames of the exercises the camera marks done
+  and IDLE only. Every trained exercise competes, as at the gym.
+- `verified`: recordings the gym would mark done, replaying the live rules
+  (5 of 7 readings at 70%; repetitions are not replayed).
+- `AVERAGE PER EXERCISE` row: every exercise counted once.
+- A side only 1 person recorded gets no % of its own (`note` says so): it
+  needs 2 people to be tested. An exercise the coach checks is trained once
+  2 people have recorded it.
+
+It also measures the joint angles of each side (`models/rep_limits.json`) for the
 repetition counter. It will not save until every label and side has at least
 200 frames from 2 people (`--allow-small` trains anyway). The model it
 replaces is kept as `models/workout_model_previous.pkl`. Restart the engine
@@ -180,9 +198,9 @@ attendance needs most of it.
 * **One member is checked at a time** (`monitoring.FocusLock`). The pose model
   looks for up to `GESTURE_MAX_PEOPLE` bodies (default 3) so it can tell which
   one is the member. Exercises are checked only for the first recognized
-  With Coach member in view (one with a plan today first, then the closest to
-  the camera). Other coach members in view get a grey "name - one person at a
-  time" tag. The turn passes on once the checked member has been out of view
+  With Coach member in view who has a plan today (one with an exercise the
+  camera marks done first, then the closest to the camera). Other such
+  members in view get a grey "name - one person at a time" tag. The turn passes on once the checked member has been out of view
   for `GESTURE_FOCUS_RELEASE_SECONDS` (default 3). Repetition counts are kept
   per member, so a member who waited resumes from their count.
 * **Movement, not one still frame** (`pose_features.model_input`). The model
@@ -238,11 +256,14 @@ measured capture FPS rather than a simulated latency value.
 
 ## Face recognition rules (current)
 
-A face is named only when all of these hold: its distance to an enrolled photo is at most `FACE_MATCH_THRESHOLD` (0.50; `FACE_FAR_THRESHOLD` 0.45 for a small, far face), the best member leads the second best by `FACE_MATCH_MARGIN` (0.05), and `FACE_VOTES_REQUIRED` (3) recent checks agree. Faces smaller than `FACE_MIN_SIZE` (40 px) are not recognized. Encoding runs in `FACE_ENCODER_PROCESSES` helper processes (default 2) so the live video keeps moving. If Laravel cannot be reached, a check-in is saved to a queue file and retried. An unrecognized face is shown as Unknown, and the admin can check the member in by hand from the Attendance Monitor. Settings are in `.env` (see `.env.example`).
+A face is named only when all of these hold: its distance to an enrolled photo is at most `FACE_MATCH_THRESHOLD` (0.55; `FACE_FAR_THRESHOLD` 0.50 for a small, far face), at least 2 of the member's enrolled views match (`FACE_MIN_AGREEING_VIEWS`), the best member leads the second best by `FACE_MATCH_MARGIN` (0.08), and `FACE_VOTES_REQUIRED` (3) recent checks agree. A face already named keeps the name within the looser `FACE_KEEP_THRESHOLD` (0.62), so a turned head does not drop it. Since 2026-12-13 (a person who is not enrolled was given a member's name): keeping the name also needs 2 agreeing views, and a face found where a member's face was just lost needs the full match again before it gets the name (before, one view within 0.62 was enough for both). Tested with photos of 4 people who are not enrolled: they would have kept a member's name in 3 of 16 samples before, 1 of 16 now; members kept their own name in 12 of 12 either way. Faces smaller than `FACE_MIN_SIZE` (40 px) are not recognized. Encoding runs in `FACE_ENCODER_PROCESSES` helper processes (default 2) so the live video keeps moving. If Laravel cannot be reached, a check-in is saved to a queue file and retried. An unrecognized face is shown as Unknown, and the admin can check the member in by hand from the Attendance Monitor. Settings are in `.env` (see `.env.example`).
 
 ## Who is tracked and how repetitions are counted
 
-* **Eligibility.** The Gesture Monitor tracks only members with an active With Coach subscription. A recognized member without one gets a grey "name - no coach plan" tag. Laravel sends the eligible members with today's plans.
+* **Eligibility.** The Gesture Monitor tracks only members with an active With Coach subscription and a plan today with an exercise the camera checks or names. Since 2026-12-13 a recognized member without that (no coach membership, or no plan today) gets nothing on the Gesture Monitor: no skeleton, no box, no tag, and never the one-person turn. A body not recognized yet still shows "Identifying...". Laravel sends the eligible members with today's plans.
+* **Stricter rule (2026-12-13).** Every exercise the model has learned competes in every answer, the coach's ones too; only planned exercises the body cannot be doing right now are taken out. On the recordings: wrong exercises marked done fell from 6 to 1 of 1,831 test replays, right ones from 54 to 43 of 101.
+* **The camera names what it sees.** A coach's exercise in today's plan that the model has learned is shown as "COACH VERIFY: name (85%)"; the coach still presses Verify. An exercise done steadily that is not in today's plan is shown as "LOOKS LIKE name - NOT IN TODAY'S PLAN" (5 of 7 readings at 70%, like a match).
+* **Rest between sets.** After every finished set the member must rest `SET_REST_SECONDS` (default 5; 0 = off) without a repetition before the next one counts. A repetition done during the rest does not count and the rest starts over, so a 9th repetition of an 8-repetition set never becomes the next set's first. The rest also holds before the next exercise, and while the member steps out of view. The monitor shows "SET 1 OF 3 DONE - REST 4 s" and "REST FIRST - THAT REP DID NOT COUNT".
 * **Counted exercises.** For the exercises listed in `REP_EXERCISES` (default: all 11) the engine counts repetitions from the joint angle (elbow, shoulder, hip or knee) with smoothing and a down/up state change. The angle limits of each camera side come from the recordings (`models/rep_limits.json`); a side from which the joint hardly seems to move is recognized but not counted, and the coach is told (Training Plan and Gesture Monitor). The count is kept per member, so it continues if the pose track changes.
 * **Any order.** Every pending task of today is checked at the same time (`exercise_session.py`); the member may do them in any order or skip one. The moving joint decides which are possible (a curl bends the elbow, a lunge the knee), then the model must confirm one before it counts. Counts are kept per exercise.
 * **Progress and completion.** While counting, the engine sends `completed = false` with `counted_reps` every few seconds; Laravel keeps the highest value. When the target (sets × reps from the training plan) is reached it sends the final verification (`verified_by = ai`). Exercises that are not counted are verified when recognized, as described above.

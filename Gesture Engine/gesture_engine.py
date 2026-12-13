@@ -1,6 +1,7 @@
 import sys
 import os
 import collections
+import math
 
 if sys.platform == 'win32':
     try:
@@ -16,8 +17,8 @@ import env_loader
 os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp|fflags;nobuffer|flags;low_delay|max_delay;500000|reorder_queue_size;0"
 
 import cv2
+import joblib
 import mediapipe as mp
-import pickle
 from flask import Flask, Response, jsonify, request
 from flask_cors import CORS
 import threading
@@ -35,18 +36,22 @@ from camera_tracking import duplicate_identity_losers
 from monitoring import EXCLUDED, IDENTIFYING, MONITORED, WAITING_TURN, FocusLock, monitoring_status, subscription_tag
 from pose_features import (
     FRAME_INPUTS,
+    IDLE_LABEL,
     MOVEMENT_SECONDS,
     MotionTracker,
     body_view,
+    camera_classes_by_key,
     joints_visible_for,
     landmarks_array,
     load_train_torso,
+    look_alike_conflicts,
     model_input,
+    not_checked_classes,
     posture_fits,
     static_exercises_from_env,
 )
-from workout_prediction import select_assigned_prediction
-from rep_counter import countable_exercises_from_env, uncounted_view_note
+from workout_prediction import select_assigned_prediction, stable_reading, strongest_exercise
+from rep_counter import countable_exercises_from_env, set_rest_seconds_from_env, uncounted_view_note
 from exercise_session import RepSession, possible_exercises
 from face_matching import IdentityVote, align_box, best_member_match, face_distances, still_matches, views_agree
 from face_matching import box_size as face_box_size
@@ -220,12 +225,18 @@ FACE_MIN_SIZE = _env_number('FACE_MIN_SIZE', '40', int)
 FACE_NEAR_SIZE = _env_number('FACE_NEAR_SIZE', '70', int)
 FACE_FAR_THRESHOLD = _env_number('FACE_FAR_THRESHOLD', '0.50')
 # Looser limit for a face already confirmed as a member to KEEP that name
-# (hysteresis; see face_matching.still_matches). Getting a name still needs
-# FACE_MATCH_THRESHOLD and two agreeing views.
+# (hysteresis; see face_matching.still_matches). Keeping also needs
+# FACE_MIN_AGREEING_VIEWS of their views within it (since 2026-12-13: with one
+# view, a person who is not enrolled kept a member's name). Getting a name
+# still needs FACE_MATCH_THRESHOLD and two agreeing views.
 FACE_KEEP_THRESHOLD = _env_number('FACE_KEEP_THRESHOLD', '0.62')
 # A face lost while confirmed (e.g. a full side view the detector cannot see)
 # and found again near the same spot within this many seconds starts with
-# that member's earlier votes, so one agreeing check names them again.
+# that member's earlier votes, so one agreeing check names them again. That
+# check must pass the strict match (FACE_MATCH_THRESHOLD and two agreeing
+# views), not the looser FACE_KEEP_THRESHOLD: the face found there may be
+# someone else (2026-12-13: a person who is not enrolled was given a
+# member's name).
 REACQUIRE_SECONDS = _env_number('REACQUIRE_SECONDS', '6')
 FACE_FAR_VOTES = max(FACE_VOTES_REQUIRED, _env_number('FACE_FAR_VOTES', '5', int))
 FACE_FAR_WEIGHT = FACE_VOTES_REQUIRED / FACE_FAR_VOTES
@@ -281,6 +292,10 @@ REPLAY_MAX_SECONDS = 8.0
 workout_plans = {}
 # True once today's plans were read from Laravel since the engine started.
 workout_plans_loaded = False
+# member id -> exercises in today's plan that the coach verifies but the
+# model has learned: the camera names them ("COACH VERIFY: ...") and never
+# marks them done (pose_features.NEW_CLASSES).
+coach_workout_plans = {}
 ambiguous_workout_plans = {}
 # member id -> exercise class -> {'id', 'sets', 'reps', 'counted'}: the
 # target of today's assigned task, and repetitions already saved for it.
@@ -299,6 +314,14 @@ member_rep_counts = {}
 # Same keys -> time of the last frame counted, so frames replayed after a
 # short track loss are never counted twice.
 member_rep_fed_until = {}
+# Rest between sets (rep_counter.RepCounter): after each finished set no
+# repetition counts until the member has rested this long without doing one
+# (SET_REST_SECONDS in .env; 0 = off). Asked by the coach 2026-12-13, so a
+# member cannot rush the sets or go straight on to the next exercise.
+SET_REST_SECONDS = set_rest_seconds_from_env()
+# member id -> time (time.monotonic) until which that member must rest. Per
+# member, so stepping out of view does not skip the rest.
+member_rest_until = {}
 # Counts of tasks no longer assigned (verified, removed, or another day's)
 # are dropped this often.
 REP_COUNT_PRUNE_SECONDS = 60.0
@@ -361,8 +384,7 @@ model_paths = [
 for m_path in model_paths:
     if os.path.exists(m_path):
         try:
-            with open(m_path, 'rb') as f:
-                ml_model = pickle.load(f)
+            ml_model = joblib.load(m_path)  # compressed or plain, both open
             print(f"🧠 [SUCCESS] Machine Learning Workout Brain Loaded from '{m_path}'!")
             break
         except Exception as e:
@@ -443,10 +465,16 @@ ml_classes = None
 # Inputs the model expects: FRAME_INPUTS for a model trained on single frames,
 # more when it was trained with the last 1.5 s of movement (pose_features.model_input).
 ml_inputs = FRAME_INPUTS
+# Exercises the model learned that the camera does not check yet
+# (pose_features.not_checked_classes). They compete in every answer (the
+# stricter rule, 2026-12-13); when one is in a member's plan, the camera
+# names it and the coach verifies it.
+ml_not_checked = set()
 if ml_model is not None:
     try:
         ml_classes = ml_model.classes_
         ml_inputs = int(getattr(ml_model, 'n_features_in_', FRAME_INPUTS))
+        ml_not_checked = not_checked_classes(ml_classes)
     except Exception:
         pass
 
@@ -888,13 +916,15 @@ def apply_face_sample(track, encoding, is_far, db):
     ):
         sample_id = None
     # Hysteresis: keeping a name is easier than getting one. A face already
-    # confirmed as a member (or reappearing where that member's face was just
-    # lost) keeps them while they are still the closest member within the
-    # looser FACE_KEEP_THRESHOLD, so turning the head does not drop the name.
-    # Another member matching strictly still wins (see still_matches).
-    keep_member = vote.confirmed if vote.confirmed is not None else track.get('reacquire_member')
+    # confirmed as a member keeps them while they are still the closest member
+    # and two of their views are within the looser FACE_KEEP_THRESHOLD, so
+    # turning the head does not drop the name. Another member matching
+    # strictly still wins (see still_matches). A face only found where a
+    # member's face was just lost is not confirmed yet: it needs a strict
+    # match, because it may be someone else.
+    keep_member = vote.confirmed
     if sample_id is None and keep_member is not None and keep_member in known_ids and still_matches(
-        distances, known_ids, keep_member, FACE_KEEP_THRESHOLD, threshold,
+        distances, known_ids, keep_member, FACE_KEEP_THRESHOLD, threshold, FACE_MIN_AGREEING_VIEWS,
     ):
         sample_id = keep_member
         sample_distance = min(float(d) for m, d in zip(known_ids, distances) if m == keep_member)
@@ -1238,8 +1268,9 @@ def _face_ai_loop():
                 'pending_distance': None,
             }
             # Reappearing where a confirmed member's face was just lost: start
-            # with that member's earlier votes, so one agreeing check (strict,
-            # or the looser keep limit) names them again.
+            # with that member's earlier votes, so one strict agreeing check
+            # names them again (not the looser keep limit: it may be someone
+            # else in the same spot).
             lost = nearest_recently_lost(new_box, handover_candidates)
             if lost is not None:
                 handover_candidates.remove(lost)
@@ -1257,7 +1288,6 @@ def _face_ai_loop():
                 new_track['vote'].history.extend(lost['progress']['history'])
                 new_track['encoding_jobs'].extend(lost['progress']['jobs'])
             elif lost is not None:
-                new_track['reacquire_member'] = lost['member_id']
                 new_track['ever_confirmed'] = True
                 # Keep showing the name while the first check runs (same person,
                 # same spot); that check confirms it or turns it to Unknown.
@@ -1443,7 +1473,7 @@ def _face_ai_loop():
         time.sleep(0.02)
 
 def refresh_workout_plans():
-    global workout_plans, ambiguous_workout_plans, workout_targets, workout_plans_loaded
+    global workout_plans, coach_workout_plans, ambiguous_workout_plans, workout_targets, workout_plans_loaded
     try:
         response = requests.get(f"{LARAVEL_API}/ai/workout-plans", headers=LARAVEL_HEADERS, timeout=5)
         # Every 15 s: keeps gym time in step with the server (gym_clock.py).
@@ -1453,17 +1483,28 @@ def refresh_workout_plans():
         if not isinstance(tasks, list):
             raise ValueError("Workout plan endpoint returned an unexpected response.")
 
-        classes_by_key = {
-            ''.join(character for character in str(label).upper() if character.isalnum()): str(label).upper()
-            for label in (ml_classes if ml_classes is not None else [])
+        # Only the exercises the camera checks (WORKOUT_CLASSES): one the
+        # model is still learning (NEW_CLASSES) stays with the coach.
+        classes_by_key = camera_classes_by_key(ml_classes)
+        # The coach's exercises the model has learned: the camera names them
+        # on the Gesture Monitor, the coach still presses Verify.
+        coach_classes_by_key = {
+            ''.join(character for character in label if character.isalnum()): label
+            for label in ml_not_checked
         }
         refreshed_counts = collections.defaultdict(collections.Counter)
+        refreshed_coach = collections.defaultdict(set)
         refreshed_targets = collections.defaultdict(dict)
+        planned = collections.defaultdict(set)  # every task's exercise, the coach's ones too
         for task in tasks:
             member_id = task.get('member_id')
             assigned_class = task.get('gesture_class') or task.get('exercise', '')
             assigned_class = str(assigned_class).replace('ASSIGNED:', '').strip()
+            if member_id is not None:
+                planned[str(member_id)].add(assigned_class)
             class_key = ''.join(character for character in assigned_class.upper() if character.isalnum())
+            if member_id is not None and class_key in coach_classes_by_key:
+                refreshed_coach[str(member_id)].add(coach_classes_by_key[class_key])
             model_class = classes_by_key.get(class_key)
             if member_id is not None and model_class:
                 refreshed_counts[str(member_id)][model_class] += 1
@@ -1481,17 +1522,21 @@ def refresh_workout_plans():
                 member_id: set(class_counts)
                 for member_id, class_counts in refreshed_counts.items()
             }
+            # The coach verifies an exercise planned twice, or planned with a
+            # look-alike the camera cannot tell apart (pose_features.LOOK_ALIKE_PAIRS).
             ambiguous_workout_plans = {
                 member_id: {
                     model_class
                     for model_class, count in class_counts.items()
-                    if count > 1
+                    if count > 1 or model_class in look_alike_conflicts(planned[member_id])
                 }
                 for member_id, class_counts in refreshed_counts.items()
             }
+            coach_workout_plans = dict(refreshed_coach)
             workout_targets = dict(refreshed_targets)
             workout_plans_loaded = True
-        print(f"[SYNC] Loaded today's workout targets for {len(workout_plans)} member(s).")
+        print(f"[SYNC] Loaded today's workout targets for {len(set(workout_plans) | set(coach_workout_plans))} "
+              f"member(s).")
     except (requests.RequestException, ValueError) as e:
         print(f"[ERROR] Could not refresh assigned workout targets: {e}")
 
@@ -1819,6 +1864,7 @@ def gesture_ai_worker():
 
         with workout_plans_lock:
             current_plans = {member_id: set(exercises) for member_id, exercises in workout_plans.items()}
+            current_coach = {member_id: set(exercises) for member_id, exercises in coach_workout_plans.items()}
             current_ambiguities = {
                 member_id: set(exercises)
                 for member_id, exercises in ambiguous_workout_plans.items()
@@ -1829,11 +1875,16 @@ def gesture_ai_worker():
         frame_time = time.monotonic()
         aspect = width / height
 
+        def has_plan(member_id):
+            # Today's plan has an exercise the camera marks done or names.
+            return bool(current_plans.get(str(member_id)) or current_coach.get(str(member_id)))
+
         # One member at a time: keep (or pick) the member whose exercises
         # are checked. Other coach members in view wait for their turn.
         focus_candidates = []
         for person in poses:
-            if monitoring_status(person['member_id'], person.get('workout_eligible', False)) == MONITORED:
+            if monitoring_status(person['member_id'], person.get('workout_eligible', False),
+                                 has_plan(person['member_id'])) == MONITORED:
                 top, right, bottom, left = person['box']
                 focus_candidates.append((
                     person['member_id'],
@@ -1862,54 +1913,78 @@ def gesture_ai_worker():
             while history and frame_time - history[0][0] > REPLAY_MAX_SECONDS:
                 history.popleft()
 
-            # Only members with an active coach membership are monitored.
-            status = monitoring_status(member_id, workout_eligible)
+            # Only members with an active coach membership and a plan today
+            # are monitored.
+            status = monitoring_status(member_id, workout_eligible, has_plan(member_id))
             if status == MONITORED and member_id != focus_member_id:
                 status = WAITING_TURN
             person['status'] = status
             if status in (EXCLUDED, IDENTIFYING, WAITING_TURN):
                 # Not checked: no skeleton, exercise check or workout log.
-                # Only a small tag is drawn, so staff can tell "recognized,
-                # but not on a coach plan", "waiting for their turn" and
-                # "not recognized yet" apart. Repetition counts are kept per
-                # member, so a member who waited resumes from their count.
+                # "Identifying..." and "waiting for their turn" get a small
+                # tag; a member without a coach plan today gets nothing.
+                # Repetition counts are kept per member, so a member who
+                # waited resumes from their count.
                 workout_states.pop(person['actor_id'], None)
                 athletes.append(person)
                 continue
 
+            # expected: exercises the camera marks done. coach_named: the
+            # coach's exercises the model has learned; the camera only names
+            # them. Both compete with every other exercise the model knows
+            # (the stricter rule, 2026-12-13).
             expected = current_plans.get(str(member_id), set())
+            coach_named = current_coach.get(str(member_id), set())
+            watched = expected | coach_named
             ambiguous = current_ambiguities.get(str(member_id), set())
             if person['actor_id'] not in workout_states:
                 # Just identified: start from what the body did while the
                 # face was being recognized instead of from nothing.
                 workout_states[person['actor_id']] = {
                     'buffer': collections.deque(maxlen=7),
+                    'seen': collections.deque(maxlen=7),
                     'exercise': 'SCANNING',
                     'confidence': 0.0,
                     'motion': pose_state['motion'],
                     'seed': True,
-                    'session': RepSession(),
+                    'session': RepSession(SET_REST_SECONDS, member_rest_until.get(member_id)),
                 }
             state = workout_states[person['actor_id']]
             state['last_seen'] = time.monotonic()
-            target_signature = tuple(sorted(expected))
+            target_signature = tuple(sorted(watched))
             if state.get('target_signature') != target_signature:
                 state['buffer'].clear()
+                state['seen'].clear()
                 state['exercise'] = 'SCANNING'
                 state['confidence'] = 0.0
                 state['target_signature'] = target_signature
                 # The plan changed (a task was verified or reassigned):
-                # start any repetition count afresh for the new task.
-                state['session'] = RepSession()
+                # start any repetition count afresh for the new task. A rest
+                # that is still running carries over.
+                state['session'] = RepSession(SET_REST_SECONDS, member_rest_until.get(member_id))
                 state.pop('counting_for', None)
 
-            def gate(label, hint=None):
+            def gate(label, hint=None, keep_seen=False):
                 # Not checkable right now: show why, and require fresh
                 # stable predictions once the person can be checked again.
                 state['buffer'].clear()
+                if not keep_seen:
+                    state['seen'].clear()
                 state['exercise'] = label
                 state['confidence'] = 0.0
                 state['hint'] = hint
+
+            def note_seen(probabilities, ruled_out):
+                # What the model sees, whether planned or not, so the monitor
+                # can name an exercise that is not in today's plan.
+                state['seen'].append(strongest_exercise(probabilities, ml_classes, ruled_out))
+
+            def look(window):
+                # Moving, but not like any exercise in the plan: only name
+                # what the member seems to be doing instead.
+                pose_array = model_input(window, TRAIN_TORSO, ml_inputs)
+                if pose_array is not None:
+                    note_seen(ml_model.predict_proba(pose_array)[0], watched)
 
             def movement_window(entries):
                 # The body over the last MOVEMENT_SECONDS up to the newest
@@ -1928,9 +2003,16 @@ def gesture_ai_worker():
                 if pose_array is None:
                     return
                 probabilities = ml_model.predict_proba(pose_array)[0]
+                # The stricter rule (2026-12-13): every exercise the model
+                # knows competes, the coach's ones too; only planned
+                # exercises the body cannot be doing now are taken out. A
+                # Deadlift is then never taken for a planned Romanian
+                # Deadlift just because the Deadlift is the coach's.
+                ruled_out = watched - candidates
                 prediction, confidence = select_assigned_prediction(
-                    probabilities, ml_classes, candidates, ruled_out=expected - candidates,
+                    probabilities, ml_classes, candidates, ruled_out=ruled_out,
                 )
+                note_seen(probabilities, ruled_out)
                 state['buffer'].append((prediction, confidence))
                 state['exercise'] = collections.Counter(
                     label for label, _ in state['buffer']
@@ -1942,7 +2024,7 @@ def gesture_ai_worker():
                 state['hint'] = None
 
             motion = state['motion'].motion()
-            checks_static = bool(expected & STATIC_EXERCISES)
+            checks_static = bool(watched & STATIC_EXERCISES)
             moving_enough = checks_static or motion is None or motion >= MOTION_MIN
 
             # First frame after identification: classify the recent history
@@ -1951,37 +2033,41 @@ def gesture_ai_worker():
             # Every pending exercise is a candidate, in any order.
             samples = list(history)
             seed = state.pop('seed', None)
-            if seed and expected and ml_model is not None and moving_enough:
+            if seed and watched and ml_model is not None and moving_enough:
                 try:
                     earlier = [
                         index for index in range(len(samples) - 2, -1, -3)
                         if frame_time - samples[index][0] <= PRE_ID_HISTORY_SECONDS
                     ][:SEED_PREDICTIONS]
                     for index in reversed(earlier):
-                        fitting = possible_exercises(expected, samples[:index + 1], aspect)
+                        fitting = possible_exercises(watched, samples[:index + 1], aspect)
                         if fitting:
                             classify(movement_window(samples[:index + 1]), fitting)
                 except (ValueError, RuntimeError) as e:
                     print(f"[ERROR] Could not classify pose history for {person['name']}: {e}")
 
-            if not expected:
+            if not watched:
                 gate('NO PLAN TODAY')
             elif ml_model is not None and infer_counter % 3 == 0:
-                if not any(joints_visible_for(exercise, points) for exercise in expected):
-                    hidden = hidden_body_parts(expected, points)
+                if not any(joints_visible_for(exercise, points) for exercise in watched):
+                    hidden = hidden_body_parts(watched, points)
                     gate('BODY NOT FULLY VISIBLE',
                          f"{' AND '.join(hidden).upper()} NOT VISIBLE - STEP INTO VIEW" if hidden else None)
                 elif not moving_enough:
-                    gate('NOT MOVING', f"NOT MOVING - START YOUR {' OR '.join(sorted(expected))}")
-                elif not any(posture_fits(item, points, aspect) for item in expected):
-                    gate('NOT IN POSITION', f"GET INTO POSITION FOR {' OR '.join(sorted(expected))}")
+                    gate('NOT MOVING', f"NOT MOVING - START YOUR {' OR '.join(sorted(watched))}")
                 else:
                     try:
-                        candidates = possible_exercises(expected, samples, aspect)
-                        if candidates:
-                            classify(movement_window(samples), candidates)
+                        if not any(posture_fits(item, points, aspect) for item in watched):
+                            look(movement_window(samples))
+                            gate('NOT IN POSITION', f"GET INTO POSITION FOR {' OR '.join(sorted(watched))}",
+                                 keep_seen=True)
                         else:
-                            gate('WAITING')  # moving, but not like any pending task
+                            candidates = possible_exercises(watched, samples, aspect)
+                            if candidates:
+                                classify(movement_window(samples), candidates)
+                            else:
+                                look(movement_window(samples))
+                                gate('WAITING', keep_seen=True)  # moving, but not like any pending task
                     except (ValueError, RuntimeError) as e:
                         print(f"[ERROR] Could not classify pose for {person['name']}: {e}")
                         gate('SCANNING')
@@ -1990,20 +2076,31 @@ def gesture_ai_worker():
             confidence = state['confidence']
             stable_predictions = sum(label == exercise for label, _ in state['buffer'])
             stable_target_match = (
-                exercise in expected
+                exercise in watched
                 and confidence >= WORKOUT_CONFIDENCE_THRESHOLD
                 and state['buffer'][-1][0] == exercise
                 and state['buffer'][-1][1] >= WORKOUT_CONFIDENCE_THRESHOLD
                 and stable_predictions >= 5
             )
-            requires_confirmation = stable_target_match and exercise in ambiguous
-            target_match = stable_target_match and exercise not in ambiguous
+            # The coach verifies a look-alike pair planned the same day and
+            # the coach's own exercises (the camera only names those).
+            requires_confirmation = stable_target_match and (exercise in ambiguous or exercise in coach_named)
+            target_match = stable_target_match and exercise in expected and exercise not in ambiguous
+            # An exercise the member seems to be doing that is not in
+            # today's plan, held as steadily as a match (5 of the last 7
+            # readings, WORKOUT_CONFIDENCE_THRESHOLD).
+            seen_label, seen_confidence = stable_reading(
+                state['seen'], WORKOUT_CONFIDENCE_THRESHOLD, agreeing=5)
+            if seen_label in watched or seen_label == IDLE_LABEL:
+                seen_label = None
             person.update({
                 'exercise': exercise,
                 'confidence': confidence,
-                'expected': sorted(expected),
+                'expected': sorted(watched),
                 'target_match': target_match,
                 'requires_confirmation': requires_confirmation,
+                'seen': seen_label,
+                'seen_confidence': seen_confidence,
                 # For the on-screen reason/progress (draw_athlete_overlay).
                 'stable_predictions': stable_predictions,
                 'hint': state.get('hint'),
@@ -2043,7 +2140,10 @@ def gesture_ai_worker():
                     lead_in=PRE_ID_HISTORY_SECONDS,
                     longest_replay=REPLAY_MAX_SECONDS,
                     not_before=member_rep_fed_until.get(rep_key),
+                    reps_per_set=int(target['reps']),
                 )
+                if session.rest_until is not None:
+                    member_rest_until[member_id] = session.rest_until
                 state['counting_for'] = exercise
                 state['rep_target'] = (target_total, int(target['sets']), int(target['reps']))
                 counted = entry['counter'].count
@@ -2097,6 +2197,7 @@ def gesture_ai_worker():
             shown = state['session'].entries.get(state.get('counting_for'))
             if shown is not None and state['counting_for'] in expected:
                 total, sets_target, reps_per_set = state['rep_target']
+                last_not_counted = shown['counter'].last_not_counted_at
                 person.update({
                     'reps': shown['counter'].count,
                     'reps_target': total,
@@ -2105,6 +2206,10 @@ def gesture_ai_worker():
                     'reps_done': shown['done'],
                     'counting_exercise': state['counting_for'],
                     'view_note': uncounted_view_note(state['counting_for'], body_view(points)),
+                    # Rest between sets (SET_REST_SECONDS), and a repetition
+                    # just done without resting (not counted).
+                    'rest_left': max(shown['counter'].rest_left(frame_time), state['session'].rest_left(frame_time)),
+                    'rep_not_counted': last_not_counted is not None and frame_time - last_not_counted <= 3.0,
                 })
             athletes.append(person)
 
@@ -2128,6 +2233,8 @@ def gesture_ai_worker():
             last_rep_prune = frame_time
             prune_rep_counts(member_rep_counts, current_targets)
             prune_rep_counts(member_rep_fed_until, current_targets)
+            for rested in [member for member, until in member_rest_until.items() if until < frame_time]:
+                member_rest_until.pop(rested, None)
 
         time.sleep(0.015)
 
@@ -2154,8 +2261,8 @@ def draw_athlete_overlay(frame, athlete):
         draw_status_tag(frame, athlete, label)
         return
     if athlete.get('status') == EXCLUDED:
-        # Recognized, but only with-coach members are monitored here.
-        draw_status_tag(frame, athlete, f"{athlete['name']} - no coach plan")
+        # Recognized, but no coach plan today: the Gesture Monitor only
+        # shows members it checks (2026-12-13), so nothing is drawn.
         return
     if athlete.get('status') == WAITING_TURN:
         # Another member is being checked (one person at a time).
@@ -2192,9 +2299,15 @@ def draw_athlete_overlay(frame, athlete):
         face_top, face_right, face_bottom, face_left = face_box
         cv2.rectangle(frame, (face_left, face_top), (face_right, face_bottom), (0, 255, 0), 2)
 
+    seen_instead = None
+    if athlete.get('seen') and not athlete['target_match'] and not athlete['requires_confirmation']:
+        # Steadily doing an exercise that is not in today's plan.
+        seen_instead = f"LOOKS LIKE {athlete['seen']} - NOT IN TODAY'S PLAN"
     if athlete['expected']:
         if athlete['requires_confirmation']:
-            exercise_label = "COACH VERIFY: " + athlete['exercise']
+            exercise_label = f"COACH VERIFY: {athlete['exercise']} ({int(athlete['confidence'] * 100)}%)"
+        elif seen_instead:
+            exercise_label = seen_instead
         elif athlete['exercise'] == 'SCANNING':
             exercise_label = "SCANNING TARGET: " + " OR ".join(athlete['expected'])
         elif athlete['exercise'] == 'WAITING':
@@ -2217,15 +2330,31 @@ def draw_athlete_overlay(frame, athlete):
     caption_lines = [f"EXERCISE: {exercise_label}", f"NAME: {athlete['name']}"]
     line_colors = [
         (0, 190, 255) if athlete['requires_confirmation']
-        else (100, 255, 100) if athlete['target_match'] else (255, 255, 255),
+        else (100, 255, 100) if athlete['target_match']
+        else (0, 165, 255) if exercise_label == seen_instead else (255, 255, 255),
         (255, 255, 255),
     ]
     if athlete.get('reps_target'):
         # Live repetition count for the selected exercises.
         reps, total = athlete['reps'], athlete['reps_target']
+        rest_left = athlete.get('rest_left', 0.0)
         if athlete.get('reps_done'):
             caption_lines.append(f"{athlete['counting_exercise']} DONE: {reps} / {total} REPS")
             line_colors.append((100, 255, 100))
+            if rest_left > 0:
+                caption_lines.append(f"REST {math.ceil(rest_left)} s BEFORE THE NEXT EXERCISE")
+                line_colors.append((0, 215, 255))
+        elif rest_left > 0:
+            # Rest between sets: repetitions do not count until it is over.
+            sets_done = min(athlete['sets_target'], reps // athlete['reps_per_set'])
+            caption_lines.append(
+                f"{athlete['counting_exercise']}: {reps} / {total} REPS  (SET {sets_done} OF "
+                f"{athlete['sets_target']} DONE) - REST {math.ceil(rest_left)} s"
+            )
+            line_colors.append((0, 215, 255))
+            if athlete.get('rep_not_counted'):
+                caption_lines.append("REST FIRST - THAT REP DID NOT COUNT")
+                line_colors.append((80, 80, 255))
         else:
             current_set = min(athlete['sets_target'], reps // athlete['reps_per_set'] + 1)
             caption_lines.append(

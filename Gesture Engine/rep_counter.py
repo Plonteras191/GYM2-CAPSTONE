@@ -20,8 +20,8 @@ import os
 # joint_angle and measured_angle live in pose_features (the posture checks
 # use them too) and are re-exported here.
 from pose_features import (  # noqa: F401
-    L_ANKLE, L_ELBOW, L_HIP, L_KNEE, L_SHOULDER, L_WRIST,
-    R_ANKLE, R_ELBOW, R_HIP, R_KNEE, R_SHOULDER, R_WRIST,
+    L_ANKLE, L_EAR, L_ELBOW, L_FOOT_INDEX, L_HIP, L_KNEE, L_SHOULDER, L_WRIST,
+    R_ANKLE, R_EAR, R_ELBOW, R_FOOT_INDEX, R_HIP, R_KNEE, R_SHOULDER, R_WRIST,
     joint_angle, measured_angle,
 )
 
@@ -29,6 +29,11 @@ _ELBOW = ((L_SHOULDER, L_ELBOW, L_WRIST), (R_SHOULDER, R_ELBOW, R_WRIST))
 _SHOULDER = ((L_HIP, L_SHOULDER, L_ELBOW), (R_HIP, R_SHOULDER, R_ELBOW))
 _HIP = ((L_SHOULDER, L_HIP, L_KNEE), (R_SHOULDER, R_HIP, R_KNEE))
 _KNEE = ((L_HIP, L_KNEE, L_ANKLE), (R_HIP, R_KNEE, R_ANKLE))
+# A shrug lifts the shoulder towards the ear; a calf raise points the foot.
+# Both move only a little, so training may find a side too small to count
+# (the coach then confirms the reps, as the Training Plan shows).
+_NECK = ((L_EAR, L_SHOULDER, L_HIP), (R_EAR, R_SHOULDER, R_HIP))
+_ANKLE = ((L_KNEE, L_ANKLE, L_FOOT_INDEX), (R_KNEE, R_ANKLE, R_FOOT_INDEX))
 
 
 def _rule(joints, flexed, extended):
@@ -50,6 +55,26 @@ EXERCISE_ANGLES = {
     'GOBLET SQUAT': _rule(_KNEE, 110.0, 155.0),
     'DUMBBELL LUNGE': _rule(_KNEE, 115.0, 155.0),
     'DUMBBELL LATERAL RAISE': _rule(_SHOULDER, 35.0, 70.0),  # extended = arms raised
+    # NEW_CLASSES (pose_features): first guesses until their recordings are
+    # trained; scripts/train_model.py measures the real limits of each side.
+    'DUMBBELL FLY': _rule(_SHOULDER, 60.0, 90.0),
+    'DUMBBELL INCLINE FLY': _rule(_SHOULDER, 60.0, 90.0),
+    # The arms hang straight down while the body bends forward, so the angle
+    # between body and arm opens (extended = bent forward). The hip angle, as
+    # for the Deadlift, would not move on the side of the lifted leg, which
+    # stays in line with the body.
+    'DUMBBELL SINGLE LEG DEADLIFT': _rule(_SHOULDER, 30.0, 60.0),
+    'DUMBBELL DEADLIFT': _rule(_HIP, 115.0, 155.0),
+    'DUMBBELL SHRUG': _rule(_NECK, 150.0, 165.0),
+    'DUMBBELL REAR LATERAL RAISE': _rule(_SHOULDER, 60.0, 90.0),
+    'DUMBBELL FRONT RAISE': _rule(_SHOULDER, 35.0, 70.0),
+    'DUMBBELL UPRIGHT ROW': _rule(_ELBOW, 90.0, 145.0),
+    'DUMBBELL ARNOLD PRESS': _rule(_ELBOW, 100.0, 145.0),
+    'DUMBBELL CONCENTRATION CURL': _rule(_ELBOW, 70.0, 145.0),
+    'DUMBBELL BICEPS CURL': _rule(_ELBOW, 70.0, 145.0),
+    'DUMBBELL STANDING TRICEPS EXTENSION': _rule(_ELBOW, 90.0, 145.0),
+    'DUMBBELL STEP UP': _rule(_KNEE, 115.0, 155.0),
+    'DUMBBELL STANDING CALF RAISE': _rule(_ANKLE, 105.0, 125.0),
 }
 
 REP_LIMITS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'models', 'rep_limits.json')
@@ -102,9 +127,15 @@ class RepCounter:
     phase is 'up' (joint extended, between reps) or 'down' (joint flexed,
     in the middle of a rep). A rep is counted when the joint straightens
     again after having been flexed.
+
+    Rest between sets (asked by the coach, 2026-12-13): with reps_per_set and
+    rest_seconds, every finished set starts a rest. A repetition done before
+    the member has rested rest_seconds is not counted, and the rest starts
+    over. So a 9th repetition of an 8-repetition set never becomes the first
+    repetition of the next set: the member has to stop and rest first.
     """
 
-    def __init__(self, exercise, start=0):
+    def __init__(self, exercise, start=0, reps_per_set=None, rest_seconds=0.0):
         config = EXERCISE_ANGLES.get(str(exercise).upper())
         if config is None:
             raise ValueError(f"No repetition rule for exercise '{exercise}'.")
@@ -119,10 +150,33 @@ class RepCounter:
         self.frame = 0
         self.last_rep_at = None
         self.last_rep_frame = None
+        self.reps_per_set = max(0, int(reps_per_set or 0))
+        self.rest_seconds = max(0.0, float(rest_seconds or 0.0))
+        self.rest_until = None      # no repetition counts before this time
+        self.not_counted = 0        # repetitions done during a rest
+        self.last_not_counted_at = None
 
     @property
     def phase(self):
         return self.tracks[0]['phase']
+
+    def rest_left(self, now):
+        """Seconds of rest still needed before a repetition counts (0 = none)."""
+        if self.rest_until is None:
+            return 0.0
+        return max(0.0, self.rest_until - now)
+
+    def _repetition(self, now):
+        """One full repetition at time `now`: count it, or not during a rest."""
+        if self.rest_until is not None and now < self.rest_until:
+            # Did not rest: not counted, and the rest starts over.
+            self.rest_until = max(self.rest_until, now + self.rest_seconds)
+            self.not_counted += 1
+            self.last_not_counted_at = now
+            return
+        self.count += 1
+        if self.reps_per_set and self.rest_seconds and self.count % self.reps_per_set == 0:
+            self.rest_until = now + self.rest_seconds  # a set is finished: rest
 
     def update(self, points, now=0.0, aspect=1.0):
         """Feed one frame of landmarks; returns the count so far."""
@@ -144,10 +198,20 @@ class RepCounter:
                 if self.last_rep_frame is not None and track['down_frame'] <= self.last_rep_frame:
                     continue
                 if self.last_rep_at is None or now - self.last_rep_at >= MIN_REP_SECONDS:
-                    self.count += 1
+                    self._repetition(now)
                     self.last_rep_at = now
                     self.last_rep_frame = self.frame
         return self.count
+
+
+def set_rest_seconds_from_env():
+    """Rest needed between sets, from SET_REST_SECONDS (default 5; 0 = off)."""
+    raw = os.getenv('SET_REST_SECONDS', '').strip()
+    try:
+        return max(0.0, float(raw)) if raw else 5.0
+    except ValueError:
+        print(f"[WARNING] SET_REST_SECONDS must be a number of seconds, not '{raw}'. Using 5.")
+        return 5.0
 
 
 def countable_exercises_from_env():

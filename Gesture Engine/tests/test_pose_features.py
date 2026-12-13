@@ -41,6 +41,14 @@ class MonitoringStatusTests(unittest.TestCase):
         self.assertEqual(monitoring_status(5, False), EXCLUDED)
         self.assertEqual(monitoring_status(5, True), MONITORED)
 
+    def test_a_coach_member_without_a_plan_today_is_not_monitored(self):
+        # 2026-12-13: with-coach members who had no plan today still got a
+        # skeleton and took the one-person turn ("NO PLAN TODAY").
+        self.assertEqual(monitoring_status(5, True, has_plan=False), EXCLUDED)
+        self.assertEqual(monitoring_status(5, True, has_plan=True), MONITORED)
+        self.assertEqual(monitoring_status(5, False, has_plan=True), EXCLUDED)
+        self.assertEqual(monitoring_status(None, True, has_plan=False), IDENTIFYING)
+
 
 class ScaledInputTests(unittest.TestCase):
     def test_far_body_gives_same_model_input_as_near(self):

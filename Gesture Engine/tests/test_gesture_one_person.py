@@ -9,18 +9,26 @@ import numpy as np
 from monitoring import FocusLock
 from pose_features import (
     IDLE_LABEL,
+    NEW_CLASSES,
+    RECORDED_CLASSES,
     REQUIRED_JOINTS,
     TRAINING_LABELS,
     WORKOUT_CLASSES,
     body_view,
+    camera_classes_by_key,
+    not_checked_classes,
     posture_fits,
     torso_tilt,
 )
 from rep_counter import EXERCISE_ANGLES
+from workout_prediction import select_assigned_prediction
 
 STANDING_EXERCISES = (
     'STANDING OVERHEAD PRESS', 'DUMBBELL HAMMER CURL', 'GOBLET SQUAT',
     'DUMBBELL LUNGE', 'DUMBBELL LATERAL RAISE',
+    'DUMBBELL SHRUG', 'DUMBBELL FRONT RAISE', 'DUMBBELL UPRIGHT ROW',
+    'DUMBBELL BICEPS CURL', 'DUMBBELL STANDING TRICEPS EXTENSION',
+    'DUMBBELL STEP UP', 'DUMBBELL STANDING CALF RAISE',
 )
 
 
@@ -72,7 +80,7 @@ class PostureTests(unittest.TestCase):
         self.assertTrue(posture_fits('GOBLET SQUAT', SQUAT_BOTTOM))
 
     def test_bench_and_bent_over_exercises_have_no_position_rule(self):
-        for exercise in set(WORKOUT_CLASSES) - set(STANDING_EXERCISES):
+        for exercise in set(RECORDED_CLASSES) - set(STANDING_EXERCISES):
             for points in (STANDING, LYING):
                 self.assertTrue(posture_fits(exercise, points), exercise)
 
@@ -96,18 +104,64 @@ class PostureTests(unittest.TestCase):
         self.assertTrue(posture_fits('DUMBBELL HAMMER CURL', no_feet))
 
     def test_training_labels(self):
-        self.assertEqual(len(WORKOUT_CLASSES), 11)
-        self.assertEqual(set(REQUIRED_JOINTS), set(WORKOUT_CLASSES))
-        self.assertEqual(set(EXERCISE_ANGLES), set(WORKOUT_CLASSES))
-        self.assertIn(IDLE_LABEL, TRAINING_LABELS)
-        self.assertNotIn(IDLE_LABEL, WORKOUT_CLASSES)
+        self.assertEqual(len(WORKOUT_CLASSES), 12)  # the first 11 + Front Raise
+        self.assertEqual(len(NEW_CLASSES), 13)
+        self.assertFalse(set(WORKOUT_CLASSES) & set(NEW_CLASSES))
+        self.assertEqual(len(set(RECORDED_CLASSES)), 25)  # 5 per body part
+        # Every exercise that can be recorded can be checked and counted once it goes live.
+        self.assertEqual(set(REQUIRED_JOINTS), set(RECORDED_CLASSES))
+        self.assertEqual(set(EXERCISE_ANGLES), set(RECORDED_CLASSES))
+        self.assertEqual(TRAINING_LABELS[-1], IDLE_LABEL)
+        self.assertNotIn(IDLE_LABEL, RECORDED_CLASSES)
+        # The engine matches tasks by letters and digits only: no two may look alike.
+        keys = {''.join(c for c in label if c.isalnum()) for label in RECORDED_CLASSES}
+        self.assertEqual(len(keys), len(RECORDED_CLASSES))
 
     def test_same_labels_as_the_training_plan_library(self):
         library = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
                                'frontend', 'public', 'dataset', 'data', 'exercises.json')
         with open(library, encoding='utf-8') as library_file:
             exercises = json.load(library_file)
-        self.assertEqual({exercise['gesture_class'] for exercise in exercises}, set(WORKOUT_CLASSES))
+        # Exercises the camera has not learned have no class: the coach checks them.
+        camera_classes = {exercise['gesture_class'] for exercise in exercises if exercise['gesture_class']}
+        self.assertEqual(camera_classes, set(WORKOUT_CLASSES))
+        # ...and they are the ones that can be recorded and trained (NEW_CLASSES).
+        coach_checked = {exercise['label'] for exercise in exercises if not exercise['gesture_class']}
+        self.assertEqual(coach_checked, set(NEW_CLASSES))
+
+
+class NotCheckedYetTests(unittest.TestCase):
+    """A trained NEW_CLASSES exercise stays with the coach until it goes live,
+    but competes in every answer (the stricter rule, 2026-12-13)."""
+
+    MODEL_CLASSES = ['DUMBBELL BICEPS CURL', 'DUMBBELL HAMMER CURL', 'GOBLET SQUAT', 'IDLE']
+
+    def test_tasks_only_match_exercises_the_camera_checks(self):
+        self.assertEqual(camera_classes_by_key(self.MODEL_CLASSES),
+                         {'DUMBBELLHAMMERCURL': 'DUMBBELL HAMMER CURL', 'GOBLETSQUAT': 'GOBLET SQUAT'})
+        self.assertEqual(camera_classes_by_key(None), {})
+
+    def test_not_checked_classes(self):
+        self.assertEqual(not_checked_classes(self.MODEL_CLASSES), {'DUMBBELL BICEPS CURL'})
+        self.assertEqual(not_checked_classes(list(WORKOUT_CLASSES) + ['IDLE']), set())
+        self.assertEqual(not_checked_classes(None), set())
+
+    def test_the_coachs_exercise_competes_with_the_camera_ones(self):
+        # Split between the hammer curl and the coach's biceps curl: the
+        # camera is unsure, so the hammer curl task is not verified. (Until
+        # 2026-12-13 the biceps curl was taken out and the hammer curl won
+        # with 0.40 / 0.70: a biceps curl could be accepted as a hammer curl.)
+        answer = select_assigned_prediction([0.30, 0.40, 0.10, 0.20], self.MODEL_CLASSES,
+                                            {'DUMBBELL HAMMER CURL'})
+        self.assertEqual(answer[0], 'SCANNING')
+        # Mostly sure it is the coach's exercise: the hammer curl task is not verified.
+        answer = select_assigned_prediction([0.80, 0.10, 0.05, 0.05], self.MODEL_CLASSES,
+                                            {'DUMBBELL HAMMER CURL'})
+        self.assertEqual(answer[0], 'WAITING')
+        # Clearly the hammer curl: verified as before.
+        answer = select_assigned_prediction([0.10, 0.80, 0.05, 0.05], self.MODEL_CLASSES,
+                                            {'DUMBBELL HAMMER CURL'})
+        self.assertEqual(answer[0], 'DUMBBELL HAMMER CURL')
 
 
 class BodyViewTests(unittest.TestCase):

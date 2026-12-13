@@ -5,7 +5,10 @@ from unittest import mock
 
 import numpy as np
 
-from pose_features import L_ANKLE, L_HIP, L_KNEE, R_ANKLE, R_HIP, R_KNEE
+from pose_features import (
+    L_ANKLE, L_ELBOW, L_HIP, L_KNEE, L_SHOULDER, L_WRIST, NOSE,
+    R_ANKLE, R_ELBOW, R_HIP, R_KNEE, R_SHOULDER, R_WRIST,
+)
 from rep_counter import (
     EXERCISE_ANGLES,
     MIN_REP_SECONDS,
@@ -16,6 +19,7 @@ from rep_counter import (
     countable_exercises_from_env,
     joint_angle,
     measured_angle,
+    set_rest_seconds_from_env,
 )
 
 
@@ -158,6 +162,78 @@ class RepCounterTests(unittest.TestCase):
             RepCounter('PLANK')
 
 
+def stand_still(counter, exercise, seconds, start_time):
+    """Feed `seconds` of frames with the joint straight (resting)."""
+    now = start_time
+    extended = EXERCISE_ANGLES[exercise]['extended']
+    for _ in range(int(round(seconds * 10))):
+        now += 0.1
+        counter.update(body_with_angle(exercise, extended + 15), now)
+    return now
+
+
+class RestBetweenSetsTests(unittest.TestCase):
+    """The coach's rule (2026-12-13): rest after every set before the next one counts."""
+
+    SQUAT = 'GOBLET SQUAT'
+
+    def counter(self):
+        return RepCounter(self.SQUAT, reps_per_set=8, rest_seconds=5.0)
+
+    def test_a_ninth_rep_right_after_a_set_of_eight_does_not_count(self):
+        counter = self.counter()
+        now = perform_reps(counter, self.SQUAT, 9)
+        self.assertEqual(counter.count, 8)
+        self.assertEqual(counter.not_counted, 1)
+        self.assertGreater(counter.rest_left(now), 0.0)
+
+    def test_after_resting_the_next_set_counts(self):
+        counter = self.counter()
+        now = perform_reps(counter, self.SQUAT, 8)
+        now = stand_still(counter, self.SQUAT, 5.5, now)
+        self.assertEqual(counter.rest_left(now), 0.0)
+        perform_reps(counter, self.SQUAT, 2, start_time=now)
+        self.assertEqual(counter.count, 10)
+        self.assertEqual(counter.not_counted, 0)
+
+    def test_a_rep_during_the_rest_starts_the_rest_over(self):
+        counter = self.counter()
+        now = perform_reps(counter, self.SQUAT, 8)
+        now = stand_still(counter, self.SQUAT, 3.0, now)
+        now = perform_reps(counter, self.SQUAT, 1, start_time=now)   # 3.8 s after the set: too soon
+        now = stand_still(counter, self.SQUAT, 3.0, now)              # 6.8 s after the set, 3 s after that rep
+        self.assertGreater(counter.rest_left(now), 0.0)
+        now = perform_reps(counter, self.SQUAT, 1, start_time=now)   # still too soon
+        self.assertEqual(counter.count, 8)
+        now = stand_still(counter, self.SQUAT, 5.5, now)
+        perform_reps(counter, self.SQUAT, 1, start_time=now)
+        self.assertEqual(counter.count, 9)
+        self.assertEqual(counter.not_counted, 2)
+
+    def test_the_last_set_also_starts_a_rest(self):
+        counter = RepCounter(self.SQUAT, reps_per_set=2, rest_seconds=5.0)
+        now = perform_reps(counter, self.SQUAT, 4)   # sets of 2, no rest in between
+        self.assertEqual(counter.count, 2)
+        self.assertGreater(counter.rest_left(now), 0.0)
+
+    def test_without_sets_or_rest_every_rep_counts(self):
+        for counter in (RepCounter(self.SQUAT), RepCounter(self.SQUAT, reps_per_set=8),
+                        RepCounter(self.SQUAT, reps_per_set=8, rest_seconds=0.0)):
+            now = perform_reps(counter, self.SQUAT, 9)
+            self.assertEqual(counter.count, 9)
+            self.assertEqual(counter.rest_left(now), 0.0)
+
+    def test_rest_seconds_from_env(self):
+        with mock.patch.dict(os.environ, {'SET_REST_SECONDS': ''}):
+            self.assertEqual(set_rest_seconds_from_env(), 5.0)
+        with mock.patch.dict(os.environ, {'SET_REST_SECONDS': '0'}):
+            self.assertEqual(set_rest_seconds_from_env(), 0.0)
+        with mock.patch.dict(os.environ, {'SET_REST_SECONDS': '30'}):
+            self.assertEqual(set_rest_seconds_from_env(), 30.0)
+        with mock.patch.dict(os.environ, {'SET_REST_SECONDS': 'five'}):
+            self.assertEqual(set_rest_seconds_from_env(), 5.0)
+
+
 class ViewLimitsTests(unittest.TestCase):
     """Limits measured per view when training (models/rep_limits.json)."""
 
@@ -204,6 +280,56 @@ class ViewLimitsTests(unittest.TestCase):
         self.assertTrue(view_is_countable('GOBLET SQUAT', 'LEFT'))
         self.assertTrue(view_is_countable('DUMBBELL ROW', 'RIGHT'))  # not measured: built-in limits
         self.assertEqual(limits_for('DUMBBELL ROW'), [(105.0, 150.0)])
+
+
+def single_leg_deadlift_body(bend, lifted='right', better_seen='left'):
+    """(33, 4) side view: the body bent `bend` degrees forward (0 = standing, 90 = flat).
+
+    The arms hang straight down; the lifted leg stays in line with the body,
+    the other leg stands straight. better_seen: the side nearer the camera.
+    """
+    points = np.zeros((33, 4), dtype=np.float32)
+    points[:, 3] = 0.8
+    near = [L_SHOULDER, L_ELBOW, L_WRIST, L_HIP, L_KNEE, L_ANKLE] if better_seen == 'left' else \
+        [R_SHOULDER, R_ELBOW, R_WRIST, R_HIP, R_KNEE, R_ANKLE]
+    points[near, 3] = 0.95
+    forward = np.array([math.sin(math.radians(bend)), -math.cos(math.radians(bend))])  # hip -> shoulder
+    hip = np.array([0.5, 0.55])
+    shoulder = hip + 0.25 * forward
+    points[NOSE, :2] = shoulder + 0.08 * forward
+    for hip_index, shoulder_index, elbow, wrist in ((L_HIP, L_SHOULDER, L_ELBOW, L_WRIST),
+                                                    (R_HIP, R_SHOULDER, R_ELBOW, R_WRIST)):
+        points[hip_index, :2] = hip
+        points[shoulder_index, :2] = shoulder
+        points[elbow, :2] = shoulder + (0.0, 0.13)
+        points[wrist, :2] = shoulder + (0.0, 0.26)
+    for side, knee, ankle in (('left', L_KNEE, L_ANKLE), ('right', R_KNEE, R_ANKLE)):
+        leg = -forward if side == lifted else np.array([0.0, 1.0])
+        points[knee, :2] = hip + 0.2 * leg
+        points[ankle, :2] = hip + 0.4 * leg
+    return points
+
+
+class SingleLegDeadliftTests(unittest.TestCase):
+    """Dumbbell Single Leg Deadlift (2026-12-13): counted whichever leg lifts."""
+
+    def test_counted_whichever_leg_lifts_and_whichever_side_is_seen(self):
+        with mock.patch('rep_counter.REP_LIMITS', {}):
+            for lifted in ('left', 'right'):
+                for seen in ('left', 'right'):
+                    counter = RepCounter('DUMBBELL SINGLE LEG DEADLIFT')
+                    now = 0.0
+                    for bend in (0, 80, 0, 80, 0):
+                        for _ in range(4):
+                            now += 0.1
+                            counter.update(single_leg_deadlift_body(bend, lifted, seen), now)
+                    self.assertEqual(counter.count, 2, (lifted, seen))
+
+    def test_the_hip_angle_would_miss_the_lifted_leg_side(self):
+        # Why it is not counted like the Deadlift: the lifted leg stays in line with the body.
+        body = single_leg_deadlift_body(80, lifted='left')
+        self.assertGreater(joint_angle(body[L_SHOULDER, :2], body[L_HIP, :2], body[L_KNEE, :2]), 175.0)
+        self.assertLess(joint_angle(body[R_SHOULDER, :2], body[R_HIP, :2], body[R_KNEE, :2]), 110.0)
 
 
 class CountableExercisesTests(unittest.TestCase):

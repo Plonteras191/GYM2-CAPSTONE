@@ -25,6 +25,28 @@ class StillMatchesTests(unittest.TestCase):
         self.assertFalse(still_matches([0.30], ['harvey'], 'john', KEEP, STRICT))
 
 
+class KeepNeedsAgreeingViewsTests(unittest.TestCase):
+    """Since 2026-12-13 keeping a name needs two enrolled views, like getting one."""
+
+    # A member with 4 enrolled views (front and sides), and one other member.
+    FOUR = ['john', 'john', 'john', 'john', 'harvey']
+
+    def test_one_close_view_no_longer_keeps_the_name(self):
+        # A person who is not enrolled, where the member was: one view
+        # close, the rest not (like the test of 2026-12-13).
+        distances = [0.59, 0.622, 0.66, 0.70, 0.79]
+        self.assertTrue(still_matches(distances, self.FOUR, 'john', 0.62, 0.55))
+        self.assertFalse(still_matches(distances, self.FOUR, 'john', 0.62, 0.55, min_views=2))
+
+    def test_a_member_turning_the_head_keeps_it(self):
+        distances = [0.46, 0.58, 0.66, 0.70, 0.79]
+        self.assertTrue(still_matches(distances, self.FOUR, 'john', 0.62, 0.55, min_views=2))
+
+    def test_members_with_few_views_keep_the_one_view_rule(self):
+        # Fewer than 3 usable views cannot have two agreeing (views_agree).
+        self.assertTrue(still_matches([0.42, 0.65, 0.80], IDS, 'john', KEEP, STRICT, min_views=2))
+
+
 class ReacquireVoteTests(unittest.TestCase):
     def test_seeded_votes_confirm_on_one_agreeing_sample(self):
         vote = IdentityVote(window=10, required=3)

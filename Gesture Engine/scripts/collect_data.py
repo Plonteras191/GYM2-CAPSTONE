@@ -9,6 +9,7 @@ One session (one person, several exercises, every view, then training):
 
     python scripts/collect_data.py "DUMBBELL LATERAL RAISE" IDLE --person rodel --train
     python scripts/collect_data.py ALL --person rodel --train
+    python scripts/collect_data.py NEW --person rodel   # only the exercises the camera does not check yet
 
 Exercises run one after another with a longer pause (--rest, 20 s) when the
 exercise changes. Views a person already finished are skipped, so running
@@ -17,9 +18,12 @@ finishes, the model is trained and the accuracy is written to reports\
 (accuracy_report.csv, and one new row in accuracy_history.csv); not after Q,
 and not with --no-train.
 
-Labels: the 11 Training Plan exercises (pose_features.WORKOUT_CLASSES) and
-IDLE (standing, walking, stretching, resting between sets: anything that is
-not one of the 11).
+Labels: the 26 Training Plan exercises and IDLE (standing, walking,
+stretching, resting between sets: anything that is not an exercise). The
+camera checks some of them (pose_features.WORKOUT_CLASSES); the others
+(pose_features.NEW_CLASSES) are recorded and trained, but the coach verifies
+them until they are moved into WORKOUT_CLASSES. ALL records every label, NEW
+only those others.
 
 Each label is recorded from three sides, one after another: FRONT (facing the
 camera), LEFT (left side of the body towards the camera) and RIGHT. The side
@@ -47,6 +51,7 @@ import time
 ENGINE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ENGINE_DIR)
 import env_loader  # noqa: E402,F401  (loads the camera URLs from Gesture Engine/.env)
+import camera_finder  # noqa: E402  (finds a CCTV whose IP changed, like the engine)
 
 os.environ.setdefault(
     "OPENCV_FFMPEG_CAPTURE_OPTIONS",
@@ -60,6 +65,7 @@ from mediapipe.tasks.python import vision as mp_vision  # noqa: E402
 
 from pose_features import (  # noqa: E402
     IDLE_LABEL,
+    NEW_CLASSES,
     TRAIN_TORSO_FALLBACK,
     TRAINING_LABELS,
     VIEWS,
@@ -93,9 +99,17 @@ def camera_url(source):
     if source == 'webcam':
         return int(os.getenv('WEBCAM_INDEX', '0'))
     if source in names:
-        if not names[source].strip():
+        url = names[source].strip()
+        if not url:
             sys.exit(f"{source.upper()}_URL is not set in Gesture Engine/.env.")
-        return names[source].strip()
+        if source.startswith('cctv'):
+            # Same as the engine: when the CCTV's IP changed (another router,
+            # a restart), find it by its MAC or its user name and password.
+            mac = camera_finder.camera_macs(os.environ).get(source, '')
+            url, note = camera_finder.resolve(url, mac)
+            if note:
+                print(f"[CAMERA] {source.upper()} {note}")
+        return url
     return int(source) if source.isdigit() else source
 
 
@@ -202,20 +216,30 @@ def frame_problem(label, view, points, check_view=True):
     return None
 
 
+def expand_label(item):
+    """The labels one command-line word stands for: ALL (every exercise, then
+    IDLE), NEW (the exercises the camera does not check yet) or one label."""
+    name = item.strip().upper()
+    if name == 'ALL':
+        return TRAINING_LABELS
+    if name == 'NEW':
+        return NEW_CLASSES
+    return (name,)
+
+
 def session_plan(labels, person, view='all', redo=False, frames=300, recorded=None):
     """[(label, [views to record])] for one session, in the order given.
 
-    labels may contain ALL (the 11 exercises, then IDLE). Without --redo,
-    views this person already finished are skipped, so a session that was
-    stopped continues where it left off.
+    labels may contain ALL or NEW (expand_label). Without --redo, views this
+    person already finished are skipped, so a session that was stopped
+    continues where it left off.
     """
     recorded = recorded or recorded_frames
     chosen = []
     for item in labels:
-        name = item.strip().upper()
-        for label in (TRAINING_LABELS if name == 'ALL' else (name,)):
+        for label in expand_label(item):
             if label not in TRAINING_LABELS:
-                raise ValueError(f"Unknown label '{item}'. Use ALL or one of: {', '.join(TRAINING_LABELS)}")
+                raise ValueError(f"Unknown label '{item}'. Use ALL, NEW or one of: {', '.join(TRAINING_LABELS)}")
             if label not in chosen:
                 chosen.append(label)
     views = VIEWS if view == 'all' else (view.upper(),)
@@ -277,7 +301,8 @@ def record_view(cap, landmarker, clock_start, label, person, view, args, countdo
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('labels', nargs='+', metavar='label',
-                        help=f"One or more of: {', '.join(TRAINING_LABELS)}; or ALL (every exercise, then IDLE).")
+                        help=f"One or more of: {', '.join(TRAINING_LABELS)}; or ALL (every exercise, then IDLE) "
+                             "or NEW (the exercises the camera does not check yet).")
     parser.add_argument('--person', required=True, help="Who is recording (letters, digits, - or _).")
     parser.add_argument('--train', action='store_true',
                         help="Train even if nothing new was recorded (training runs by itself after a recording).")
@@ -308,7 +333,7 @@ def main():
         sys.exit(str(error))
     asked = {label for label, _ in plan}
     for item in args.labels:
-        for label in (TRAINING_LABELS if item.strip().upper() == 'ALL' else (item.strip().upper(),)):
+        for label in expand_label(item):
             if label not in asked:
                 print(f"'{person}' already recorded all views of {label}: skipped (use --redo to record again).")
     if not plan and not args.train:
