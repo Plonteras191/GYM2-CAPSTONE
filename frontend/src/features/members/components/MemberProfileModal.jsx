@@ -13,6 +13,11 @@ import ExerciseThumb from './ExerciseThumb';
 import useUnsavedChangesGuard from '../../../components/ui/useUnsavedChangesGuard.jsx';
 import { getBmiInfo } from '../../../utils/bmi';
 import { isAfterClosing } from '../../../utils/gymHours';
+import DatePicker from '../../../components/ui/DatePicker';
+
+// The workout print bar's From and To dates. From a tablet up they keep one
+// width, so choosing a new date does not move the row.
+const printDateClass = 'h-9 w-full min-w-0 rounded-lg border border-line bg-field px-2 text-sm text-ink transition-colors hover:bg-hover sm:w-36 sm:px-2.5';
 
 const getTaskStatus = (log) => {
   if (!log.exercise.startsWith('ASSIGNED: ')) return 'VERIFIED';
@@ -646,11 +651,12 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                       <div className="grid w-full grid-cols-[1fr_1fr_auto] items-end gap-2 sm:flex sm:w-auto sm:items-center">
                         <label className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-1.5">
                           <span className="text-xs font-medium text-muted">From</span>
-                          <input type="date" value={printFrom} max={printTo || undefined} onChange={e => setPrintFrom(e.target.value)} className="h-9 w-full min-w-0 rounded-lg border border-line bg-field px-2 text-sm text-ink sm:w-auto sm:px-2.5" />
+                          {/* Printing needs both dates, so there is no Clear. */}
+                          <DatePicker label="Print from" clearable={false} value={printFrom} max={printTo || undefined} onChange={setPrintFrom} className={printDateClass} containerClassName="min-w-0" />
                         </label>
                         <label className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-1.5">
                           <span className="text-xs font-medium text-muted">To</span>
-                          <input type="date" value={printTo} min={printFrom || undefined} onChange={e => setPrintTo(e.target.value)} className="h-9 w-full min-w-0 rounded-lg border border-line bg-field px-2 text-sm text-ink sm:w-auto sm:px-2.5" />
+                          <DatePicker label="Print to" clearable={false} value={printTo} min={printFrom || undefined} onChange={setPrintTo} className={printDateClass} containerClassName="min-w-0" />
                         </label>
                         <button type="button" onClick={handlePrintWorkoutLog} disabled={!printDatesValid} aria-label="Print workout history" className="press flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-brand-gold px-3 text-sm font-medium text-brand-dark shadow-sm transition-colors hover:bg-brand-gold-500 disabled:cursor-not-allowed disabled:opacity-60 sm:px-3.5">
                           <FiPrinter size={15} aria-hidden="true" /> <span className="hidden sm:inline">Print</span>

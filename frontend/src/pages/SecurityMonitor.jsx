@@ -35,22 +35,25 @@ function AttendanceAvatar({ member }) {
   );
 }
 
+// Each badge says what it is about: a bare "Active" was read as the member
+// being active, not their subscription (panel defense, Dec 2026).
 function AttendanceBadges({ log }) {
   const badges = [];
+  const plan = log.plan_snapshot ? `${log.plan_snapshot} subscription` : 'Subscription';
   if (log.reactivated) {
-    badges.push(['Returned', 'info', 'Was Inactive; set back to Active by this check-in']);
+    badges.push(['Back from inactive', 'info', 'The member was Inactive (no recent visits); this check-in made them Active again']);
   }
   if (log.subscription_status === 'paused') {
-    badges.push(['Paused', 'default', 'Subscription paused: resume it on the Packages page when the member is back']);
+    badges.push(['Subscription paused', 'default', `${plan} paused: resume it on the Packages page when the member is back`]);
   } else if (log.subscription_status === 'expired') {
-    badges.push(['Expired', 'warning', 'Subscription expired: ask the member to renew']);
+    badges.push(['Subscription expired', 'warning', `${plan} expired: ask the member to renew`]);
   } else if (log.subscription_status === 'none') {
-    badges.push(['No Sub', 'default', 'No subscription on record']);
+    badges.push(['No subscription', 'default', 'No subscription on record']);
   } else if (log.subscription_status === 'active') {
-    badges.push(['Active', 'success', 'Subscription active']);
+    badges.push(['Subscription active', 'success', `${plan} active`]);
   }
   if (log.source === 'manual') {
-    badges.push(['Manual', 'default', 'Checked in by staff']);
+    badges.push(['Manual check-in', 'default', 'Checked in by staff']);
   }
   if (badges.length === 0) return null;
   return (

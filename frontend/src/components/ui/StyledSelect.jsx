@@ -2,6 +2,10 @@ import { Children, isValidElement, useEffect, useId, useLayoutEffect, useRef, us
 import { createPortal } from 'react-dom';
 import { FiCheck, FiChevronDown } from 'react-icons/fi';
 
+// The open list shows every option without a scrollbar when they fit on the
+// screen (about 8 options); it scrolls only when more options are hidden below.
+const LIST_MAX_HEIGHT = 420;
+
 export default function StyledSelect({
   value = '',
   onChange,
@@ -63,13 +67,13 @@ export default function StyledSelect({
       const edge = 8;
       const roomBelow = window.innerHeight - box.bottom - gap - edge;
       const roomAbove = box.top - gap - edge;
-      const wanted = Math.min(240, (listRef.current?.scrollHeight || 240));
+      const wanted = Math.min(LIST_MAX_HEIGHT, (listRef.current?.scrollHeight || LIST_MAX_HEIGHT));
       const openUp = roomBelow < wanted && roomAbove > roomBelow;
       setListPosition({
         left: Math.max(edge, box.left),
         minWidth: box.width,
         maxWidth: window.innerWidth - Math.max(edge, box.left) - edge,
-        maxHeight: Math.max(120, Math.min(240, openUp ? roomAbove : roomBelow)),
+        maxHeight: Math.max(120, Math.min(LIST_MAX_HEIGHT, openUp ? roomAbove : roomBelow)),
         ...(openUp ? { bottom: window.innerHeight - box.top + gap } : { top: box.bottom + gap }),
       });
     };

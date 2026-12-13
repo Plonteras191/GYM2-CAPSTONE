@@ -4,6 +4,7 @@ import { FiX, FiSave, FiLoader, FiPlus, FiEdit2, FiInfo, FiRefreshCw, FiAlertTri
 import useUnsavedChangesGuard from '../../../components/ui/useUnsavedChangesGuard.jsx';
 import SearchableMemberSelect from '../../../components/ui/SearchableMemberSelect.jsx';
 import StyledSelect from '../../../components/ui/StyledSelect';
+import DatePicker from '../../../components/ui/DatePicker';
 import { formatNumber } from '../../../utils/numberFormat';
 import { formatShortDay, getLocalDateString } from '../../../utils/dateFormat';
 import { isWalkInPackage } from '../packageCategories';
@@ -164,9 +165,9 @@ export default function SubscriptionFormModal({
                   onChange={memberId => setFormData({ ...formData, member_id: memberId })}
                 />
               </label>
-              {/* Phone and tablet: Package and Payment method side by side.
-                  Desktop: "contents" drops this wrapper, so the two-column form is unchanged. */}
-              <div className="grid grid-cols-2 gap-3 md:contents">
+              {/* Desktop rows: Member | Package, Start | Expiry, Payment method |
+                  Reference. Phone and tablet: one field per row, but the two dates
+                  side by side. */}
               <label className="block min-w-0">
                 <span className={labelClass}>Package</span>
                 <StyledSelect
@@ -181,12 +182,41 @@ export default function SubscriptionFormModal({
                   {filteredDropdownPlans.map(p => <option className="bg-panel text-ink dark:bg-field dark:text-ink" key={p.id} value={p.name} data-short={p.name}>{p.name} (₱{formatNumber(p.price)})</option>)}
                 </StyledSelect>
               </label>
+              {/* Desktop: "contents" drops this wrapper, so the dates are the form's second row. */}
+              <div className="grid grid-cols-2 gap-3 md:contents">
+              <label className="block min-w-0">
+                <span className={labelClass}>Start date</span>
+                <DatePicker
+                  label="Start date"
+                  required
+                  disabled={isLocked || hasStarted || isUpgrade}
+                  // A new sale may start up to 30 days back (a late entry) or 60 days ahead, as the server allows.
+                  min={isEditing ? (!isLocked && !hasStarted ? getLocalDateString() : undefined) : addDaysToDateString(getLocalDateString(), -30)}
+                  max={isLocked || hasStarted ? undefined : addDaysToDateString(getLocalDateString(), 60)}
+                  value={isUpgrade ? getLocalDateString() : formData.start_date}
+                  onChange={startDate => setFormData({ ...formData, start_date: startDate })}
+                  className={inputClass}
+                />
+                {dateNote && <span className="mt-1 hidden text-xs font-medium text-muted md:block">{dateNote}</span>}
+              </label>
+              <label className="block min-w-0">
+                <span className={labelClass}>Expiry date <span className="hidden normal-case md:inline">(worked out for you)</span></span>
+                <DatePicker
+                  label="Expiry date"
+                  placeholder="—"
+                  value={formData.end_date}
+                  disabled
+                  className={`${inputClass} cursor-not-allowed`}
+                />
+              </label>
+              </div>
+              {dateNote && <p className="-mt-2 text-xs font-medium text-muted md:hidden">{dateNote}</p>}
               <label className="block min-w-0">
                 <span className={labelClass}>Payment method</span>
                 <StyledSelect
                   required
                   value={formData.payment_method || ''}
-                  onChange={(e) => setFormData({ ...formData, payment_method: e.target.value })} 
+                  onChange={(e) => setFormData({ ...formData, payment_method: e.target.value })}
                   aria-label="Payment Method"
                   className={`${inputClass} ${formData.payment_method ? '' : '!text-muted dark:!text-muted'}`}
                 >
@@ -196,36 +226,7 @@ export default function SubscriptionFormModal({
                   <option className="bg-panel text-ink dark:bg-field dark:text-ink" value="Maya">Maya</option>
                 </StyledSelect>
               </label>
-              </div>
-              {/* Phone and tablet: start and expiry side by side; desktop unchanged. */}
-              <div className="grid grid-cols-2 gap-3 md:contents">
               <label className="block min-w-0">
-                <span className={labelClass}>Start date</span>
-                <input 
-                  type="date" 
-                  required 
-                  disabled={isLocked || hasStarted || isUpgrade}
-                  // A new sale may start up to 30 days back (a late entry) or 60 days ahead, as the server allows.
-                  min={isEditing ? (!isLocked && !hasStarted ? getLocalDateString() : undefined) : addDaysToDateString(getLocalDateString(), -30)}
-                  max={isLocked || hasStarted ? undefined : addDaysToDateString(getLocalDateString(), 60)}
-                  value={isUpgrade ? getLocalDateString() : formData.start_date}  
-                  onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
-                  className={inputClass}
-                />
-                {dateNote && <span className="mt-1 hidden text-xs font-medium text-muted md:block">{dateNote}</span>}
-              </label>
-              <label className="block min-w-0">
-                <span className={labelClass}>Expiry date <span className="hidden normal-case md:inline">(worked out for you)</span></span>
-                <input 
-                  type="date" 
-                  value={formData.end_date} 
-                  disabled 
-                  className={`${inputClass} cursor-not-allowed`}
-                />
-              </label>
-              </div>
-              {dateNote && <p className="-mt-2 text-xs font-medium text-muted md:hidden">{dateNote}</p>}
-              <label className="block">
               <span className={labelClass}>Reference number <span className="font-normal text-muted">(optional)</span></span>
               <input
                 type="text" 

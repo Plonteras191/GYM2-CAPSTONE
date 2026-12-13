@@ -3,6 +3,7 @@ import { fieldClass } from '../../../components/ui/field';
 import { FiX, FiSave, FiCalendar, FiChevronDown, FiEdit2, FiTrash2, FiCheck } from 'react-icons/fi';
 import useUnsavedChangesGuard from '../../../components/ui/useUnsavedChangesGuard.jsx';
 import ShadePicker from '../../../components/ui/ShadePicker.jsx';
+import DatePicker from '../../../components/ui/DatePicker';
 import { toBrandColor } from '../../../utils/brandColor';
 
 export default function CoachEventModal({
@@ -277,29 +278,29 @@ export default function CoachEventModal({
           )}
 
           <div className="grid grid-cols-2 gap-3">
-            <label className="block">
+            <label className="block min-w-0">
               <span className={labelClass}>Start date</span>
-              <input 
-                type="date" 
-                required 
-                value={eventForm.start_date} 
-                onChange={e => setEventForm({
+              <DatePicker
+                label="Start date"
+                required
+                value={eventForm.start_date}
+                onChange={startDate => setEventForm({
                   ...eventForm,
-                  start_date: e.target.value,
-                  end_date: eventForm.end_date < e.target.value ? e.target.value : eventForm.end_date,
+                  start_date: startDate,
+                  end_date: eventForm.end_date < startDate ? startDate : eventForm.end_date,
                 })}
-                className={inputClass} 
+                className={inputClass}
               />
             </label>
-            <label className="block">
+            <label className="block min-w-0">
               <span className={labelClass}>End date</span>
-              <input 
-                type="date" 
-                required 
+              <DatePicker
+                label="End date"
+                required
                 min={eventForm.start_date}
-                value={eventForm.end_date} 
-                onChange={e => setEventForm({ ...eventForm, end_date: e.target.value })} 
-                className={inputClass} 
+                value={eventForm.end_date}
+                onChange={endDate => setEventForm({ ...eventForm, end_date: endDate })}
+                className={inputClass}
               />
             </label>
           </div>

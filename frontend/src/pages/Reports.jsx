@@ -9,6 +9,7 @@ import SearchInput from '../components/ui/SearchInput';
 import TableShell, { CARD_GRID, Toolbar, MobileCard } from '../components/ui/TableShell';
 import { StatStrip, StatCell } from '../components/ui/StatStrip';
 import StyledSelect from '../components/ui/StyledSelect';
+import DatePicker from '../components/ui/DatePicker';
 import { fieldClass, thClass, tdClass } from '../components/ui/field';
 import { useLocation } from 'react-router-dom';
 import { useDataCache } from '../context/DataCacheContext';
@@ -489,14 +490,15 @@ export default function Reports() {
             </div>
 
             {range === 'custom' && (
-              <div className="grid grid-cols-1 gap-3 border-t border-line pt-3 min-[400px]:grid-cols-2 sm:flex sm:justify-end">
+              <div className="grid grid-cols-1 gap-3 border-t border-line pt-3 min-[480px]:grid-cols-2 sm:flex sm:justify-end">
                 <label className="flex min-w-0 items-center gap-2.5 text-[13px] font-medium text-ink-2">
                   <span className="w-9 shrink-0 sm:w-auto">From</span>
-                  <input type="date" value={startDate} max={endDate || undefined} onChange={(e) => setStartDate(e.target.value)} className={`${fieldClass} min-w-0 sm:w-44`} />
+                  {/* A report needs both dates, so there is no Clear. */}
+                  <DatePicker label="From date" clearable={false} value={startDate} max={endDate || undefined} onChange={setStartDate} className={fieldClass} containerClassName="min-w-0 flex-1 sm:w-44 sm:flex-none" />
                 </label>
                 <label className="flex min-w-0 items-center gap-2.5 text-[13px] font-medium text-ink-2">
                   <span className="w-9 shrink-0 sm:w-auto">To</span>
-                  <input type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)} className={`${fieldClass} min-w-0 sm:w-44`} />
+                  <DatePicker label="To date" clearable={false} value={endDate} min={startDate || undefined} onChange={setEndDate} className={fieldClass} containerClassName="min-w-0 flex-1 sm:w-44 sm:flex-none" />
                 </label>
               </div>
             )}

@@ -15,6 +15,7 @@ import IconButton from '../../../components/ui/IconButton';
 import TableShell, { CARD_GRID, Toolbar, TableLoading, CardListLoading, MobileCard } from '../../../components/ui/TableShell';
 import { thClass, tdClass, fieldClass } from '../../../components/ui/field';
 import StyledSelect from '../../../components/ui/StyledSelect';
+import DatePicker from '../../../components/ui/DatePicker';
 import { DATE_PRESETS } from '../hooks/useTransactions';
 
 const statusVariant = (status) => {
@@ -201,14 +202,15 @@ export default function TransactionTable({
         </div>
 
         {datePreset === 'custom' && (
-          <div className="grid grid-cols-1 gap-3 border-t border-line pt-3 min-[400px]:grid-cols-2 sm:flex sm:justify-end">
+          <div className="grid grid-cols-1 gap-3 border-t border-line pt-3 min-[480px]:grid-cols-2 sm:flex sm:justify-end">
             <label className="flex min-w-0 items-center gap-2.5 text-[13px] font-medium text-ink-2">
               <span className="w-9 shrink-0 sm:w-auto">From</span>
-              <input type="date" value={customStart} max={customEnd || undefined} onChange={(e) => setCustomStart(e.target.value)} className={`${fieldClass} min-w-0 sm:w-44`} />
+              {/* Either date may be left empty (Clear): "From Dec 1" or "Up to Dec 12". */}
+              <DatePicker label="From date" value={customStart} max={customEnd || undefined} onChange={setCustomStart} className={fieldClass} containerClassName="min-w-0 flex-1 sm:w-44 sm:flex-none" />
             </label>
             <label className="flex min-w-0 items-center gap-2.5 text-[13px] font-medium text-ink-2">
               <span className="w-9 shrink-0 sm:w-auto">To</span>
-              <input type="date" value={customEnd} min={customStart || undefined} onChange={(e) => setCustomEnd(e.target.value)} className={`${fieldClass} min-w-0 sm:w-44`} />
+              <DatePicker label="To date" value={customEnd} min={customStart || undefined} onChange={setCustomEnd} className={fieldClass} containerClassName="min-w-0 flex-1 sm:w-44 sm:flex-none" />
             </label>
           </div>
         )}

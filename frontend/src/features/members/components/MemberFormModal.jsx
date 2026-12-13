@@ -11,6 +11,7 @@ import { getLocalDateString } from '../../../utils/dateFormat';
 import Button from '../../../components/ui/Button';
 import { fieldClass, labelClass } from '../../../components/ui/field';
 import StyledSelect from '../../../components/ui/StyledSelect';
+import DatePicker from '../../../components/ui/DatePicker';
 
 // The first view is also used as the profile picture, so keep Front first.
 // Side views are slight turns: the face recognizer cannot use full profiles.
@@ -619,8 +620,26 @@ export default function MemberFormModal({ isOpen, isEditing, initialData, onClos
               <div className="grid grid-cols-2 items-start gap-x-3 gap-y-4 md:grid-cols-2 md:gap-x-4 lg:grid-cols-5">
                 <label className="block col-span-2 md:col-span-1">
                   <span className={labelClass}>Date <span className="normal-case">of</span> Birth<Required /></span>
-                  <input name="dob" type="date" required min={yearsAgo(100)} max={yearsAgo(10)} value={formData.dob || ''} onChange={e => { setFormData({...formData, dob: e.target.value}); trackFieldValidity('dob', e.currentTarget); }} aria-invalid={Boolean(invalidFields.dob)} className={getInputClass('dob')} />
-                  {invalidFields.dob && <FieldError>Check the date of birth. A member must be at least 10 years old.</FieldError>}
+                  <DatePicker
+                    label="Date of birth"
+                    startView="year"
+                    yearNote="Members must be at least 10 years old."
+                    invalidText="The date of birth is outside the allowed ages."
+                    name="dob"
+                    required
+                    min={yearsAgo(100)}
+                    max={yearsAgo(10)}
+                    value={formData.dob || ''}
+                    onChange={dob => {
+                      setFormData({ ...formData, dob });
+                      if (hasAttemptedSubmit) setInvalidFields(previous => ({ ...previous, dob: !(dob >= yearsAgo(100) && dob <= yearsAgo(10)) }));
+                    }}
+                    aria-invalid={Boolean(invalidFields.dob)}
+                    className={getInputClass('dob')}
+                  />
+                  {invalidFields.dob && (
+                    <FieldError>{formData.dob ? 'Check the date of birth. A member must be at least 10 years old.' : 'Choose the date of birth.'}</FieldError>
+                  )}
                 </label>
                 <label className="block min-w-0">
                   <span className={labelClass}>Height <span className="normal-case">(cm)</span><Required /></span>
