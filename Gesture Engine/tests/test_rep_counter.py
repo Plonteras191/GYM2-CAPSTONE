@@ -11,6 +11,7 @@ from pose_features import (
 )
 from rep_counter import (
     EXERCISE_ANGLES,
+    LIFT_RULES,
     MIN_REP_SECONDS,
     RepCounter,
     limits_for,
@@ -107,7 +108,7 @@ class RepCounterTests(unittest.TestCase):
         # The starting rules only: limits measured from the gym's recordings
         # (models/rep_limits.json) differ and are tested in ViewLimitsTests.
         with mock.patch('rep_counter.REP_LIMITS', {}):
-            for exercise in EXERCISE_ANGLES:
+            for exercise in set(EXERCISE_ANGLES) - set(LIFT_RULES):  # those: test_small_movement.py
                 counter = RepCounter(exercise)
                 perform_reps(counter, exercise, 3)
                 self.assertEqual(counter.count, 3, exercise)

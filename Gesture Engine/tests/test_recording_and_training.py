@@ -132,10 +132,11 @@ class SessionPlanTests(unittest.TestCase):
         self.assertEqual(plan[-1][0], 'IDLE')
 
     def test_new_means_the_exercises_the_camera_does_not_check_yet(self):
-        plan = collect_data.session_plan(['NEW'], 'rodel', recorded=self.done())
-        self.assertEqual([label for label, _ in plan], list(collect_data.NEW_CLASSES))
-        self.assertIn('DUMBBELL BICEPS CURL', collect_data.NEW_CLASSES)
-        self.assertNotIn('IDLE', collect_data.NEW_CLASSES)
+        # None since 2026-12-14 (the camera checks all 25).
+        self.assertEqual(collect_data.session_plan(['NEW'], 'rodel', recorded=self.done()), [])
+        with mock.patch.object(collect_data, 'NEW_CLASSES', ('DUMBBELL FLY',)):
+            plan = collect_data.session_plan(['NEW'], 'rodel', recorded=self.done())
+        self.assertEqual([label for label, _ in plan], ['DUMBBELL FLY'])
         plan = collect_data.session_plan(['dumbbell biceps curl'], 'rodel', recorded=self.done())
         self.assertEqual(plan, [('DUMBBELL BICEPS CURL', ['FRONT', 'LEFT', 'RIGHT'])])
 
@@ -200,7 +201,8 @@ class AccuracyTests(unittest.TestCase):
         # The camera does not check the Shrug, so at the gym it is never the answer.
         camera_guess = pd.Series(['GOBLET SQUAT', 'GOBLET SQUAT', None, None, 'IDLE', 'IDLE'], dtype=object)
         verified = [('GOBLET SQUAT', 'ana', 'FRONT', True), ('GOBLET SQUAT', 'ben', 'FRONT', False)]
-        table = train_model.accuracy_table(data, guess, camera_guess, verified).set_index('exercise')
+        with mock.patch.object(train_model, 'NEW_CLASSES', ('DUMBBELL SHRUG',)):  # as if the coach checked it
+            table = train_model.accuracy_table(data, guess, camera_guess, verified).set_index('exercise')
         self.assertEqual(table.loc['GOBLET SQUAT', 'all_views_%'], 50.0)
         self.assertEqual(table.loc['GOBLET SQUAT', 'camera_%'], 100.0)
         self.assertEqual(table.loc['GOBLET SQUAT', 'verified'], '1 of 2')
@@ -224,6 +226,9 @@ class AccuracyTests(unittest.TestCase):
             'person': ['ana', 'ana', 'ana', 'ben', 'ana'],
         })
         # The camera's own exercises are always trained, however few people.
+        patcher = mock.patch.object(train_model, 'NEW_CLASSES', ('DUMBBELL STANDING TRICEPS EXTENSION', 'DUMBBELL SHRUG'))
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.assertEqual(train_model.untrained_labels(data), {'DUMBBELL STANDING TRICEPS EXTENSION': 1})
         guess = pd.Series([None, None, 'DUMBBELL SHRUG', 'DUMBBELL SHRUG', None], dtype=object)
         table = train_model.accuracy_table(data, guess).set_index('exercise')
@@ -242,7 +247,8 @@ class AccuracyTests(unittest.TestCase):
     def test_new_exercises_nobody_recorded_yet_are_not_problems(self):
         rows = [('DUMBBELL BICEPS CURL', 'FRONT', person) for person in ('ana', 'ben') for _ in range(250)]
         data = pd.DataFrame(rows, columns=['class_label', 'view', 'person'])
-        with mock.patch('builtins.print') as printed:
+        with mock.patch('builtins.print') as printed, \
+                mock.patch.object(train_model, 'NEW_CLASSES', ('DUMBBELL BICEPS CURL', 'DUMBBELL FLY')):
             problems = train_model.report_counts(data)
         self.assertTrue(any(problem.startswith('DUMBBELL BICEPS CURL LEFT') for problem in problems))
         self.assertFalse(any(problem.startswith('DUMBBELL FLY') for problem in problems))
@@ -301,12 +307,14 @@ class UnseenPeopleTests(unittest.TestCase):
         # These made-up bodies never move; still_frames has its own test (test_small_movement.py).
         nobody_still = np.zeros(len(data), dtype=bool)
         with mock.patch.object(train_model, 'possible_exercises', side_effect=body_fits), \
-                mock.patch.object(train_model, 'still_frames', return_value=nobody_still):
+                mock.patch.object(train_model, 'still_frames', return_value=nobody_still), \
+                mock.patch.object(train_model, 'WORKOUT_CLASSES', ('GOBLET SQUAT',)), \
+                mock.patch.object(train_model, 'CAMERA_LABELS', ('GOBLET SQUAT', 'IDLE')):
             guess, camera_guess, verified = train_model.predict_unseen(data)
         self.assertTrue((guess == data['class_label']).all())
         checked = data['class_label'] != 'DUMBBELL SHRUG'
         self.assertTrue((camera_guess[checked] == data.loc[checked, 'class_label']).all())
-        self.assertTrue(camera_guess[~checked].isna().all())  # the camera does not check the Shrug yet
+        self.assertTrue(camera_guess[~checked].isna().all())  # as if the coach checked the Shrug
         self.assertEqual(sorted(verified), [('GOBLET SQUAT', 'ana', 'FRONT', True),
                                             ('GOBLET SQUAT', 'ben', 'FRONT', True)])
 

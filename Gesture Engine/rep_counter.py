@@ -16,13 +16,16 @@ Pure numpy, so it can be unit-tested without a camera or MediaPipe.
 
 import json
 import os
+from collections import deque
+
+import numpy as np
 
 # joint_angle and measured_angle live in pose_features (the posture checks
 # use them too) and are re-exported here.
 from pose_features import (  # noqa: F401
     L_ANKLE, L_EAR, L_ELBOW, L_FOOT_INDEX, L_HIP, L_KNEE, L_SHOULDER, L_WRIST,
     R_ANKLE, R_EAR, R_ELBOW, R_FOOT_INDEX, R_HIP, R_KNEE, R_SHOULDER, R_WRIST,
-    joint_angle, measured_angle,
+    MIN_VISIBILITY, joint_angle, measured_angle, torso_length,
 )
 
 _ELBOW = ((L_SHOULDER, L_ELBOW, L_WRIST), (R_SHOULDER, R_ELBOW, R_WRIST))
@@ -30,8 +33,8 @@ _SHOULDER = ((L_HIP, L_SHOULDER, L_ELBOW), (R_HIP, R_SHOULDER, R_ELBOW))
 _HIP = ((L_SHOULDER, L_HIP, L_KNEE), (R_SHOULDER, R_HIP, R_KNEE))
 _KNEE = ((L_HIP, L_KNEE, L_ANKLE), (R_HIP, R_KNEE, R_ANKLE))
 # A shrug lifts the shoulder towards the ear; a calf raise points the foot.
-# Both move only a little, so training may find a side too small to count
-# (the coach then confirms the reps, as the Training Plan shows).
+# Both angles move too little to count with, so these two are counted by how
+# far the body rises instead (LIFT_RULES); the angles only describe them.
 _NECK = ((L_EAR, L_SHOULDER, L_HIP), (R_EAR, R_SHOULDER, R_HIP))
 _ANKLE = ((L_KNEE, L_ANKLE, L_FOOT_INDEX), (R_KNEE, R_ANKLE, R_FOOT_INDEX))
 
@@ -77,6 +80,33 @@ EXERCISE_ANGLES = {
     'DUMBBELL STANDING CALF RAISE': _rule(_ANKLE, 105.0, 125.0),
 }
 
+# Exercises counted by how far the body rises, not by a joint angle: the rise
+# (in torso lengths) one repetition must reach, and what is measured. Only the
+# change matters, so the same rule holds from the front and from the sides.
+# From the recordings (2026-12-14): 5 to 16 calf raises and 2 to 8 shrugs in 15 s.
+LIFT_RULES = {
+    'DUMBBELL STANDING CALF RAISE': {'rise': 0.05, 'measure': 'body above the toes'},
+    'DUMBBELL SHRUG': {'rise': 0.03, 'measure': 'shoulders towards the ears'},
+}
+
+
+def lift_height(exercise, points):
+    """What LIFT_RULES measures, growing as the body (or shoulders) rises.
+
+    In image units; None when a joint it needs is hidden. Image y grows
+    downwards.
+    """
+    def middle(*joints):
+        seen = [float(points[joint, 1]) for joint in joints if points[joint, 3] >= MIN_VISIBILITY]
+        return sum(seen) / len(seen) if seen else None
+
+    if exercise == 'DUMBBELL SHRUG':
+        low, high = middle(L_EAR, R_EAR), middle(L_SHOULDER, R_SHOULDER)
+        return None if low is None or high is None else low - high
+    body, toes = middle(L_SHOULDER, R_SHOULDER, L_HIP, R_HIP), middle(L_FOOT_INDEX, R_FOOT_INDEX)
+    return None if body is None or toes is None else toes - body
+
+
 REP_LIMITS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'models', 'rep_limits.json')
 
 
@@ -101,6 +131,8 @@ def limits_for(exercise):
 
 def view_is_countable(exercise, view):
     """False when training found too little joint movement visible from there."""
+    if exercise in LIFT_RULES:
+        return True
     views = REP_LIMITS.get(exercise, {})
     return view not in views or views[view] is not None
 
@@ -119,6 +151,9 @@ def uncounted_view_note(exercise, view):
 MIN_REP_SECONDS = 0.4
 # Smoothing of the measured angle (0 = none, 1 = ignore new readings).
 ANGLE_SMOOTHING = 0.4
+# The same for LIFT_RULES: a rise is small, so a wobble inside one is likelier.
+MIN_LIFT_SECONDS = 0.8
+LIFT_TORSO_FRAMES = 15  # the torso length is the middle one of this many frames
 
 
 class RepCounter:
@@ -155,6 +190,11 @@ class RepCounter:
         self.rest_until = None      # no repetition counts before this time
         self.not_counted = 0        # repetitions done during a rest
         self.last_not_counted_at = None
+        self.lift = LIFT_RULES.get(self.exercise)
+        self.torsos = deque(maxlen=LIFT_TORSO_FRAMES)
+        self.height = None          # smoothed, in torso lengths
+        self.lowest = self.highest = None
+        self.raised = False
 
     @property
     def phase(self):
@@ -180,6 +220,8 @@ class RepCounter:
 
     def update(self, points, now=0.0, aspect=1.0):
         """Feed one frame of landmarks; returns the count so far."""
+        if self.lift:
+            return self._update_lift(points, now)
         angle = measured_angle(points, self.joints, aspect)
         if angle is None:
             return self.count  # joint hidden this frame: keep the state
@@ -201,6 +243,35 @@ class RepCounter:
                     self._repetition(now)
                     self.last_rep_at = now
                     self.last_rep_frame = self.frame
+        return self.count
+
+
+    def _update_lift(self, points, now):
+        """LIFT_RULES: a repetition is a rise of `rise` torso lengths from the
+        lowest point, then the same way down from the highest."""
+        torso, height = torso_length(points), lift_height(self.exercise, points)
+        if torso is None or height is None:
+            return self.count
+        self.torsos.append(torso)
+        height /= float(np.median(self.torsos))
+        self.frame += 1
+        if self.height is None:
+            self.height = self.lowest = self.highest = height
+            return self.count
+        self.height = ANGLE_SMOOTHING * self.height + (1.0 - ANGLE_SMOOTHING) * height
+        rise = self.lift['rise']
+        if self.raised:
+            self.highest = max(self.highest, self.height)
+            if self.height <= self.highest - rise:
+                self.raised, self.lowest = False, self.height
+                if self.last_rep_at is None or now - self.last_rep_at >= MIN_LIFT_SECONDS:
+                    self._repetition(now)
+                    self.last_rep_at = now
+                    self.last_rep_frame = self.frame
+        else:
+            self.lowest = min(self.lowest, self.height)
+            if self.height >= self.lowest + rise:
+                self.raised, self.highest = True, self.height
         return self.count
 
 

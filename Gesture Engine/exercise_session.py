@@ -7,7 +7,7 @@ never used. Pure numpy, so it can be unit-tested without a camera.
 import numpy as np
 
 from pose_features import MIN_VISIBILITY, body_view, joint_angle, joints_visible_for, posture_fits
-from rep_counter import EXERCISE_ANGLES, RepCounter, limits_for, view_is_countable
+from rep_counter import EXERCISE_ANGLES, LIFT_RULES, RepCounter, limits_for, view_is_countable
 
 # How much recent movement is looked at, and the least needed to judge it.
 MOVEMENT_SECONDS = 3.0
@@ -26,10 +26,11 @@ def movement_fits(exercise, history, aspect=1.0):
     history: (time, points) samples, oldest first. A curl bends the elbow
     with straight knees, a lunge bends the knee, so a curl is never taken
     for a lunge (or the reverse) because of one look-alike frame. Exercises
-    without a repetition rule always fit.
+    without a repetition rule, and those that bend no joint (LIFT_RULES),
+    always fit.
     """
     rule = EXERCISE_ANGLES.get(str(exercise).upper())
-    if rule is None:
+    if rule is None or str(exercise).upper() in LIFT_RULES:
         return True
     if not history:
         return False

@@ -15,18 +15,8 @@
     "DUMBBELL SINGLE LEG DEADLIFT": [
       "FRONT"
     ],
-    "DUMBBELL SHRUG": [
-      "FRONT",
-      "LEFT",
-      "RIGHT"
-    ],
     "DUMBBELL CONCENTRATION CURL": [
       "FRONT"
-    ],
-    "DUMBBELL STANDING CALF RAISE": [
-      "FRONT",
-      "LEFT",
-      "RIGHT"
     ]
   }
 }

@@ -60,9 +60,10 @@ python gesture_engine.py
 
 ### 2. Record real people for the workout model
 The model learns the 25 Training Plan exercises plus IDLE (standing, walking,
-resting). The camera checks some of them (`WORKOUT_CLASSES` in
-`pose_features.py`). The others (`NEW_CLASSES`) can be recorded and trained,
-but the coach keeps verifying them until they are moved into
+resting). Since 2026-12-14 the camera checks and verifies all 25
+(`WORKOUT_CLASSES` in `pose_features.py`); the coach's Verify button is the
+backup. An exercise put in `NEW_CLASSES` is still recorded and trained, but
+the coach keeps verifying them until they are moved into
 `WORKOUT_CLASSES` (and given their `gesture_class` in both `exercises.json`
 files and in `WorkoutController::GESTURE_CLASSES`). Once trained, the camera
 names them on the Gesture Monitor ("COACH VERIFY: ...") and they compete in
@@ -266,7 +267,8 @@ A face is named only when all of these hold: its distance to an enrolled photo i
 * **Stricter rule (2026-12-13).** Every exercise the model has learned competes in every answer, the coach's ones too; only planned exercises the body cannot be doing right now are taken out. On the recordings: wrong exercises marked done fell from 6 to 1 of 1,831 test replays, right ones from 54 to 43 of 101.
 * **The camera names what it sees.** A coach's exercise in today's plan that the model has learned is shown as "COACH VERIFY: name (85%)"; the coach still presses Verify. An exercise done steadily that is not in today's plan is shown as "LOOKS LIKE name - NOT IN TODAY'S PLAN" (5 of 7 readings at 70%, like a match).
 * **Rest between sets.** After every finished set the member must rest `SET_REST_SECONDS` (default 5; 0 = off) without a repetition before the next one counts. A repetition done during the rest does not count and the rest starts over, so a 9th repetition of an 8-repetition set never becomes the next set's first. The rest also holds before the next exercise, and while the member steps out of view. The monitor shows "SET 1 OF 3 DONE - REST 4 s" and "REST FIRST - THAT REP DID NOT COUNT".
-* **Exercises that hardly move the body (2026-12-14).** The Standing Calf Raise and the Shrug stay under `MOTION_MIN`, so they were always shown as "NOT MOVING". They now have their own lower limits (`SMALL_MOVEMENT_EXERCISES` in `pose_features.py`). The camera only names them; the coach presses Verify.
+* **Exercises that hardly move the body (2026-12-14).** The Standing Calf Raise and the Shrug stay under `MOTION_MIN`, so they were always shown as "NOT MOVING". They now have their own lower limits (`SMALL_MOVEMENT_EXERCISES` in `pose_features.py`). They bend no joint, so their repetitions are counted by how far the body (or the shoulders) rises (`LIFT_RULES` in `rep_counter.py`).
+* **Every exercise is verified by the camera (2026-12-14).** A task is marked done only after the exercise is recognized and all its repetitions are counted. Whole tasks replayed on people the model had not seen (10 repetitions): 136 of 285 recordings marked done, 1 marked as another exercise. A task the camera misses stays pending and the coach can press Verify. A Hammer Curl and a Biceps Curl planned the same day still go to the coach.
 * **Counted exercises.** For the exercises listed in `REP_EXERCISES` (default: all of them) the engine counts repetitions from the joint angle (elbow, shoulder, hip or knee) with smoothing and a down/up state change. The angle limits of each camera side come from the recordings (`models/rep_limits.json`); a side from which the joint hardly seems to move is recognized but not counted, and the coach is told (Training Plan and Gesture Monitor). The count is kept per member, so it continues if the pose track changes.
 * **Any order.** Every pending task of today is checked at the same time (`exercise_session.py`); the member may do them in any order or skip one. The moving joint decides which are possible (a curl bends the elbow, a lunge the knee), then the model must confirm one before it counts. Counts are kept per exercise.
 * **Progress and completion.** While counting, the engine sends `completed = false` with `counted_reps` every few seconds; Laravel keeps the highest value. When the target (sets × reps from the training plan) is reached it sends the final verification (`verified_by = ai`). Exercises that are not counted are verified when recognized, as described above.

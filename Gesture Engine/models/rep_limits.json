@@ -222,11 +222,6 @@
       152.9
     ]
   },
-  "DUMBBELL SHRUG": {
-    "FRONT": null,
-    "LEFT": null,
-    "RIGHT": null
-  },
   "DUMBBELL REAR LATERAL RAISE": {
     "FRONT": [
       50.5,
@@ -307,10 +302,5 @@
       100.8,
       139.8
     ]
-  },
-  "DUMBBELL STANDING CALF RAISE": {
-    "FRONT": null,
-    "LEFT": null,
-    "RIGHT": null
   }
 }

@@ -52,9 +52,9 @@ sys.path.insert(0, ENGINE_DIR)
 from exercise_session import MOVEMENT_SECONDS, possible_exercises  # noqa: E402
 from pose_features import (  # noqa: E402
     IDLE_LABEL, MODEL_INPUTS, MOVEMENT_FRAMES, NEW_CLASSES, RECORDED_CLASSES, SMALL_MOVEMENT_EXERCISES,
-    TRAINING_LABELS, VIEWS, WORKOUT_CLASSES, MotionTracker, measured_angle, model_input_from_rows,
+    TRAINING_LABELS, VIEWS, WORKOUT_CLASSES, MotionTracker, confidence_needed, measured_angle, model_input_from_rows,
 )
-from rep_counter import EXERCISE_ANGLES, REP_LIMITS_PATH  # noqa: E402
+from rep_counter import EXERCISE_ANGLES, LIFT_RULES, REP_LIMITS_PATH  # noqa: E402
 from workout_prediction import select_assigned_prediction  # noqa: E402
 
 warnings.filterwarnings('ignore')
@@ -261,10 +261,11 @@ def replay_recording(exercise, points, probabilities, classes, aspect=1.0):
     other trained exercise competes, the coach's ones too (the stricter rule,
     2026-12-13). Done once READINGS_AGREEING of the last READINGS_KEPT
     readings are the task, with the average and the latest reading at least
-    CONFIDENCE. Repetitions, the "NOT MOVING" check and the member's face are
+    CONFIDENCE (confidence_needed). Repetitions, the "NOT MOVING" check and the member's face are
     not replayed, so this is the best case for those.
     """
     expected = {exercise}
+    needed = confidence_needed(exercise, CONFIDENCE)
     readings = collections.deque(maxlen=READINGS_KEPT)
     history = []
     for step, body in enumerate(points):
@@ -281,8 +282,8 @@ def replay_recording(exercise, points, probabilities, classes, aspect=1.0):
         read = collections.Counter(label for label, _ in readings).most_common(1)[0][0]
         on_task = [confidence for label, confidence in readings if label == exercise]
         if (read == exercise and len(on_task) >= READINGS_AGREEING
-                and sum(on_task) / len(on_task) >= CONFIDENCE
-                and readings[-1][0] == exercise and readings[-1][1] >= CONFIDENCE):
+                and sum(on_task) / len(on_task) >= needed
+                and readings[-1][0] == exercise and readings[-1][1] >= needed):
             return True
     return False
 
@@ -489,6 +490,8 @@ def measure_rep_limits(data):
     """
     limits = {}
     for exercise in RECORDED_CLASSES:
+        if exercise in LIFT_RULES:
+            continue  # counted by how far the body rises, not by an angle
         for view in VIEWS:
             rows = data[(data['class_label'] == exercise) & (data['view'] == view)]
             lows, highs = [], []

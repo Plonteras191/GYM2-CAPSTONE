@@ -40,26 +40,28 @@ WORKOUT_CLASSES = (
     'DUMBBELL FRONT RAISE',
     # Switched on 2026-12-14: 4 people, 10 of 12 recordings named, none wrongly.
     'DUMBBELL STEP UP',
-)
-# The library's other exercises (their labels in exercises.json, which have no
-# gesture_class yet). They can be recorded (scripts/collect_data.py) and
-# trained (scripts/train_model.py), but the camera does not check them, so a
-# half-learned exercise never marks a member's task done; the coach presses
-# Verify. When one is recorded well enough, let the camera check it: move it
-# to WORKOUT_CLASSES, set its gesture_class in both exercises.json files
-# (frontend/public/dataset/data and backend/database/data) and add it to
-# WorkoutController::GESTURE_CLASSES.
-# With WORKOUT_CLASSES: 5 per body part. On 2026-12-13 the Palm Rotational Row
-# left (it looks the same as the Dumbbell Row to the camera: only the palms
-# turn) and the One Arm Row became the Single Leg Deadlift (standing, no
-# pull, one leg lifts straight back).
-NEW_CLASSES = (
-    'DUMBBELL FLY', 'DUMBBELL INCLINE FLY', 'DUMBBELL SINGLE LEG DEADLIFT',
-    'DUMBBELL DEADLIFT', 'DUMBBELL SHRUG', 'DUMBBELL REAR LATERAL RAISE',
+    # Switched on 2026-12-14: the CCTV verifies every exercise by itself.
+    'DUMBBELL FLY',
+    'DUMBBELL INCLINE FLY',
+    'DUMBBELL SINGLE LEG DEADLIFT',
+    'DUMBBELL DEADLIFT',
+    'DUMBBELL SHRUG',
+    'DUMBBELL REAR LATERAL RAISE',
     'DUMBBELL UPRIGHT ROW',
-    'DUMBBELL ARNOLD PRESS', 'DUMBBELL CONCENTRATION CURL', 'DUMBBELL BICEPS CURL',
-    'DUMBBELL STANDING TRICEPS EXTENSION', 'DUMBBELL STANDING CALF RAISE',
+    'DUMBBELL ARNOLD PRESS',
+    'DUMBBELL CONCENTRATION CURL',
+    'DUMBBELL BICEPS CURL',
+    'DUMBBELL STANDING TRICEPS EXTENSION',
+    'DUMBBELL STANDING CALF RAISE',
 )
+# Exercises of the library the camera does not check: recorded and trained,
+# but the coach presses Verify. None since 2026-12-14: the camera checks all 25
+# (asked by the user; replayed on people the model had not seen first). The
+# coach's Verify button still works for a task the camera missed. To take one
+# off the camera again, move it here, set its gesture_class to null in both
+# exercises.json files (frontend/public/dataset/data and backend/database/data)
+# and remove it from WorkoutController::GESTURE_CLASSES.
+NEW_CLASSES = ()
 # Every exercise that can be recorded and trained.
 RECORDED_CLASSES = WORKOUT_CLASSES + NEW_CLASSES
 # Exercises that differ only in what body points cannot show: the grip. When
@@ -72,8 +74,8 @@ LOOK_ALIKE_PAIRS = (
 # (about 0.08 torso lengths) and a shrug only the shoulders (about 0.12). Both
 # stayed under MOTION_MIN, so the monitor said "NOT MOVING" and the model was
 # never asked. They have their own, lower limit, and a lower confidence is
-# enough to name them because the coach still presses Verify: never move one
-# to WORKOUT_CLASSES without testing that again. Replayed 2026-12-14 on people
+# enough for them: they are only marked done once every repetition is counted
+# (rep_counter.LIFT_RULES). Replayed 2026-12-14 on people
 # the model had not seen: each named in 5 of 9 recordings (0 before), and
 # named wrongly in none of the others.
 SMALL_MOVEMENT_EXERCISES = frozenset({'DUMBBELL STANDING CALF RAISE', 'DUMBBELL SHRUG'})

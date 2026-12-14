@@ -11,8 +11,9 @@ sys.path.insert(0, ENGINE_DIR)
 sys.path.insert(0, os.path.join(ENGINE_DIR, 'scripts'))
 import train_model  # noqa: E402
 from pose_features import (  # noqa: E402
-    NEW_CLASSES, SMALL_MOVEMENT_EXERCISES, checkable_at_motion, confidence_needed,
+    SMALL_MOVEMENT_EXERCISES, checkable_at_motion, confidence_needed,
 )
+from rep_counter import LIFT_RULES, RepCounter, uncounted_view_note  # noqa: E402
 
 CALF, SQUAT = 'DUMBBELL STANDING CALF RAISE', 'GOBLET SQUAT'
 
@@ -31,10 +32,57 @@ class SmallMovementTests(unittest.TestCase):
         self.assertEqual(checkable_at_motion({CALF, SQUAT}, 0.5, 0.15), {CALF, SQUAT})
         self.assertEqual(checkable_at_motion({CALF, SQUAT}, None, 0.15), {CALF, SQUAT})
 
-    def test_only_they_get_the_lower_confidence_and_the_coach_verifies_them(self):
+    def test_only_they_get_the_lower_confidence_and_their_repetitions_are_counted(self):
         self.assertEqual(confidence_needed(CALF, 0.7), 0.5)
         self.assertEqual(confidence_needed(SQUAT, 0.7), 0.7)
-        self.assertTrue(SMALL_MOVEMENT_EXERCISES <= set(NEW_CLASSES))
+        self.assertEqual(SMALL_MOVEMENT_EXERCISES, set(LIFT_RULES))
+
+
+def body(rise=0.0, shoulders=0.0):
+    """Standing, torso 0.25 of the image: `rise` lifts everything above the
+    feet, `shoulders` only the shoulders (both in torso lengths)."""
+    points = np.zeros((33, 4), dtype=np.float32)
+    points[:, 3] = 0.95
+    points[:, 1] = 0.20
+    points[[11, 12], 1] = 0.30
+    points[[23, 24], 1] = 0.55
+    points[[25, 26], 1] = 0.72
+    points[:27, 1] -= 0.25 * rise
+    points[[11, 12], 1] -= 0.25 * shoulders
+    points[27:, 1] = 0.90
+    return points
+
+
+class LiftCounterTests(unittest.TestCase):
+    def count(self, exercise, reps, seconds=2.0, **amount):
+        counter = RepCounter(exercise)
+        (name, size), = amount.items()
+        steps = int(seconds * 10)
+        for frame in range(reps * steps + 5):
+            share = 0.5 - 0.5 * np.cos(2 * np.pi * frame / steps) if frame < reps * steps else 0.0
+            counter.update(body(**{name: size * share}), frame * 0.1)
+        return counter.count
+
+    def test_every_full_repetition_counts(self):
+        self.assertEqual(self.count(CALF, 10, rise=0.12), 10)
+        self.assertEqual(self.count('DUMBBELL SHRUG', 10, shoulders=0.10), 10)
+
+    def test_a_small_sway_does_not_count(self):
+        self.assertEqual(self.count(CALF, 10, rise=0.03), 0)
+        self.assertEqual(self.count('DUMBBELL SHRUG', 10, shoulders=0.015), 0)
+
+    def test_shaking_is_not_counted_as_repetitions(self):
+        self.assertLessEqual(self.count(CALF, 10, seconds=0.4, rise=0.2), 5)
+
+    def test_hidden_feet_keep_the_count(self):
+        counter = RepCounter(CALF, start=4)
+        hidden = body()
+        hidden[[31, 32], 3] = 0.1
+        self.assertEqual(counter.update(hidden, 0.0), 4)
+
+    def test_no_side_is_refused(self):
+        for view in ('FRONT', 'LEFT', 'RIGHT'):
+            self.assertIsNone(uncounted_view_note(CALF, view))
 
 
 class StillFrameTests(unittest.TestCase):

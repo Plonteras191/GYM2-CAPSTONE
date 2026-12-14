@@ -86,10 +86,11 @@ class TodaysPlanTests(unittest.TestCase):
 
     def test_the_coach_verifies_a_hammer_curl_planned_with_a_biceps_curl(self):
         plan, coach_verifies = self.load(('DUMBBELL HAMMER CURL', 'DUMBBELL HAMMER CURL'),
-                                         ('DUMBBELL BICEPS CURL', None),
+                                         ('DUMBBELL BICEPS CURL', None),  # planned before the camera checked it
                                          ('GOBLET SQUAT', 'GOBLET SQUAT'))
-        self.assertEqual(plan, {'DUMBBELL HAMMER CURL', 'GOBLET SQUAT'})
-        self.assertEqual(coach_verifies, {'DUMBBELL HAMMER CURL'})  # the Goblet Squat is still checked
+        self.assertEqual(plan, {'DUMBBELL HAMMER CURL', 'DUMBBELL BICEPS CURL', 'GOBLET SQUAT'})
+        # The Goblet Squat is still checked by the camera.
+        self.assertEqual(coach_verifies, {'DUMBBELL HAMMER CURL', 'DUMBBELL BICEPS CURL'})
 
     def test_without_its_look_alike_the_camera_checks_it(self):
         plan, coach_verifies = self.load(('DUMBBELL HAMMER CURL', 'DUMBBELL HAMMER CURL'),

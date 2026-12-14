@@ -302,7 +302,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('labels', nargs='+', metavar='label',
                         help=f"One or more of: {', '.join(TRAINING_LABELS)}; or ALL (every exercise, then IDLE) "
-                             "or NEW (the exercises the camera does not check yet).")
+                             "or NEW (the exercises the camera does not check yet; none now).")
     parser.add_argument('--person', required=True, help="Who is recording (letters, digits, - or _).")
     parser.add_argument('--train', action='store_true',
                         help="Train even if nothing new was recorded (training runs by itself after a recording).")

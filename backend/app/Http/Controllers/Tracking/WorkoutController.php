@@ -25,8 +25,8 @@ class WorkoutController extends Controller
 
     /**
      * The Training Plan exercises the camera checks, as the Gesture Engine
-     * labels them (pose_features.WORKOUT_CLASSES). The library's other
-     * exercises have no class: a coach verifies them.
+     * labels them (pose_features.WORKOUT_CLASSES). All 25 since
+     * 2026-12-14; a coach can still verify a task the camera missed.
      */
     public const GESTURE_CLASSES = [
         'INCLINE DUMBBELL PRESS',
@@ -42,6 +42,18 @@ class WorkoutController extends Controller
         'DUMBBELL LATERAL RAISE',
         'DUMBBELL FRONT RAISE',
         'DUMBBELL STEP UP',
+        'DUMBBELL FLY',
+        'DUMBBELL INCLINE FLY',
+        'DUMBBELL SINGLE LEG DEADLIFT',
+        'DUMBBELL DEADLIFT',
+        'DUMBBELL SHRUG',
+        'DUMBBELL REAR LATERAL RAISE',
+        'DUMBBELL UPRIGHT ROW',
+        'DUMBBELL ARNOLD PRESS',
+        'DUMBBELL CONCENTRATION CURL',
+        'DUMBBELL BICEPS CURL',
+        'DUMBBELL STANDING TRICEPS EXTENSION',
+        'DUMBBELL STANDING CALF RAISE',
     ];
 
     private static function gestureClassRule(): string

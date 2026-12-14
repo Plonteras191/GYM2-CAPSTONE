@@ -3,6 +3,7 @@
 import json
 import os
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -104,8 +105,8 @@ class PostureTests(unittest.TestCase):
         self.assertTrue(posture_fits('DUMBBELL HAMMER CURL', no_feet))
 
     def test_training_labels(self):
-        self.assertEqual(len(WORKOUT_CLASSES), 13)  # the first 11 + Front Raise + Step Up
-        self.assertEqual(len(NEW_CLASSES), 12)
+        self.assertEqual(len(WORKOUT_CLASSES), 25)  # the camera checks all of them since 2026-12-14
+        self.assertEqual(len(NEW_CLASSES), 0)
         self.assertFalse(set(WORKOUT_CLASSES) & set(NEW_CLASSES))
         self.assertEqual(len(set(RECORDED_CLASSES)), 25)  # 5 per body part
         # Every exercise that can be recorded can be checked and counted once it goes live.
@@ -136,6 +137,14 @@ class NotCheckedYetTests(unittest.TestCase):
 
     MODEL_CLASSES = ['DUMBBELL BICEPS CURL', 'DUMBBELL HAMMER CURL', 'GOBLET SQUAT', 'IDLE']
 
+    def setUp(self):
+        # The camera checks every exercise since 2026-12-14: as if the Biceps
+        # Curl had been given back to the coach.
+        checked = tuple(label for label in WORKOUT_CLASSES if label != 'DUMBBELL BICEPS CURL')
+        patcher = mock.patch('pose_features.WORKOUT_CLASSES', checked)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_tasks_only_match_exercises_the_camera_checks(self):
         self.assertEqual(camera_classes_by_key(self.MODEL_CLASSES),
                          {'DUMBBELLHAMMERCURL': 'DUMBBELL HAMMER CURL', 'GOBLETSQUAT': 'GOBLET SQUAT'})
@@ -143,7 +152,7 @@ class NotCheckedYetTests(unittest.TestCase):
 
     def test_not_checked_classes(self):
         self.assertEqual(not_checked_classes(self.MODEL_CLASSES), {'DUMBBELL BICEPS CURL'})
-        self.assertEqual(not_checked_classes(list(WORKOUT_CLASSES) + ['IDLE']), set())
+        self.assertEqual(not_checked_classes(['GOBLET SQUAT', 'IDLE']), set())
         self.assertEqual(not_checked_classes(None), set())
 
     def test_the_coachs_exercise_competes_with_the_camera_ones(self):
