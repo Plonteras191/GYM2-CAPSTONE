@@ -1,0 +1,428 @@
+{
+  "source": "Updated Current Plan For Development/Workout_Presets_30_Days.md",
+  "one_side_at_a_time": ["DUMBBELL CONCENTRATION CURL", "DUMBBELL KICKBACK", "DUMBBELL LUNGE", "DUMBBELL SINGLE LEG DEADLIFT", "DUMBBELL STANDING TRICEPS EXTENSION", "DUMBBELL STEP UP"],
+  "presets": {
+    "reduce_weight": {
+      "1": [
+        { "position": 1, "title": "Full Body", "note": null, "exercises": [
+          { "exercise": "GOBLET SQUAT", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "FLAT BENCH DUMBBELL PRESS", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "DUMBBELL ROMANIAN DEADLIFT", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "STANDING OVERHEAD PRESS", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "DUMBBELL STEP UP", "weeks": [[2, 16], [3, 16], [3, 20], [3, 24]] },
+          { "exercise": "DUMBBELL HAMMER CURL", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] }
+        ] }
+      ],
+      "2": [
+        { "position": 1, "title": "Full Body A", "note": null, "exercises": [
+          { "exercise": "GOBLET SQUAT", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "FLAT BENCH DUMBBELL PRESS", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "DUMBBELL STEP UP", "weeks": [[2, 16], [3, 16], [3, 20], [3, 24]] },
+          { "exercise": "DUMBBELL LATERAL RAISE", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL STANDING TRICEPS EXTENSION", "weeks": [[2, 20], [2, 24], [3, 20], [3, 24]] }
+        ] },
+        { "position": 4, "title": "Full Body B", "note": null, "exercises": [
+          { "exercise": "DUMBBELL DEADLIFT", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "INCLINE DUMBBELL PRESS", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "DUMBBELL LUNGE", "weeks": [[2, 16], [3, 16], [3, 20], [3, 24]] },
+          { "exercise": "STANDING OVERHEAD PRESS", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "DUMBBELL HAMMER CURL", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] }
+        ] }
+      ],
+      "3": [
+        { "position": 1, "title": "Full Body A", "note": null, "exercises": [
+          { "exercise": "GOBLET SQUAT", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "FLAT BENCH DUMBBELL PRESS", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "DUMBBELL STEP UP", "weeks": [[2, 16], [3, 16], [3, 20], [3, 24]] },
+          { "exercise": "DUMBBELL LATERAL RAISE", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL STANDING CALF RAISE", "weeks": [[2, 15], [3, 15], [3, 20], [3, 20]] }
+        ] },
+        { "position": 3, "title": "Full Body B", "note": null, "exercises": [
+          { "exercise": "DUMBBELL ROMANIAN DEADLIFT", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "STANDING OVERHEAD PRESS", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "DUMBBELL LUNGE", "weeks": [[2, 16], [3, 16], [3, 20], [3, 24]] },
+          { "exercise": "DUMBBELL PULLOVER", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL HAMMER CURL", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL STANDING TRICEPS EXTENSION", "weeks": [[2, 20], [2, 24], [3, 20], [3, 24]] }
+        ] },
+        { "position": 5, "title": "Full Body C", "note": null, "exercises": [
+          { "exercise": "DUMBBELL DEADLIFT", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "INCLINE DUMBBELL PRESS", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "GOBLET SQUAT", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "DUMBBELL REAR LATERAL RAISE", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL KICKBACK", "weeks": [[2, 20], [2, 24], [3, 20], [3, 24]] }
+        ] }
+      ],
+      "4": [
+        { "position": 1, "title": "Upper Body A", "note": null, "exercises": [
+          { "exercise": "FLAT BENCH DUMBBELL PRESS", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "STANDING OVERHEAD PRESS", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "DUMBBELL LATERAL RAISE", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL HAMMER CURL", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL STANDING TRICEPS EXTENSION", "weeks": [[2, 20], [2, 24], [3, 20], [3, 24]] }
+        ] },
+        { "position": 2, "title": "Lower Body A", "note": null, "exercises": [
+          { "exercise": "GOBLET SQUAT", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "DUMBBELL ROMANIAN DEADLIFT", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL STEP UP", "weeks": [[2, 16], [3, 16], [3, 20], [3, 24]] },
+          { "exercise": "DUMBBELL LUNGE", "weeks": [[2, 16], [3, 16], [3, 20], [3, 24]] },
+          { "exercise": "DUMBBELL STANDING CALF RAISE", "weeks": [[2, 15], [3, 15], [3, 20], [3, 20]] }
+        ] },
+        { "position": 4, "title": "Upper Body B", "note": null, "exercises": [
+          { "exercise": "INCLINE DUMBBELL PRESS", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "DUMBBELL ARNOLD PRESS", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "DUMBBELL REAR LATERAL RAISE", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL BICEPS CURL", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL KICKBACK", "weeks": [[2, 20], [2, 24], [3, 20], [3, 24]] }
+        ] },
+        { "position": 5, "title": "Lower Body B", "note": null, "exercises": [
+          { "exercise": "DUMBBELL DEADLIFT", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "GOBLET SQUAT", "weeks": [[2, 12], [3, 12], [3, 15], [4, 12]] },
+          { "exercise": "DUMBBELL SINGLE LEG DEADLIFT", "weeks": [[2, 16], [3, 16], [3, 20], [3, 24]] },
+          { "exercise": "DUMBBELL STANDING CALF RAISE", "weeks": [[2, 15], [3, 15], [3, 20], [3, 20]] }
+        ] }
+      ],
+      "5": [
+        { "position": 1, "title": "Lower Body A", "note": null, "exercises": [
+          { "exercise": "GOBLET SQUAT", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL ROMANIAN DEADLIFT", "weeks": [[2, 12], [2, 12], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL STEP UP", "weeks": [[2, 16], [2, 20], [3, 16], [3, 20]] },
+          { "exercise": "DUMBBELL LUNGE", "weeks": [[2, 16], [2, 20], [3, 16], [3, 20]] },
+          { "exercise": "DUMBBELL STANDING CALF RAISE", "weeks": [[2, 15], [2, 20], [3, 15], [3, 20]] }
+        ] },
+        { "position": 2, "title": "Push (chest, shoulders, triceps)", "note": null, "exercises": [
+          { "exercise": "FLAT BENCH DUMBBELL PRESS", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "STANDING OVERHEAD PRESS", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL FLY", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL LATERAL RAISE", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL STANDING TRICEPS EXTENSION", "weeks": [[2, 20], [2, 24], [3, 20], [3, 24]] }
+        ] },
+        { "position": 3, "title": "Pull (back, biceps)", "note": null, "exercises": [
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL REAR LATERAL RAISE", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL SHRUG", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL BICEPS CURL", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] }
+        ] },
+        { "position": 5, "title": "Lower Body B", "note": null, "exercises": [
+          { "exercise": "DUMBBELL DEADLIFT", "weeks": [[2, 12], [2, 12], [3, 12], [3, 12]] },
+          { "exercise": "GOBLET SQUAT", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL LUNGE", "weeks": [[2, 16], [2, 20], [3, 16], [3, 20]] },
+          { "exercise": "DUMBBELL STANDING CALF RAISE", "weeks": [[2, 15], [2, 20], [3, 15], [3, 20]] }
+        ] },
+        { "position": 6, "title": "Upper Body", "note": null, "exercises": [
+          { "exercise": "INCLINE DUMBBELL PRESS", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL ARNOLD PRESS", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL LATERAL RAISE", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL HAMMER CURL", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL KICKBACK", "weeks": [[2, 20], [2, 24], [3, 20], [3, 24]] }
+        ] }
+      ],
+      "6": [
+        { "position": 1, "title": "Legs A", "note": null, "exercises": [
+          { "exercise": "GOBLET SQUAT", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL ROMANIAN DEADLIFT", "weeks": [[2, 12], [2, 12], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL STEP UP", "weeks": [[2, 16], [2, 20], [3, 16], [3, 20]] },
+          { "exercise": "DUMBBELL LUNGE", "weeks": [[2, 16], [2, 20], [3, 16], [3, 20]] },
+          { "exercise": "DUMBBELL STANDING CALF RAISE", "weeks": [[2, 15], [2, 20], [3, 15], [3, 20]] }
+        ] },
+        { "position": 2, "title": "Push A", "note": null, "exercises": [
+          { "exercise": "FLAT BENCH DUMBBELL PRESS", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "STANDING OVERHEAD PRESS", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL INCLINE FLY", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL LATERAL RAISE", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL STANDING TRICEPS EXTENSION", "weeks": [[2, 20], [2, 24], [3, 20], [3, 24]] }
+        ] },
+        { "position": 3, "title": "Pull A", "note": null, "exercises": [
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL REAR LATERAL RAISE", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL SHRUG", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL BICEPS CURL", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] }
+        ] },
+        { "position": 4, "title": "Legs B", "note": null, "exercises": [
+          { "exercise": "DUMBBELL DEADLIFT", "weeks": [[2, 12], [2, 12], [3, 12], [3, 12]] },
+          { "exercise": "GOBLET SQUAT", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL LUNGE", "weeks": [[2, 16], [2, 20], [3, 16], [3, 20]] },
+          { "exercise": "DUMBBELL STANDING CALF RAISE", "weeks": [[2, 15], [2, 20], [3, 15], [3, 20]] }
+        ] },
+        { "position": 5, "title": "Push B", "note": null, "exercises": [
+          { "exercise": "INCLINE DUMBBELL PRESS", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL ARNOLD PRESS", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL PULLOVER", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL UPRIGHT ROW", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL KICKBACK", "weeks": [[2, 20], [2, 24], [3, 20], [3, 24]] }
+        ] },
+        { "position": 6, "title": "Pull B", "note": null, "exercises": [
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL REAR LATERAL RAISE", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL HAMMER CURL", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL CONCENTRATION CURL", "weeks": [[2, 20], [2, 24], [3, 20], [3, 24]] }
+        ] }
+      ],
+      "7": [
+        { "position": 1, "title": "Lower Body A", "note": null, "exercises": [
+          { "exercise": "GOBLET SQUAT", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL ROMANIAN DEADLIFT", "weeks": [[2, 12], [2, 12], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL STEP UP", "weeks": [[2, 16], [2, 20], [3, 16], [3, 20]] },
+          { "exercise": "DUMBBELL STANDING CALF RAISE", "weeks": [[2, 15], [2, 20], [3, 15], [3, 20]] }
+        ] },
+        { "position": 2, "title": "Upper Body A", "note": null, "exercises": [
+          { "exercise": "FLAT BENCH DUMBBELL PRESS", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "STANDING OVERHEAD PRESS", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL LATERAL RAISE", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL HAMMER CURL", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL STANDING TRICEPS EXTENSION", "weeks": [[2, 20], [2, 24], [3, 20], [3, 24]] }
+        ] },
+        { "position": 3, "title": "Light Day 1", "note": "Use about half of the normal weight. The sets and reps stay the same all month.", "exercises": [
+          { "exercise": "DUMBBELL SHRUG", "weeks": [[2, 15], [2, 15], [2, 15], [2, 15]] },
+          { "exercise": "DUMBBELL FRONT RAISE", "weeks": [[2, 15], [2, 15], [2, 15], [2, 15]] },
+          { "exercise": "DUMBBELL CONCENTRATION CURL", "weeks": [[2, 24], [2, 24], [2, 24], [2, 24]] },
+          { "exercise": "DUMBBELL KICKBACK", "weeks": [[2, 24], [2, 24], [2, 24], [2, 24]] }
+        ] },
+        { "position": 4, "title": "Lower Body B", "note": null, "exercises": [
+          { "exercise": "DUMBBELL DEADLIFT", "weeks": [[2, 12], [2, 12], [3, 12], [3, 12]] },
+          { "exercise": "GOBLET SQUAT", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL LUNGE", "weeks": [[2, 16], [2, 20], [3, 16], [3, 20]] },
+          { "exercise": "DUMBBELL STANDING CALF RAISE", "weeks": [[2, 15], [2, 20], [3, 15], [3, 20]] }
+        ] },
+        { "position": 5, "title": "Upper Body B", "note": null, "exercises": [
+          { "exercise": "INCLINE DUMBBELL PRESS", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL ARNOLD PRESS", "weeks": [[2, 12], [3, 12], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL REAR LATERAL RAISE", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL BICEPS CURL", "weeks": [[2, 12], [2, 15], [3, 12], [3, 15]] },
+          { "exercise": "DUMBBELL STANDING TRICEPS EXTENSION", "weeks": [[2, 20], [2, 24], [3, 20], [3, 24]] }
+        ] },
+        { "position": 6, "title": "Lower Body C (short)", "note": null, "exercises": [
+          { "exercise": "DUMBBELL STEP UP", "weeks": [[2, 16], [2, 20], [3, 16], [3, 20]] },
+          { "exercise": "DUMBBELL SINGLE LEG DEADLIFT", "weeks": [[2, 16], [2, 20], [3, 16], [3, 20]] },
+          { "exercise": "DUMBBELL STANDING CALF RAISE", "weeks": [[2, 15], [2, 20], [3, 15], [3, 20]] }
+        ] },
+        { "position": 7, "title": "Light Day 2", "note": "Use about half of the normal weight. The sets and reps stay the same all month.", "exercises": [
+          { "exercise": "DUMBBELL PULLOVER", "weeks": [[2, 15], [2, 15], [2, 15], [2, 15]] },
+          { "exercise": "DUMBBELL LATERAL RAISE", "weeks": [[2, 15], [2, 15], [2, 15], [2, 15]] },
+          { "exercise": "DUMBBELL REAR LATERAL RAISE", "weeks": [[2, 15], [2, 15], [2, 15], [2, 15]] },
+          { "exercise": "DUMBBELL KICKBACK", "weeks": [[2, 24], [2, 24], [2, 24], [2, 24]] }
+        ] }
+      ]
+    },
+    "gain_muscle": {
+      "1": [
+        { "position": 1, "title": "Full Body", "note": null, "exercises": [
+          { "exercise": "GOBLET SQUAT", "weeks": [[2, 10], [3, 10], [3, 12], [4, 10]] },
+          { "exercise": "FLAT BENCH DUMBBELL PRESS", "weeks": [[2, 10], [3, 10], [3, 12], [4, 10]] },
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 10], [3, 10], [3, 12], [4, 10]] },
+          { "exercise": "DUMBBELL ROMANIAN DEADLIFT", "weeks": [[2, 10], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "STANDING OVERHEAD PRESS", "weeks": [[2, 10], [3, 10], [3, 12], [4, 10]] },
+          { "exercise": "DUMBBELL BICEPS CURL", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL STANDING TRICEPS EXTENSION", "weeks": [[2, 20], [3, 16], [3, 20], [3, 20]] }
+        ] }
+      ],
+      "2": [
+        { "position": 1, "title": "Full Body A", "note": null, "exercises": [
+          { "exercise": "GOBLET SQUAT", "weeks": [[2, 10], [3, 10], [3, 12], [4, 10]] },
+          { "exercise": "FLAT BENCH DUMBBELL PRESS", "weeks": [[2, 10], [3, 10], [3, 12], [4, 10]] },
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 10], [3, 10], [3, 12], [4, 10]] },
+          { "exercise": "STANDING OVERHEAD PRESS", "weeks": [[2, 10], [3, 10], [3, 12], [4, 10]] },
+          { "exercise": "DUMBBELL BICEPS CURL", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL STANDING TRICEPS EXTENSION", "weeks": [[2, 20], [3, 16], [3, 20], [3, 20]] },
+          { "exercise": "DUMBBELL STANDING CALF RAISE", "weeks": [[2, 15], [3, 15], [3, 15], [3, 20]] }
+        ] },
+        { "position": 4, "title": "Full Body B", "note": null, "exercises": [
+          { "exercise": "DUMBBELL ROMANIAN DEADLIFT", "weeks": [[2, 10], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "INCLINE DUMBBELL PRESS", "weeks": [[2, 10], [3, 10], [3, 12], [4, 10]] },
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 10], [3, 10], [3, 12], [4, 10]] },
+          { "exercise": "DUMBBELL LUNGE", "weeks": [[2, 16], [3, 16], [3, 20], [3, 20]] },
+          { "exercise": "DUMBBELL LATERAL RAISE", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL HAMMER CURL", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL KICKBACK", "weeks": [[2, 20], [3, 16], [3, 20], [3, 20]] }
+        ] }
+      ],
+      "3": [
+        { "position": 1, "title": "Full Body A", "note": null, "exercises": [
+          { "exercise": "GOBLET SQUAT", "weeks": [[2, 10], [3, 10], [3, 12], [4, 10]] },
+          { "exercise": "FLAT BENCH DUMBBELL PRESS", "weeks": [[2, 10], [3, 10], [3, 12], [4, 10]] },
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 10], [3, 10], [3, 12], [4, 10]] },
+          { "exercise": "DUMBBELL LATERAL RAISE", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL BICEPS CURL", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL STANDING CALF RAISE", "weeks": [[2, 15], [3, 15], [3, 15], [3, 20]] }
+        ] },
+        { "position": 3, "title": "Full Body B", "note": null, "exercises": [
+          { "exercise": "DUMBBELL ROMANIAN DEADLIFT", "weeks": [[2, 10], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "STANDING OVERHEAD PRESS", "weeks": [[2, 10], [3, 10], [3, 12], [4, 10]] },
+          { "exercise": "DUMBBELL PULLOVER", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL LUNGE", "weeks": [[2, 16], [3, 16], [3, 20], [3, 20]] },
+          { "exercise": "DUMBBELL REAR LATERAL RAISE", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL STANDING TRICEPS EXTENSION", "weeks": [[2, 20], [3, 16], [3, 20], [3, 20]] }
+        ] },
+        { "position": 5, "title": "Full Body C", "note": null, "exercises": [
+          { "exercise": "DUMBBELL DEADLIFT", "weeks": [[2, 10], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "INCLINE DUMBBELL PRESS", "weeks": [[2, 10], [3, 10], [3, 12], [4, 10]] },
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 10], [3, 10], [3, 12], [4, 10]] },
+          { "exercise": "DUMBBELL STEP UP", "weeks": [[2, 16], [3, 16], [3, 20], [3, 20]] },
+          { "exercise": "DUMBBELL HAMMER CURL", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL KICKBACK", "weeks": [[2, 20], [3, 16], [3, 20], [3, 20]] }
+        ] }
+      ],
+      "4": [
+        { "position": 1, "title": "Upper Body A", "note": null, "exercises": [
+          { "exercise": "FLAT BENCH DUMBBELL PRESS", "weeks": [[2, 10], [3, 10], [3, 12], [4, 10]] },
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 10], [3, 10], [3, 12], [4, 10]] },
+          { "exercise": "STANDING OVERHEAD PRESS", "weeks": [[2, 10], [3, 10], [3, 12], [4, 10]] },
+          { "exercise": "DUMBBELL FLY", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL BICEPS CURL", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL STANDING TRICEPS EXTENSION", "weeks": [[2, 20], [3, 16], [3, 20], [3, 20]] }
+        ] },
+        { "position": 2, "title": "Lower Body A", "note": null, "exercises": [
+          { "exercise": "GOBLET SQUAT", "weeks": [[2, 10], [3, 10], [3, 12], [4, 10]] },
+          { "exercise": "DUMBBELL ROMANIAN DEADLIFT", "weeks": [[2, 10], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL LUNGE", "weeks": [[2, 16], [3, 16], [3, 20], [3, 20]] },
+          { "exercise": "DUMBBELL STANDING CALF RAISE", "weeks": [[2, 15], [3, 15], [3, 15], [3, 20]] }
+        ] },
+        { "position": 4, "title": "Upper Body B", "note": null, "exercises": [
+          { "exercise": "INCLINE DUMBBELL PRESS", "weeks": [[2, 10], [3, 10], [3, 12], [4, 10]] },
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 10], [3, 10], [3, 12], [4, 10]] },
+          { "exercise": "DUMBBELL LATERAL RAISE", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL REAR LATERAL RAISE", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL HAMMER CURL", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL KICKBACK", "weeks": [[2, 20], [3, 16], [3, 20], [3, 20]] }
+        ] },
+        { "position": 5, "title": "Lower Body B", "note": null, "exercises": [
+          { "exercise": "DUMBBELL DEADLIFT", "weeks": [[2, 10], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "GOBLET SQUAT", "weeks": [[2, 10], [3, 10], [3, 12], [4, 10]] },
+          { "exercise": "DUMBBELL STEP UP", "weeks": [[2, 16], [3, 16], [3, 20], [3, 20]] },
+          { "exercise": "DUMBBELL STANDING CALF RAISE", "weeks": [[2, 15], [3, 15], [3, 15], [3, 20]] }
+        ] }
+      ],
+      "5": [
+        { "position": 1, "title": "Upper Body", "note": null, "exercises": [
+          { "exercise": "FLAT BENCH DUMBBELL PRESS", "weeks": [[2, 10], [3, 10], [3, 12], [4, 8]] },
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 10], [3, 10], [3, 12], [4, 8]] },
+          { "exercise": "STANDING OVERHEAD PRESS", "weeks": [[2, 10], [3, 10], [3, 12], [4, 8]] },
+          { "exercise": "DUMBBELL REAR LATERAL RAISE", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL BICEPS CURL", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL STANDING TRICEPS EXTENSION", "weeks": [[2, 20], [3, 16], [3, 20], [3, 20]] }
+        ] },
+        { "position": 2, "title": "Lower Body A", "note": null, "exercises": [
+          { "exercise": "GOBLET SQUAT", "weeks": [[2, 10], [3, 10], [3, 12], [4, 8]] },
+          { "exercise": "DUMBBELL ROMANIAN DEADLIFT", "weeks": [[2, 10], [3, 10], [3, 10], [3, 12]] },
+          { "exercise": "DUMBBELL LUNGE", "weeks": [[2, 16], [3, 16], [3, 16], [3, 20]] },
+          { "exercise": "DUMBBELL STANDING CALF RAISE", "weeks": [[2, 15], [3, 15], [3, 15], [3, 20]] }
+        ] },
+        { "position": 4, "title": "Push (chest, shoulders, triceps)", "note": null, "exercises": [
+          { "exercise": "INCLINE DUMBBELL PRESS", "weeks": [[2, 10], [3, 10], [3, 12], [4, 8]] },
+          { "exercise": "DUMBBELL ARNOLD PRESS", "weeks": [[2, 10], [3, 10], [3, 12], [4, 8]] },
+          { "exercise": "DUMBBELL INCLINE FLY", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL LATERAL RAISE", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL KICKBACK", "weeks": [[2, 20], [3, 16], [3, 20], [3, 20]] }
+        ] },
+        { "position": 5, "title": "Pull (back, biceps)", "note": null, "exercises": [
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 10], [3, 10], [3, 12], [4, 8]] },
+          { "exercise": "DUMBBELL REAR LATERAL RAISE", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL SHRUG", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL HAMMER CURL", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL CONCENTRATION CURL", "weeks": [[2, 20], [3, 16], [3, 20], [3, 20]] }
+        ] },
+        { "position": 6, "title": "Lower Body B", "note": null, "exercises": [
+          { "exercise": "DUMBBELL DEADLIFT", "weeks": [[2, 10], [3, 10], [3, 10], [3, 12]] },
+          { "exercise": "GOBLET SQUAT", "weeks": [[2, 10], [3, 10], [3, 12], [4, 8]] },
+          { "exercise": "DUMBBELL STEP UP", "weeks": [[2, 16], [3, 16], [3, 16], [3, 20]] },
+          { "exercise": "DUMBBELL STANDING CALF RAISE", "weeks": [[2, 15], [3, 15], [3, 15], [3, 20]] }
+        ] }
+      ],
+      "6": [
+        { "position": 1, "title": "Push A", "note": null, "exercises": [
+          { "exercise": "FLAT BENCH DUMBBELL PRESS", "weeks": [[2, 10], [3, 10], [3, 12], [4, 8]] },
+          { "exercise": "STANDING OVERHEAD PRESS", "weeks": [[2, 10], [3, 10], [3, 12], [4, 8]] },
+          { "exercise": "DUMBBELL FLY", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL LATERAL RAISE", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL STANDING TRICEPS EXTENSION", "weeks": [[2, 20], [3, 16], [3, 20], [3, 20]] }
+        ] },
+        { "position": 2, "title": "Pull A", "note": null, "exercises": [
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 10], [3, 10], [3, 12], [4, 8]] },
+          { "exercise": "DUMBBELL REAR LATERAL RAISE", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL SHRUG", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL BICEPS CURL", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] }
+        ] },
+        { "position": 3, "title": "Legs A", "note": null, "exercises": [
+          { "exercise": "GOBLET SQUAT", "weeks": [[2, 10], [3, 10], [3, 12], [4, 8]] },
+          { "exercise": "DUMBBELL ROMANIAN DEADLIFT", "weeks": [[2, 10], [3, 10], [3, 10], [3, 12]] },
+          { "exercise": "DUMBBELL LUNGE", "weeks": [[2, 16], [3, 16], [3, 16], [3, 20]] },
+          { "exercise": "DUMBBELL STANDING CALF RAISE", "weeks": [[2, 15], [3, 15], [3, 15], [3, 20]] }
+        ] },
+        { "position": 4, "title": "Push B", "note": null, "exercises": [
+          { "exercise": "INCLINE DUMBBELL PRESS", "weeks": [[2, 10], [3, 10], [3, 12], [4, 8]] },
+          { "exercise": "DUMBBELL ARNOLD PRESS", "weeks": [[2, 10], [3, 10], [3, 12], [4, 8]] },
+          { "exercise": "DUMBBELL PULLOVER", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL LATERAL RAISE", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL KICKBACK", "weeks": [[2, 20], [3, 16], [3, 20], [3, 20]] }
+        ] },
+        { "position": 5, "title": "Pull B", "note": null, "exercises": [
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 10], [3, 10], [3, 12], [4, 8]] },
+          { "exercise": "DUMBBELL REAR LATERAL RAISE", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL HAMMER CURL", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL CONCENTRATION CURL", "weeks": [[2, 20], [3, 16], [3, 20], [3, 20]] }
+        ] },
+        { "position": 6, "title": "Legs B", "note": null, "exercises": [
+          { "exercise": "DUMBBELL DEADLIFT", "weeks": [[2, 10], [3, 10], [3, 10], [3, 12]] },
+          { "exercise": "GOBLET SQUAT", "weeks": [[2, 10], [3, 10], [3, 12], [4, 8]] },
+          { "exercise": "DUMBBELL STEP UP", "weeks": [[2, 16], [3, 16], [3, 16], [3, 20]] },
+          { "exercise": "DUMBBELL STANDING CALF RAISE", "weeks": [[2, 15], [3, 15], [3, 15], [3, 20]] }
+        ] }
+      ],
+      "7": [
+        { "position": 1, "title": "Push", "note": null, "exercises": [
+          { "exercise": "FLAT BENCH DUMBBELL PRESS", "weeks": [[2, 10], [3, 10], [3, 12], [4, 8]] },
+          { "exercise": "STANDING OVERHEAD PRESS", "weeks": [[2, 10], [3, 10], [3, 12], [4, 8]] },
+          { "exercise": "DUMBBELL LATERAL RAISE", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL STANDING TRICEPS EXTENSION", "weeks": [[2, 20], [3, 16], [3, 20], [3, 20]] }
+        ] },
+        { "position": 2, "title": "Pull", "note": null, "exercises": [
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 10], [3, 10], [3, 12], [4, 8]] },
+          { "exercise": "DUMBBELL REAR LATERAL RAISE", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL SHRUG", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL BICEPS CURL", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] }
+        ] },
+        { "position": 3, "title": "Legs A", "note": null, "exercises": [
+          { "exercise": "GOBLET SQUAT", "weeks": [[2, 10], [3, 10], [3, 12], [4, 8]] },
+          { "exercise": "DUMBBELL ROMANIAN DEADLIFT", "weeks": [[2, 10], [3, 10], [3, 10], [3, 12]] },
+          { "exercise": "DUMBBELL LUNGE", "weeks": [[2, 16], [3, 16], [3, 16], [3, 20]] },
+          { "exercise": "DUMBBELL STANDING CALF RAISE", "weeks": [[2, 15], [3, 15], [3, 15], [3, 20]] }
+        ] },
+        { "position": 4, "title": "Light Day 1", "note": "Use about half of the normal weight. The sets and reps stay the same all month.", "exercises": [
+          { "exercise": "DUMBBELL SINGLE LEG DEADLIFT", "weeks": [[2, 16], [2, 16], [2, 16], [2, 16]] },
+          { "exercise": "DUMBBELL FRONT RAISE", "weeks": [[2, 15], [2, 15], [2, 15], [2, 15]] },
+          { "exercise": "DUMBBELL CONCENTRATION CURL", "weeks": [[2, 24], [2, 24], [2, 24], [2, 24]] },
+          { "exercise": "DUMBBELL FLY", "weeks": [[2, 15], [2, 15], [2, 15], [2, 15]] }
+        ] },
+        { "position": 5, "title": "Upper Body", "note": null, "exercises": [
+          { "exercise": "INCLINE DUMBBELL PRESS", "weeks": [[2, 10], [3, 10], [3, 12], [4, 8]] },
+          { "exercise": "DUMBBELL ROW", "weeks": [[2, 10], [3, 10], [3, 12], [4, 8]] },
+          { "exercise": "DUMBBELL ARNOLD PRESS", "weeks": [[2, 10], [3, 10], [3, 12], [4, 8]] },
+          { "exercise": "DUMBBELL HAMMER CURL", "weeks": [[2, 12], [3, 10], [3, 12], [3, 12]] },
+          { "exercise": "DUMBBELL KICKBACK", "weeks": [[2, 20], [3, 16], [3, 20], [3, 20]] }
+        ] },
+        { "position": 6, "title": "Legs B", "note": null, "exercises": [
+          { "exercise": "DUMBBELL DEADLIFT", "weeks": [[2, 10], [3, 10], [3, 10], [3, 12]] },
+          { "exercise": "GOBLET SQUAT", "weeks": [[2, 10], [3, 10], [3, 12], [4, 8]] },
+          { "exercise": "DUMBBELL STEP UP", "weeks": [[2, 16], [3, 16], [3, 16], [3, 20]] },
+          { "exercise": "DUMBBELL STANDING CALF RAISE", "weeks": [[2, 15], [3, 15], [3, 15], [3, 20]] }
+        ] },
+        { "position": 7, "title": "Light Day 2", "note": "Use about half of the normal weight. The sets and reps stay the same all month.", "exercises": [
+          { "exercise": "DUMBBELL PULLOVER", "weeks": [[2, 15], [2, 15], [2, 15], [2, 15]] },
+          { "exercise": "DUMBBELL UPRIGHT ROW", "weeks": [[2, 15], [2, 15], [2, 15], [2, 15]] },
+          { "exercise": "DUMBBELL KICKBACK", "weeks": [[2, 24], [2, 24], [2, 24], [2, 24]] },
+          { "exercise": "DUMBBELL REAR LATERAL RAISE", "weeks": [[2, 15], [2, 15], [2, 15], [2, 15]] }
+        ] }
+      ]
+    }
+  }
+}

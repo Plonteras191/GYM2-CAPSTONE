@@ -119,6 +119,16 @@ class MembershipUpgradeHistoryTest extends TestCase
             $table->unsignedInteger('position')->default(0);
             $table->timestamps();
         });
+        Schema::create('workout_programs', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('member_id');
+            $table->string('goal', 20);
+            $table->unsignedTinyInteger('days_per_week');
+            $table->date('start_date');
+            $table->date('end_date');
+            $table->json('days');
+            $table->timestamps();
+        });
         // Read by the Program Monitoring tab of /api/reports.
         Schema::create('workout_logs', function (Blueprint $table) {
             $table->id();
@@ -138,6 +148,7 @@ class MembershipUpgradeHistoryTest extends TestCase
     protected function tearDown(): void
     {
         Schema::dropIfExists('workout_logs');
+        Schema::dropIfExists('workout_programs');
         Schema::dropIfExists('workout_plan_items');
         Schema::dropIfExists('attendances');
         Schema::dropIfExists('transactions');

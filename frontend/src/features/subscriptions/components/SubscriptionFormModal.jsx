@@ -7,10 +7,12 @@ import StyledSelect from '../../../components/ui/StyledSelect';
 import DatePicker from '../../../components/ui/DatePicker';
 import { formatNumber } from '../../../utils/numberFormat';
 import { formatShortDay, getLocalDateString } from '../../../utils/dateFormat';
-import { isWalkInPackage } from '../packageCategories';
+import { isWalkInPackage, isWithCoachPackage } from '../packageCategories';
 import { addDaysToDateString, getUpgradeAmountDue } from '../pricing';
 import { describeOngoingSubscription, findOngoingSubscription, isRunningSubscription } from '../subscriptionStatus';
 import { daysLeftToday, pausedDaysLeft } from '../subscriptionPause';
+import { bodyGoalLabel, daysPerWeekLabel } from '../trainingGoals';
+import TrainingGoalFields from './TrainingGoalFields';
 
 export default function SubscriptionFormModal({
   isOpen,
@@ -33,6 +35,8 @@ export default function SubscriptionFormModal({
   const typedFields = (data) => JSON.stringify({
     member_id: String(data.member_id ?? ''),
     plan_type: data.plan_type || '',
+    body_goal: data.body_goal || '',
+    days_per_week: data.days_per_week || '',
     start_date: String(data.start_date || '').slice(0, 10),
     payment_method: data.payment_method || '',
     reference_number: data.reference_number || '',
@@ -124,6 +128,8 @@ export default function SubscriptionFormModal({
     : 'the current period');
   // A new sale or an upgrade is paid now; a plain edit charges nothing.
   const isCharged = !isEditing || isUpgrade;
+  // Paying for With Coach also picks the member's ready-made 30-day training plan.
+  const picksTrainingPlan = isWithCoachPackage(selectedPlan) && isCharged && !blocksSale && !isLocked;
   const showEntranceFee = isCharged && !isUpgrade && entranceFee > 0;
   const dateNote = isUpgrade
     ? 'An upgrade starts today and runs the full length of the new package.'
@@ -165,8 +171,8 @@ export default function SubscriptionFormModal({
                   onChange={memberId => setFormData({ ...formData, member_id: memberId })}
                 />
               </label>
-              {/* Desktop rows: Member | Package, Start | Expiry, Payment method |
-                  Reference. Phone and tablet: one field per row, but the two dates
+              {/* Desktop rows: Member | Package, Body goal | Days per week (With Coach
+                  only), Start | Expiry, Payment method | Reference. Phone and tablet: one field per row, but the two dates
                   side by side. */}
               <label className="block min-w-0">
                 <span className={labelClass}>Package</span>
@@ -182,7 +188,14 @@ export default function SubscriptionFormModal({
                   {filteredDropdownPlans.map(p => <option className="bg-panel text-ink dark:bg-field dark:text-ink" key={p.id} value={p.name} data-short={p.name}>{p.name} (₱{formatNumber(p.price)})</option>)}
                 </StyledSelect>
               </label>
-              {/* Desktop: "contents" drops this wrapper, so the dates are the form's second row. */}
+              {picksTrainingPlan && (
+                <TrainingGoalFields
+                  bodyGoal={formData.body_goal}
+                  daysPerWeek={formData.days_per_week}
+                  onChange={choice => setFormData({ ...formData, ...choice })}
+                />
+              )}
+              {/* Desktop: "contents" drops this wrapper, so the dates are one row of the form. */}
               <div className="grid grid-cols-2 gap-3 md:contents">
               <label className="block min-w-0">
                 <span className={labelClass}>Start date</span>
@@ -308,6 +321,12 @@ export default function SubscriptionFormModal({
                         : '—'}
                     </span>
                   </div>
+                  {picksTrainingPlan && formData.body_goal && (
+                    <div className="flex items-baseline justify-between gap-4">
+                      <span className="shrink-0 text-muted">Training plan</span>
+                      <span className="text-right text-ink">30 days, {bodyGoalLabel(formData.body_goal)}, {daysPerWeekLabel(formData.days_per_week).toLowerCase()}</span>
+                    </div>
+                  )}
                   {isCharged && (
                     <>
                       <div className="!mt-3 border-t border-dashed border-line" />

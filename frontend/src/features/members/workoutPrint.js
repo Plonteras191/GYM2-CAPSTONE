@@ -1,7 +1,9 @@
+import { PLAN_WEEKS, restDayTip, restTip, weekIndexOf } from './trainingProgram';
+
 /**
- * Printable copies of a member's workout log and weekly workout plan, so the
- * member can take them home instead of asking the coach again. Each opens in
- * its own window and prints on A4 paper.
+ * Printable copies of a member's workout log, weekly workout plan and 30-day
+ * plan, so the member can take them home instead of asking the coach again.
+ * Each opens in its own window and prints on A4 paper.
  */
 
 const GYM_NAME = 'MUSCLE BROS.PH FITNESS GYM';
@@ -68,6 +70,8 @@ const page = (title, body) => `<!DOCTYPE html>
       .day h2 { font-size: 14px; margin: 0 0 6px; padding: 4px 8px; background: #111; color: #fff; }
       .rest { padding: 6px 8px; border: 1px dashed #999; color: #555; }
       .box { display: inline-block; width: 14px; height: 14px; border: 1px solid #111; }
+      td .box { vertical-align: -2px; }
+      .notes { margin: 0 0 14px; padding-left: 18px; }
       footer { margin-top: 18px; border-top: 1px solid #999; padding-top: 8px; font-size: 11px; color: #555; display: flex; justify-content: space-between; }
     </style>
   </head>
@@ -165,6 +169,54 @@ export function workoutPlanHtml({ memberName, packageName, routine, cameraChecks
       <span class="muted">The plan repeats every week until the coach changes it.</span>
     </div>
     ${days}
+  `);
+}
+
+/**
+ * The printable 30-day plan: a table for each workout of the week, with a
+ * column for each day it is done and a box to tick. `program` is one of the
+ * programs of /members/{id}/workout-program.
+ */
+export function programPlanHtml({ memberName, program }) {
+  const workouts = [0, 1, 2, 3, 4, 5, 6].map(position => {
+    const days = program.days.filter(day => (day.day - 1) % 7 === position);
+    const exercises = new Map(days.flatMap(day => day.exercises).map(exercise => [exercise.exercise, exercise]));
+    if (exercises.size === 0) return '';
+    return `<div class="day">
+      <h2>${esc(days.find(day => day.exercises.length > 0).title)}</h2>
+      <table>
+        <thead><tr>
+          <th>Exercise</th>
+          ${days.map(day => `<th class="num">Day ${day.day}${day.date ? `<br>${esc(formatDay(day.date, { month: 'short', day: 'numeric' }))}` : ''}</th>`).join('')}
+        </tr></thead>
+        <tbody>
+          ${[...exercises.values()].map(({ exercise: name, both_sides: bothSides }) => `<tr>
+            <td>${esc(titleCase(name))}${bothSides ? ' <span class="muted">(both sides together)</span>' : ''}</td>
+            ${days.map(day => {
+              const planned = day.exercises.find(exercise => exercise.exercise === name);
+              if (!planned) return '<td class="num">-</td>';
+              return `<td class="num">${planned.status === 'done' ? '&#10003;' : '<span class="box"></span>'} ${esc(planned.sets)} x ${esc(planned.reps)}</td>`;
+            }).join('')}
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+  }).join('');
+  const weeks = PLAN_WEEKS.slice(0, weekIndexOf(program.days.length) + 1);
+
+  return page(`30-Day Plan - ${memberName}`, `
+    <h1>${program.days.length}-Day Training Plan: ${esc(program.goal_label)}</h1>
+    <div class="facts">
+      <span><b>Member:</b> ${esc(memberName)}</span>
+      <span><b>Workouts:</b> ${program.workouts_total}</span>
+      ${program.days.every(day => day.date) ? `<span><b>Dates:</b> ${esc(formatDay(program.start_date))} to ${esc(formatDay(program.end_date))}</span>` : ''}
+    </div>
+    <ul class="notes">
+      ${weeks.map(week => `<li><b>${esc(week.name)}:</b> ${esc(week.tip)}</li>`).join('')}
+      <li>${esc(restTip(program.goal))}</li>
+      <li><b>Rest days:</b> ${esc(restDayTip(program.goal))}</li>
+    </ul>
+    ${workouts}
   `);
 }
 

@@ -245,7 +245,7 @@ class MemberController extends Controller
                         ]);
                 }
 
-                foreach (['workout_logs', 'workout_plan_items'] as $table) {
+                foreach (['workout_logs', 'workout_plan_items', 'workout_programs'] as $table) {
                     if (DB::getSchemaBuilder()->hasTable($table)) {
                         DB::table($table)->where('member_id', $member->id)->delete();
                     }

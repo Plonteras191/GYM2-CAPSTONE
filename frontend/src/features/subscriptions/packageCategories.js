@@ -3,6 +3,9 @@ import { toBrandColor } from '../../utils/brandColor';
 /** Walk-in packages are one-time visits: they are sold, not subscribed to. The kind decides, as on the server. */
 export const isWalkInPackage = (plan) => plan?.category === 'walk_in';
 
+/** With Coach packages come with a training plan. */
+export const isWithCoachPackage = (plan) => plan?.category === 'with_coach';
+
 export const getPackageCategoryLabel = (plan) => {
   if (plan?.category === 'with_coach') return 'With Coach Subscription';
   if (plan?.category === 'walk_in') return 'Walk-In';

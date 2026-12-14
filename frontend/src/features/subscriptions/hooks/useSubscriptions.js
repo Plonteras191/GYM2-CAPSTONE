@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import api from '../../../api';
 import { useDataCache } from '../../../context/DataCacheContext';
 import { isValidPackagePrice } from '../../../utils/priceInput';
-import { getPackageColor, getSubscriptionPlan } from '../packageCategories';
+import { getPackageColor, getSubscriptionPlan, isWithCoachPackage } from '../packageCategories';
 import { getPaymentMethodLabel } from '../../../utils/paymentMethod';
 import { getLocalDateString } from '../../../utils/dateFormat';
 import { formatNumber } from '../../../utils/numberFormat';
@@ -10,6 +10,7 @@ import { addDaysToDateString, countSubscriptionsInUse, daysBetweenDateStrings, g
 import { toBrandColor } from '../../../utils/brandColor';
 import { daysLeftToday, daysPausedSoFar, endDateIfResumedToday } from '../subscriptionPause';
 import { isRunningSubscription } from '../subscriptionStatus';
+import { DEFAULT_DAYS_PER_WEEK, trainingPlanMessage } from '../trainingGoals';
 
 export function useSubscriptions() {
   const { getCache, setCache, invalidateCache, invalidateCachePrefix } = useDataCache();
@@ -165,7 +166,9 @@ export function useSubscriptions() {
   // Cleaned default form fields
   const defaultForm = {
     id: '', member_id: '', plan_type: '', start_date: getLocalDateString(),
-    end_date: '', payment_method: '', reference_number: ''
+    end_date: '', payment_method: '', reference_number: '',
+    // With Coach only: which ready-made 30-day training plan the member gets.
+    body_goal: '', days_per_week: DEFAULT_DAYS_PER_WEEK
   };
   const [formData, setFormData] = useState(defaultForm);
   const [newPlan, setNewPlan] = useState({
@@ -273,7 +276,8 @@ export function useSubscriptions() {
   const handleOpenEditModal = (sub) => {
     setFormData({
       id: sub.id, member_id: sub.member?.id ?? sub.member_id ?? '', plan_type: getSubscriptionPlan(sub, plans)?.name || sub.plan_type, start_date: sub.start_date,
-      end_date: sub.end_date, payment_method: getPaymentMethodLabel(sub.payment_method), reference_number: sub.reference_number || ''
+      end_date: sub.end_date, payment_method: getPaymentMethodLabel(sub.payment_method), reference_number: sub.reference_number || '',
+      body_goal: '', days_per_week: DEFAULT_DAYS_PER_WEEK
     });
     setIsEditing(true);
     setIsModalOpen(true);
@@ -386,7 +390,10 @@ export function useSubscriptions() {
         // Editing never changes the status: Pause, Resume and Renew do.
         ...(isEditing ? {} : { status: 'Active' }),
         auto_renew: 0,
-        notes: cleanNotes
+        notes: cleanNotes,
+        ...((!isEditing || isUpgrade) && isWithCoachPackage(selectedPlan)
+          ? { body_goal: formData.body_goal, days_per_week: formData.days_per_week }
+          : {})
       };
       
       let successMessage = 'The subscription is saved.';
@@ -395,8 +402,10 @@ export function useSubscriptions() {
         if (response.data?.amount_charged !== undefined) {
           successMessage = `${response.data.message} Amount charged: ₱${formatNumber(response.data.amount_charged)}.`;
         }
+        successMessage += trainingPlanMessage(response.data?.training_plan);
       } else {
-        await api.post('/memberships', payload);
+        const response = await api.post('/memberships', payload);
+        successMessage += trainingPlanMessage(response.data?.training_plan);
       }
 
       invalidateCache('transactions_data');
@@ -425,7 +434,7 @@ export function useSubscriptions() {
   const handleCloseRenew = () => { if (!isRenewingRef.current) setRenewTarget(null); };
 
   /** Renew a subscription: extends a running one, or starts a new one when it has ended. */
-  const handleRenew = async ({ plan_id, payment_method, reference_number, amount }) => {
+  const handleRenew = async ({ plan_id, payment_method, reference_number, amount, ...trainingGoal }) => {
     if (!renewTarget || isRenewingRef.current) return;
     isRenewingRef.current = true;
     setIsRenewing(true);
@@ -435,6 +444,7 @@ export function useSubscriptions() {
         payment_method,
         reference_number: reference_number?.trim() || null,
         amount,
+        ...trainingGoal,
       });
       invalidateCache('transactions_data');
       invalidateCachePrefix('reports_');
@@ -446,7 +456,7 @@ export function useSubscriptions() {
       setAlertDialog({
         isOpen: true,
         title: 'Subscription renewed',
-        message: `${response.data.message} Amount received: ₱${formatNumber(response.data.amount_charged)}.`,
+        message: `${response.data.message} Amount received: ₱${formatNumber(response.data.amount_charged)}.${trainingPlanMessage(response.data.training_plan)}`,
         type: 'success',
       });
     } catch (error) {

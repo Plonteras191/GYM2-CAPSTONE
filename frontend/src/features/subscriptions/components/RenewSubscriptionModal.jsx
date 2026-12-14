@@ -1,12 +1,16 @@
 import React from 'react';
 import { FiX, FiRefreshCw, FiLoader } from 'react-icons/fi';
+import api from '../../../api';
 import { fieldClass, labelClass } from '../../../components/ui/field';
 import StyledSelect from '../../../components/ui/StyledSelect';
 import { formatNumber } from '../../../utils/numberFormat';
 import { getLocalDateString } from '../../../utils/dateFormat';
+import { isAfterClosing } from '../../../utils/gymHours';
 import { addDaysToDateString, formatDateString, getSubscriptionPrice, loyaltyCountOf } from '../pricing';
 import { isCurrentSubscription } from '../subscriptionStatus';
-import { isWalkInPackage } from '../packageCategories';
+import { isWalkInPackage, isWithCoachPackage } from '../packageCategories';
+import { DEFAULT_DAYS_PER_WEEK, bodyGoalLabel, daysPerWeekLabel } from '../trainingGoals';
+import TrainingGoalFields from './TrainingGoalFields';
 
 
 
@@ -21,12 +25,26 @@ export default function RenewSubscriptionModal({ subscription, subscriptions, pl
   const [chosenPlanId, setChosenPlanId] = React.useState('');
   const [paymentMethod, setPaymentMethod] = React.useState('');
   const [referenceNumber, setReferenceNumber] = React.useState('');
+  // With Coach: which 30-day training plan comes with the new month.
+  const [trainingGoal, setTrainingGoal] = React.useState({ body_goal: '', days_per_week: DEFAULT_DAYS_PER_WEEK });
 
+  const memberId = subscription?.member_id;
   React.useEffect(() => {
     setChosenPlanId('');
     setPaymentMethod('');
     setReferenceNumber('');
-  }, [subscription]);
+    setTrainingGoal({ body_goal: '', days_per_week: DEFAULT_DAYS_PER_WEEK });
+    if (!memberId) return undefined;
+    // Filled in with the member's last choice, unless staff already picked one.
+    let isCurrent = true;
+    api.get(`/members/${memberId}/workout-program`)
+      .then(res => {
+        const last = res.data?.last_choice;
+        if (isCurrent && last) setTrainingGoal(chosen => (chosen.body_goal ? chosen : last));
+      })
+      .catch(() => {});
+    return () => { isCurrent = false; };
+  }, [subscription, memberId]);
 
   if (!subscription) return null;
 
@@ -52,11 +70,18 @@ export default function RenewSubscriptionModal({ subscription, subscriptions, pl
     ? getSubscriptionPrice(selectedPlan, loyaltyCountOf(subscriptions, subscription.member_id))
     : { price: 0, entranceFee: 0 };
 
-  const canSave = Boolean(selectedPlan) && Boolean(paymentMethod) && !isSaving;
+  const picksTrainingPlan = isWithCoachPackage(selectedPlan);
+  const canSave = Boolean(selectedPlan) && Boolean(paymentMethod) && (!picksTrainingPlan || Boolean(trainingGoal.body_goal)) && !isSaving;
   const submit = (event) => {
     event.preventDefault();
     if (!canSave) return;
-    onConfirm({ plan_id: selectedPlan.id, payment_method: paymentMethod, reference_number: referenceNumber, amount: price });
+    onConfirm({
+      plan_id: selectedPlan.id,
+      payment_method: paymentMethod,
+      reference_number: referenceNumber,
+      amount: price,
+      ...(picksTrainingPlan ? trainingGoal : {}),
+    });
   };
 
   return (
@@ -114,6 +139,16 @@ export default function RenewSubscriptionModal({ subscription, subscriptions, pl
               </label>
             )}
 
+            {picksTrainingPlan && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <TrainingGoalFields
+                  bodyGoal={trainingGoal.body_goal}
+                  daysPerWeek={trainingGoal.days_per_week}
+                  onChange={choice => setTrainingGoal({ ...trainingGoal, ...choice })}
+                />
+              </div>
+            )}
+
             {/* Payment method and reference side by side. */}
             <div className="grid grid-cols-2 gap-3">
               <label className="block min-w-0">
@@ -159,6 +194,15 @@ export default function RenewSubscriptionModal({ subscription, subscriptions, pl
                     </span>
                   </span>
                 </div>
+                {picksTrainingPlan && trainingGoal.body_goal && (
+                  <div className="flex items-baseline justify-between gap-4">
+                    <span className="shrink-0 text-muted">Training plan</span>
+                    <span className="text-right">
+                      <span className="text-ink">30 days, {bodyGoalLabel(trainingGoal.body_goal)}, {daysPerWeekLabel(trainingGoal.days_per_week).toLowerCase()}</span>
+                      <span className="block text-xs text-muted">{isRunning ? 'Starts when the current plan is finished' : isAfterClosing() ? 'Starts tomorrow' : 'Starts today'}</span>
+                    </span>
+                  </div>
+                )}
                 <div className="!mt-3 border-t border-dashed border-line" />
                 <div className="flex items-baseline justify-between gap-4 pt-1.5">
                   <span className="text-ink-2">{selectedPlan ? `${selectedPlan.name} package` : 'Package'}</span>

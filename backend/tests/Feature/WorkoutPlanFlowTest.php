@@ -92,6 +92,17 @@ class WorkoutPlanFlowTest extends TestCase
             $table->unsignedSmallInteger('position')->default(0);
             $table->timestamps();
         });
+
+        Schema::create('workout_programs', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('member_id');
+            $table->string('goal', 20);
+            $table->unsignedTinyInteger('days_per_week');
+            $table->date('start_date');
+            $table->date('end_date');
+            $table->json('days');
+            $table->timestamps();
+        });
     }
 
     private function createCoachMembership(Member $member, array $attributes = []): void

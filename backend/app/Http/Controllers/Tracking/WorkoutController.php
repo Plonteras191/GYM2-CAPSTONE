@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Tracking;
 
 use App\Http\Controllers\Controller;
 use App\Models\Member\Member;
-use App\Models\Member\Membership;
 use App\Models\Tracking\WorkoutLog;
 use App\Models\Tracking\WorkoutPlanItem;
 use App\Services\WorkoutPlanScheduler;
+use App\Services\WorkoutProgramService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -95,7 +95,7 @@ class WorkoutController extends Controller
      * assigned again; and tasks are only made on days the member's With Coach
      * subscription runs (the weekly template is saved either way).
      */
-    public function syncPlan(Request $request, $id, WorkoutPlanScheduler $scheduler)
+    public function syncPlan(Request $request, $id, WorkoutPlanScheduler $scheduler, WorkoutProgramService $programs)
     {
         abort_unless(Member::whereKey($id)->exists(), 404);
 
@@ -114,9 +114,15 @@ class WorkoutController extends Controller
         // Monthly member cannot get one. A paused With Coach member keeps
         // theirs (they are coming back). An empty plan may always be saved,
         // so an old plan can be cleared.
-        if (!empty($validated['tasks']) && !$this->hasWithCoachSubscription((int) $id)) {
+        if (!empty($validated['tasks']) && !$scheduler->coachSubscription((int) $id)) {
             throw ValidationException::withMessages([
                 'tasks' => ['Training plans are for With Coach members. Sell or upgrade this member to With Coach first.'],
+            ]);
+        }
+        // Only a page opened before the 30-day plan was made still sends a weekly one.
+        if ($programs->isRunning((int) $id)) {
+            throw ValidationException::withMessages([
+                'tasks' => ['This member has a 30-day plan now. Open their profile again to see or change it.'],
             ]);
         }
 
@@ -179,6 +185,9 @@ class WorkoutController extends Controller
                     'gesture_class' => $task['gesture_class'] ?? null,
                 ]);
             }
+
+            // A 30-day plan that starts in these days keeps its own tasks.
+            $scheduler->fillUpcomingWeek((int) $id);
         });
 
         return response()->json([
@@ -191,34 +200,14 @@ class WorkoutController extends Controller
     }
 
     /**
-     * True when the member's With Coach subscription is running, starts later,
-     * or is paused. Older subscriptions without a package row go by their name.
+     * A member's most recent workout logs, the coming week's tasks included. A
+     * 30-day plan makes up to about 130 tasks, so this holds some months.
      */
-    private function hasWithCoachSubscription(int $memberId): bool
-    {
-        return Membership::where('member_id', $memberId)
-            ->where(function ($query) {
-                $query->where('status', Membership::PAUSED)
-                    ->orWhere(function ($running) {
-                        $running->where('status', 'Active')->whereDate('end_date', '>=', Carbon::today());
-                    });
-            })
-            ->where(function ($query) {
-                $query->whereHas('plan', fn ($plan) => $plan->where('category', 'with_coach'))
-                    ->orWhere(function ($unlinked) {
-                        $unlinked->whereDoesntHave('plan')
-                            ->whereRaw('LOWER(plan_type) LIKE ?', ['%with coach%']);
-                    });
-            })
-            ->exists();
-    }
-
-    /** A member's 50 most recent workout logs. */
     public function history($id)
     {
         return WorkoutLog::where('member_id', $id)
             ->orderBy('created_at', 'desc')
-            ->take(50)
+            ->take(500)
             ->get();
     }
 
@@ -259,6 +248,8 @@ class WorkoutController extends Controller
                         ->whereDate('date', '>=', Carbon::today());
                 })->orWhere('created_at', '>=', Carbon::now()->subDay());
             })
+            // Tasks of later days go last, so they never push today's off the list.
+            ->orderByRaw('CASE WHEN date >= ? THEN 1 ELSE 0 END', [Carbon::tomorrow()->toDateString()])
             ->orderBy('created_at', 'desc')
             ->take(50)
             ->get()

@@ -13,6 +13,7 @@ use App\Http\Controllers\Member\TransactionController;
 use App\Http\Controllers\AI\AiBridgeController;
 use App\Http\Controllers\AI\AttendanceController;
 use App\Http\Controllers\Tracking\WorkoutController;
+use App\Http\Controllers\Tracking\WorkoutProgramController;
 use App\Http\Controllers\Tracking\AttendanceTrackerController;
 
 // =====================================================================
@@ -98,6 +99,10 @@ Route::middleware('auth:sanctum')->group(function () {
     // --- 9. WORKOUTS (SUPERVISOR MODE) ---
     Route::get('/members/{id}/workout-plan', [WorkoutController::class, 'showPlan']);
     Route::post('/members/{id}/workout-plan', [WorkoutController::class, 'syncPlan']);
+    // The 30-day plan made from the body goal of a With Coach sale.
+    Route::get('/members/{id}/workout-program', [WorkoutProgramController::class, 'show']);
+    Route::post('/members/{id}/workout-program', [WorkoutProgramController::class, 'store']);
+    Route::put('/members/{id}/workout-program/{program}/days/{day}', [WorkoutProgramController::class, 'updateDay']);
     Route::get('/members/{id}/workouts', [WorkoutController::class, 'history']);
     Route::put('/workouts/{id}/manual-verify', [WorkoutController::class, 'manualVerify']);
     Route::get('/workouts/live', [WorkoutController::class, 'live']);

@@ -1,17 +1,23 @@
 import React, { useState } from 'react';
 import {
   FiX, FiMapPin, FiPhone, FiCalendar,
-  FiChevronDown, FiChevronUp, FiLock, FiPlus, FiTrash2, FiInfo, FiCamera, FiCheck, FiCopy, FiPrinter, FiLoader, FiSearch
+  FiChevronDown, FiChevronUp, FiLock, FiPlus, FiTrash2, FiCamera, FiCheck, FiCopy, FiPrinter, FiLoader
 } from 'react-icons/fi';
 import api from '../../../api';
-import { openPrintWindow, workoutLogHtml, workoutPlanHtml } from '../workoutPrint';
+import { openPrintWindow, programPlanHtml, workoutLogHtml, workoutPlanHtml } from '../workoutPrint';
 import MemberAttendanceCalendar from './MemberAttendanceCalendar';
 import Pagination from '../../../components/ui/Pagination';
 import StyledSelect from '../../../components/ui/StyledSelect';
+import Button from '../../../components/ui/Button';
 import ManualCheckInModal from '../../../components/ui/ManualCheckInModal';
+import { newPlanMessage, planDayLabel } from '../../subscriptions/trainingGoals';
+import ChangePlanModal from './ChangePlanModal';
+import ExerciseLibrary from './ExerciseLibrary';
 import ExerciseThumb from './ExerciseThumb';
+import ProgramView, { PlanNotice } from './ProgramView';
 import useUnsavedChangesGuard from '../../../components/ui/useUnsavedChangesGuard.jsx';
 import { getBmiInfo } from '../../../utils/bmi';
+import { getLocalDateString } from '../../../utils/dateFormat';
 import { isAfterClosing } from '../../../utils/gymHours';
 import DatePicker from '../../../components/ui/DatePicker';
 
@@ -93,7 +99,12 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
     if (typeof window === 'undefined' || window.innerWidth >= 1024) return;
     requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }, []);
-  const chooseTab = (key) => { setActiveTab(key); showTabContent(); };
+  const chooseTab = (key) => {
+    const openTab = () => { setActiveTab(key); showTabContent(); };
+    // Another tab closes an open Edit of the 30-day plan; the weekly plan keeps its changes.
+    if (isProgramDirty && key !== 'plan') unsavedChangesGuard.requestClose(openTab);
+    else openTab();
+  };
   const [attendance, setAttendance] = useState([]);
   const [isManualCheckInOpen, setIsManualCheckInOpen] = useState(false);
   const [workouts, setWorkouts] = useState([]);
@@ -111,15 +122,17 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
   const [exercisesLib, setExercisesLib] = useState([]);
   // Exercise class -> camera sides its repetitions cannot be counted from (written when the model is trained).
   const [notCountedViews, setNotCountedViews] = useState({});
-  const [exSearch, setExSearch] = useState('');
-  const [selectedBodyPart, setSelectedBodyPart] = useState('all');
-  const [cameraOnly, setCameraOnly] = useState(false);
   const [isCopyOpen, setIsCopyOpen] = useState(false);
-  const [exercisePage, setExercisePage] = useState(1);
   const [mobileCoachView, setMobileCoachView] = useState('routine');
   // The exercise just added on a phone, to say so under the day picker.
   const [lastAdded, setLastAdded] = useState(null);
   const [isSavingPlan, setIsSavingPlan] = useState(false);
+  // The 30-day plans (the answer of /workout-program). A member without one has the weekly plan.
+  const [programData, setProgramData] = useState(null);
+  const [isProgramDirty, setIsProgramDirty] = useState(false);
+  const [isChoosingProgram, setIsChoosingProgram] = useState(false);
+  // True = show the weekly plan while the first 30-day plan still has to start.
+  const [showWeekly, setShowWeekly] = useState(false);
   // The dates of the printed workout log: the last 7 days unless the coach picks others.
   const [printFrom, setPrintFrom] = useState(() => localDayKey(6));
   const [printTo, setPrintTo] = useState(() => localDayKey(0));
@@ -132,7 +145,6 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
     if (!isOpen || !member) return;
     let isCurrent = true;
     setActiveTab(initialTab || 'workouts');
-    if (initialTab && initialTab !== 'workouts') showTabContent();
     setWorkoutPage(1);
     setExpandedDate(null);
     setCoachNotes('');
@@ -140,21 +152,26 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
     notesLoadedRef.current = false;
     setWeeklyRoutine(defaultRoutine);
     setPlanLogs(null);
+    setProgramData(null);
+    setShowWeekly(false);
+    setIsChoosingProgram(false);
     setActiveDay(todayPlanDay());
     setIsProfileDataLoading(true);
     setProfileDataError('');
 
     (async () => {
       try {
-        const [attRes, workRes, planRes] = await Promise.all([
+        const [attRes, workRes, planRes, programRes] = await Promise.all([
           api.get(`/members/${member.id}/attendance`),
           api.get(`/members/${member.id}/workouts`),
-          api.get(`/members/${member.id}/workout-plan`)
+          api.get(`/members/${member.id}/workout-plan`),
+          api.get(`/members/${member.id}/workout-program`)
         ]);
         if (!isCurrent) return;
         setAttendance(attRes.data);
         setWorkouts(workRes.data);
         setPlanLogs(planRes.data);
+        setProgramData(programRes.data);
       } catch (err) {
         console.error('Failed to load profile logs', err);
         if (isCurrent) setProfileDataError('Member activity could not be loaded. Check your connection and retry.');
@@ -196,12 +213,16 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
       .then(d => { if (isCurrent) setNotCountedViews(d.not_counted || {}); })
       .catch(() => {});
     return () => { isCurrent = false; };
-  }, [isOpen, member, profileDataRetry, initialTab, showTabContent]);
+  }, [isOpen, member, profileDataRetry, initialTab]);
+
+  // Opened on the plan (the Training plan links in Members and Packages): go to it as soon as that tab shows.
+  const opensOnPlan = isOpen && initialTab === 'plan' && activeTab === 'plan';
+  React.useEffect(() => { if (opensOnPlan) showTabContent(); }, [opensOnPlan, showTabContent]);
 
   // The routine as last loaded from, or saved to, the server. Anything different is unsaved.
   const savedRoutineRef = React.useRef('');
   const isPlanDirty = isOpen && planLogs !== null && JSON.stringify(weeklyRoutine) !== savedRoutineRef.current;
-  const unsavedChangesGuard = useUnsavedChangesGuard(isPlanDirty);
+  const unsavedChangesGuard = useUnsavedChangesGuard(isPlanDirty || (isOpen && isProgramDirty));
 
   React.useEffect(() => {
     if (planLogs === null) return;
@@ -223,6 +244,30 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
     savedRoutineRef.current = JSON.stringify(routine);
   }, [planLogs, exercisesLib]);
 
+  // After a task is verified or a plan is changed: the workout log and the 30-day plan again.
+  const refreshWorkouts = async () => {
+    const [workRes, programRes] = await Promise.all([
+      api.get(`/members/${member.id}/workouts`),
+      api.get(`/members/${member.id}/workout-program`),
+    ]);
+    setWorkouts(workRes.data);
+    setProgramData(programRes.data);
+  };
+  // `next` is the new answer of /workout-program after Edit or Change plan.
+  const handleProgramChanged = async (next) => {
+    setProgramData(next);
+    try {
+      const [workRes, planRes] = await Promise.all([
+        api.get(`/members/${member.id}/workouts`),
+        api.get(`/members/${member.id}/workout-plan`),
+      ]);
+      setWorkouts(workRes.data);
+      setPlanLogs(planRes.data);
+    } catch (err) {
+      console.error('The plan was saved, but the workout logs could not be refreshed', err);
+    }
+  };
+
   // The task being verified, and why the last try failed (shown on that task).
   const [verifyingId, setVerifyingId] = useState(null);
   const [verifyError, setVerifyError] = useState(null);
@@ -232,15 +277,14 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
     setVerifyError(null);
     try {
       await api.put(`/workouts/${logId}/manual-verify`);
-      const res = await api.get(`/members/${member.id}/workouts`);
-      setWorkouts(res.data);
+      await refreshWorkouts();
     } catch (error) {
       const reason = Object.values(error.response?.data?.errors || {}).flat()[0]
         || error.response?.data?.message
         || 'Could not verify this task. Check your connection and try again.';
       setVerifyError({ logId, message: reason });
       // A task the camera verified meanwhile: show its real state.
-      api.get(`/members/${member.id}/workouts`).then(res => setWorkouts(res.data)).catch(() => {});
+      refreshWorkouts().catch(() => {});
     } finally {
       setVerifyingId(null);
     }
@@ -289,12 +333,8 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
 
     setIsSavingPlan(true);
     try {
-      const today = new Date();
-      const todayIndex = (today.getDay() + 6) % 7;
-      const tasks = daysOfWeek.flatMap((day, index) => {
-        const daysUntil = (index - todayIndex + 7) % 7;
-        const scheduledDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + daysUntil);
-        const date = [scheduledDate.getFullYear(), String(scheduledDate.getMonth() + 1).padStart(2, '0'), String(scheduledDate.getDate()).padStart(2, '0')].join('-');
+      const tasks = weeklyDays.flatMap(day => {
+        const date = getLocalDateString(getPlanDate(daysOfWeek.indexOf(day)));
         return weeklyRoutine[day].map(ex => ({
           exercise: ex.name.toUpperCase(),
           sets: Number(ex.sets),
@@ -311,7 +351,7 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
         onShowAlert('Plan saved', 'It starts when the member has a running With Coach subscription.', 'success');
       } else {
         const skipped = tasks.length - scheduled;
-        const lines = [`${scheduled} exercise${scheduled === 1 ? '' : 's'} set. It repeats every week.`];
+        const lines = [`${scheduled} exercise${scheduled === 1 ? '' : 's'} set. ${weeklyUntil ? `The 30-day plan takes over ${planDayLabel(weeklyUntil)}.` : 'It repeats every week.'}`];
         if (skipped > 0) lines.push(`${skipped} skipped (done today or after the subscription ends).`);
         if (tasks.some(task => !task.gesture_class)) lines.push("If the camera doesn't check an exercise, press Verify when it's done.");
         onShowAlert('Plan saved', lines.join('\n'), 'success');
@@ -358,14 +398,14 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
   const workoutsPerPage = 9;
   const totalWorkoutPages = Math.ceil(groupedWorkouts.length / workoutsPerPage);
   const currentGroupedWorkouts = groupedWorkouts.slice((workoutPage - 1) * workoutsPerPage, workoutPage * workoutsPerPage);
-  const bodyPartOptions = [...new Set(exercisesLib.map(ex => ex.body_part).filter(Boolean))].sort();
-  const matchingExercises = exercisesLib.filter(ex =>
-    (selectedBodyPart === 'all' || ex.body_part === selectedBodyPart) &&
-    (!cameraOnly || getGestureClass(ex)) &&
-    [ex.name, ex.target, ex.body_part, ex.equipment]
-      .some(value => value?.toLowerCase().includes(exSearch.trim().toLowerCase()))
-  );
   const plannedExerciseCount = daysOfWeek.reduce((total, day) => total + weeklyRoutine[day].length, 0);
+  // The day the first 30-day plan starts, when the weekly plan still has workouts before it.
+  const firstProgramDay = programData?.programs[0]?.start_date;
+  const weeklyUntil = firstProgramDay > getLocalDateString() && planLogs?.some(log => String(log.date).slice(0, 10) < firstProgramDay)
+    ? firstProgramDay
+    : null;
+  const weeklyDays = planDaysFromToday()
+    .filter(day => !weeklyUntil || getLocalDateString(getPlanDate(daysOfWeek.indexOf(day))) < weeklyUntil);
   // Copies the open day's exercises (with their sets and reps) onto another day, skipping ones already there.
   const copyDayTo = (targetDay) => {
     const existingIds = new Set(weeklyRoutine[targetDay].map(ex => ex.id));
@@ -373,9 +413,6 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
     setWeeklyRoutine({ ...weeklyRoutine, [targetDay]: [...weeklyRoutine[targetDay], ...additions] });
     setIsCopyOpen(false);
   };
-  const exercisesPerPage = 50;
-  const totalExercisePages = Math.ceil(matchingExercises.length / exercisesPerPage);
-  const currentExercises = matchingExercises.slice((exercisePage - 1) * exercisesPerPage, exercisePage * exercisesPerPage);
 
   const localDateKey = (date = new Date()) =>
     `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -401,8 +438,11 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
   const canPrintWorkouts = hasCoachPackage(member);
   // Training plans are part of With Coach. A paused With Coach member keeps theirs.
   const planMembership = coachMembership(member);
-  const canPlanWorkouts = Boolean(planMembership);
+  const programs = programData?.programs || [];
+  // Also when With Coach is paid but starts later.
+  const canPlanWorkouts = Boolean(planMembership) || programs.length > 0 || Boolean(programData?.new_plan_starts);
   const planIsPaused = planMembership?.status === 'Paused';
+  const showsProgram = programs.length > 0 && !(showWeekly && weeklyUntil);
   const memberFullName = `${member.firstName || member.first_name || ''} ${member.lastName || member.last_name || ''}`.trim();
   const printBlocked = () => onShowAlert('Print window blocked', 'The browser blocked the print window. Allow pop-ups for this page, then try again.', 'error');
   const printDatesValid = Boolean(printFrom && printTo && printFrom <= printTo);
@@ -410,6 +450,9 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
     if (!printDatesValid) return;
     const html = workoutLogHtml({ memberName: memberFullName, packageName: member.plan, logs: workouts, from: printFrom, to: printTo, statusOf: getTaskStatus });
     if (!openPrintWindow(html)) printBlocked();
+  };
+  const handlePrintProgram = (program) => {
+    if (!openPrintWindow(programPlanHtml({ memberName: memberFullName, program }))) printBlocked();
   };
   const handlePrintWorkoutPlan = () => {
     const html = workoutPlanHtml({ memberName: memberFullName, packageName: member.plan, routine: weeklyRoutine, cameraChecks: ex => Boolean(getGestureClass(ex)) });
@@ -559,8 +602,8 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
             </div>
           </div>
 
-          {/* RIGHT CONTENT */}
-          <div className="w-full lg:w-[68%] flex flex-col h-full bg-panel">
+          {/* RIGHT CONTENT. On a phone the plan always gets a whole screen, however short it is, so its tab can scroll up to the top. */}
+          <div className={`w-full lg:w-[68%] flex flex-col h-full bg-panel ${activeTab === 'plan' ? 'shrink-0 lg:shrink' : ''}`}>
             {/* Tabs */}
             {/* Phone: three equal tabs with short names, so all of them fit on any screen. */}
             <div ref={tabsRef} className="grid shrink-0 scroll-mt-0 grid-cols-3 border-b border-line px-2 pt-3 sm:flex sm:items-center sm:gap-6 sm:px-8 sm:pt-6">
@@ -785,7 +828,24 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                   </p>
                 </div>
               )}
-              {activeTab === 'plan' && canPlanWorkouts && (
+              {/* A 30-day plan */}
+              {activeTab === 'plan' && showsProgram && (
+                <ProgramView
+                  key={member.id}
+                  member={member}
+                  data={programData}
+                  library={exercisesLib}
+                  uncountedNote={uncountedNote}
+                  onSeeWeeklyPlan={weeklyUntil ? () => setShowWeekly(true) : undefined}
+                  onChanged={handleProgramChanged}
+                  onDirtyChange={setIsProgramDirty}
+                  onMoveToTop={showTabContent}
+                  onPrint={handlePrintProgram}
+                  onShowAlert={onShowAlert}
+                />
+              )}
+              {/* The weekly plan */}
+              {activeTab === 'plan' && canPlanWorkouts && !showsProgram && (
                 <div className="animate-in fade-in slide-in-from-bottom-2 relative flex h-full min-h-0 flex-col">
                   {/* Phone: switch between the exercise list and the day's plan. */}
                   <div className="mb-2 grid w-full shrink-0 grid-cols-2 gap-1 rounded-xl border border-line bg-field p-1 sm:hidden">
@@ -803,140 +863,78 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                   </div>
 
                   {planIsPaused && (
-                    <div role="note" className="mb-2 flex items-start gap-3 rounded-xl border border-warn/40 bg-warn-soft px-4 py-3 text-sm text-ink">
-                      <FiInfo size={18} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
-                      <p>
-                        <span className="font-semibold">{member.firstName}'s With Coach package is paused.</span>{' '}
-                        You can still change the plan. Its tasks start again when the package is resumed.
-                      </p>
-                    </div>
+                    <PlanNotice>
+                      <span className="font-semibold">{member.firstName}'s With Coach package is paused.</span>{' '}
+                      You can still change the plan. Its tasks start again when the package is resumed.
+                    </PlanNotice>
+                  )}
+                  {weeklyUntil ? (
+                    <PlanNotice
+                      action={(
+                        <Button size="sm" variant="outline" onClick={() => setShowWeekly(false)} disabled={isPlanDirty} title={isPlanDirty ? 'Save the plan first.' : undefined}>
+                          See the 30-day plan
+                        </Button>
+                      )}
+                    >
+                      This weekly plan is used until the 30-day plan starts {planDayLabel(weeklyUntil)}.
+                    </PlanNotice>
+                  ) : !planIsPaused && (
+                    <PlanNotice action={<Button size="sm" onClick={() => setIsChoosingProgram(true)}>Use a 30-day plan</Button>}>
+                      This plan repeats every week.
+                    </PlanNotice>
                   )}
 
                   <div className="relative flex min-h-0 flex-1 flex-col">
                   <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-panel shadow-sm sm:flex-row lg:absolute lg:inset-0">
 
                     {/* Exercise Library */}
-                    <div className={`w-full sm:w-1/2 min-h-0 min-w-0 flex flex-col overflow-y-auto border-b sm:overflow-hidden sm:border-b-0 sm:border-r border-line bg-field dark:bg-field ${mobileCoachView === 'library' ? 'flex flex-1' : 'hidden sm:flex'}`}>
-                      <div className="shrink-0 space-y-2 border-b border-line bg-panel p-3">
-                        {/* 1. Which day the exercises go to (on a phone you can change it here). */}
-                        <p className="hidden text-sm text-ink-2 sm:block">
-                          Adding to <span className="font-semibold text-ink">{activeDay}, {getPlanDate(daysOfWeek.indexOf(activeDay)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
-                        </p>
-                        <div className="sm:hidden">
-                          <label className="flex items-center gap-2">
-                            <span className="shrink-0 text-[13px] font-medium text-muted">Adding to</span>
-                            <StyledSelect
-                              value={activeDay}
-                              onChange={event => { setActiveDay(event.target.value); setIsCopyOpen(false); }}
-                              aria-label="Day to add exercises to"
-                              className="h-10 w-full min-w-0 rounded-lg border border-line bg-panel px-3 text-sm font-semibold text-ink"
-                            >
-                              {planDaysFromToday().map(day => {
-                                const dayIndex = daysOfWeek.indexOf(day);
-                                const count = weeklyRoutine[day].length;
-                                const when = dayIndex === todayPlanIndex()
-                                  ? `Today (${day.slice(0, 3)})`
-                                  : `${day.slice(0, 3)}, ${getPlanDate(dayIndex).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
-                                return (
-                                  <option key={day} value={day}>
-                                    {when} — {count === 0 ? 'no exercises' : `${count} exercise${count === 1 ? '' : 's'}`}
-                                  </option>
-                                );
-                              })}
-                            </StyledSelect>
-                          </label>
-                          <p aria-live="polite" className="mt-1 truncate px-0.5 text-xs text-muted">
-                            {lastAdded?.day === activeDay
-                              ? <span className="text-positive"><FiCheck size={12} className="mr-1 inline" aria-hidden="true" />Added {formatExerciseName(lastAdded.name)}</span>
-                              : weeklyRoutine[activeDay].length === 0 ? 'Nothing on this day yet. Tap Add below.' : null}
-                          </p>
-                        </div>
-
-                        {/* 2. Find an exercise. */}
-                        <div className="relative">
-                          <FiSearch size={15} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-                          <input
-                            type="text"
-                            placeholder="Search name, muscle or equipment"
-                            aria-label="Search exercises"
-                            value={exSearch}
-                            onChange={e => { setExSearch(e.target.value); setExercisePage(1); }}
-                            className="h-10 w-full rounded-lg border border-line bg-field pl-9 pr-9 text-sm text-ink outline-none placeholder:text-muted focus:border-focus focus:ring-2 focus:ring-focus/25"
-                          />
-                          {exSearch && (
-                            <button onClick={() => { setExSearch(''); setExercisePage(1); }} aria-label="Clear search" className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted hover:text-ink">
-                              <FiX size={14} />
-                            </button>
-                          )}
-                        </div>
-
-                        {/* 3. Narrow it down: body part, and camera-checked only. */}
-                        <div className="flex items-center gap-2">
+                    <ExerciseLibrary
+                      exercises={exercisesLib}
+                      uncountedNote={uncountedNote}
+                      dayName={activeDay}
+                      isAdded={ex => weeklyRoutine[activeDay].some(item => item.id === ex.id)}
+                      onAdd={handleAddExercise}
+                      className={`w-full border-b sm:flex sm:w-1/2 sm:border-b-0 sm:border-r ${mobileCoachView === 'library' ? 'flex flex-1' : 'hidden'}`}
+                    >
+                      {/* Which day the exercises go to (on a phone you can change it here). */}
+                      <p className="hidden text-sm text-ink-2 sm:block">
+                        Adding to <span className="font-semibold text-ink">{activeDay}, {getPlanDate(daysOfWeek.indexOf(activeDay)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+                      </p>
+                      <div className="sm:hidden">
+                        <label className="flex items-center gap-2">
+                          <span className="shrink-0 text-[13px] font-medium text-muted">Adding to</span>
                           <StyledSelect
-                            value={selectedBodyPart}
-                            onChange={e => { setSelectedBodyPart(e.target.value); setExercisePage(1); }}
-                            aria-label="Filter exercises by body part"
-                            className="h-10 w-full min-w-0 rounded-lg border border-line bg-panel px-3 text-sm font-medium text-ink outline-none focus:border-focus focus:ring-2 focus:ring-focus/25"
+                            value={activeDay}
+                            onChange={event => { setActiveDay(event.target.value); setIsCopyOpen(false); }}
+                            aria-label="Day to add exercises to"
+                            className="h-10 w-full min-w-0 rounded-lg border border-line bg-panel px-3 text-sm font-semibold text-ink"
                           >
-                            <option value="all">All body parts</option>
-                            {bodyPartOptions.map(bodyPart => <option key={bodyPart} value={bodyPart}>{formatExerciseName(bodyPart)}</option>)}
+                            {weeklyDays.map(day => {
+                              const dayIndex = daysOfWeek.indexOf(day);
+                              const count = weeklyRoutine[day].length;
+                              const when = dayIndex === todayPlanIndex()
+                                ? `Today (${day.slice(0, 3)})`
+                                : `${day.slice(0, 3)}, ${getPlanDate(dayIndex).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+                              return (
+                                <option key={day} value={day}>
+                                  {when} — {count === 0 ? 'no exercises' : `${count} exercise${count === 1 ? '' : 's'}`}
+                                </option>
+                              );
+                            })}
                           </StyledSelect>
-                          <button
-                            type="button"
-                            aria-pressed={cameraOnly}
-                            title="Show only exercises the camera can check"
-                            onClick={() => { setCameraOnly(on => !on); setExercisePage(1); }}
-                            className={`press inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-sm font-medium normal-case transition-colors ${cameraOnly ? 'border-positive/50 bg-positive-soft text-positive' : 'border-line bg-panel text-ink-2 hover:border-line-strong hover:text-ink'}`}
-                          >
-                            {cameraOnly ? <FiCheck size={14} aria-hidden="true" /> : <FiCamera size={14} aria-hidden="true" />} Camera only
-                          </button>
-                        </div>
+                        </label>
+                        <p aria-live="polite" className="mt-1 truncate px-0.5 text-xs text-muted">
+                          {lastAdded?.day === activeDay
+                            ? <span className="text-positive"><FiCheck size={12} className="mr-1 inline" aria-hidden="true" />Added {formatExerciseName(lastAdded.name)}</span>
+                            : weeklyRoutine[activeDay].length === 0 ? 'Nothing on this day yet. Tap Add below.' : null}
+                        </p>
                       </div>
-                      <div className="space-y-2 p-3 sm:flex-1 sm:overflow-y-auto">
-                        {currentExercises.length === 0 ? (
-                          <p className="py-8 text-center text-xs font-medium text-muted">No matching exercises</p>
-                        ) : currentExercises.map(ex => {
-                          return (
-                            <div key={ex.id} className="flex items-center bg-panel p-2 rounded-lg border border-line shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md group">
-                              <ExerciseThumb exercise={ex} cameraChecks={Boolean(getGestureClass(ex))} className="h-16 w-16" />
-                              <div className="flex-1 min-w-0 px-3">
-                                <span className="font-medium text-sm text-ink truncate block">{formatExerciseName(ex.name)}</span>
-                                <span className="text-xs text-muted capitalize truncate block mt-0.5">{ex.target || ex.body_part} · {ex.equipment}</span>
-                                {getGestureClass(ex) && (
-                                  <span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-positive">
-                                    <FiCamera size={12} aria-hidden="true" /> Camera checks this
-                                  </span>
-                                )}
-                                {uncountedNote(ex) && <span className="mt-0.5 block text-xs font-medium text-warn">{uncountedNote(ex)}</span>}
-                              </div>
-                              {weeklyRoutine[activeDay].some(item => item.id === ex.id) ? (
-                                <span className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-positive/40 bg-positive-soft px-3 text-sm font-medium text-positive">
-                                  <FiCheck size={15} aria-hidden="true" /> Added
-                                </span>
-                              ) : (
-                                <button onClick={() => handleAddExercise(ex)} aria-label={`Add ${ex.name} to ${activeDay}`} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg bg-brand-gold px-3 text-sm font-medium text-brand-dark shadow-sm transition-all hover:bg-brand-gold-500 active:scale-95">
-                                  <FiPlus size={15} aria-hidden="true" /> Add
-                                </button>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                      <Pagination
-                        currentPage={exercisePage}
-                        totalPages={totalExercisePages}
-                        onPageChange={setExercisePage}
-                        totalItems={matchingExercises.length}
-                        itemsPerPage={exercisesPerPage}
-                        itemsLabel="exercises"
-                        stacked
-                      />
-                    </div>
+                    </ExerciseLibrary>
 
                     {/* Selected Routine */}
                     <div className={`w-full sm:w-1/2 min-h-[14rem] min-w-0 flex flex-col bg-panel sm:min-h-0 ${mobileCoachView === 'routine' ? 'flex flex-1' : 'hidden sm:flex'}`}>
                       <div className="grid w-full flex-shrink-0 grid-cols-7 gap-1 border-b border-line bg-field p-1.5 dark:border-line dark:bg-field">
-                        {planDaysFromToday().map(day => {
+                        {weeklyDays.map(day => {
                           const dayIndex = daysOfWeek.indexOf(day);
                           const date = getPlanDate(dayIndex);
                           const isToday = dayIndex === todayPlanIndex();
@@ -980,7 +978,7 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
                           <div role="group" aria-label={`Copy ${activeDay}'s exercises to`} className="rounded-xl border border-line bg-panel p-3">
                             <p className="mb-2 text-sm text-ink-2">Copy all {weeklyRoutine[activeDay].length} exercise{weeklyRoutine[activeDay].length === 1 ? '' : 's'} from {activeDay} to:</p>
                             <div className="flex flex-wrap gap-2">
-                              {daysOfWeek.filter(day => day !== activeDay).map(day => (
+                              {daysOfWeek.filter(day => day !== activeDay && weeklyDays.includes(day)).map(day => (
                                 <button
                                   key={day}
                                   type="button"
@@ -1079,6 +1077,21 @@ export default function MemberProfileModal({ isOpen, member, onClose, onShowAler
         </div>
       </div>
     </div>
+    {isChoosingProgram && (
+      <ChangePlanModal
+        memberId={member.id}
+        title="30-day plan"
+        data={programData}
+        replaces="It takes the place of the weekly plan from then on."
+        onClose={() => setIsChoosingProgram(false)}
+        onSaved={next => {
+          setIsChoosingProgram(false);
+          setShowWeekly(false);
+          handleProgramChanged(next);
+          onShowAlert('New plan ready', newPlanMessage(next.programs[next.programs.length - 1]), 'success');
+        }}
+      />
+    )}
     {unsavedChangesGuard.dialog}
     </>
   );

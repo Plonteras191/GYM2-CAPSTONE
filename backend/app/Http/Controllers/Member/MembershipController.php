@@ -9,7 +9,9 @@ use App\Models\Member\MembershipPeriod;
 use App\Models\Member\Member;
 use App\Models\Member\Transaction;
 use App\Models\Gym\Plan;
+use App\Models\Tracking\WorkoutProgram;
 use App\Services\SubscriptionPricing;
+use App\Services\WorkoutProgramService;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -106,6 +108,7 @@ class MembershipController extends Controller
             'amount' => 'nullable|numeric|min:0|max:9999999.99',
             'reference_number' => 'nullable|string|max:100',
         ]);
+        $goal = $request->validate(WorkoutProgramService::rules());
 
         // A subscription needs a subscription package (not a walk-in one). The
         // package decides how long it lasts, whatever end date was sent.
@@ -120,7 +123,7 @@ class MembershipController extends Controller
 
         // The subscription, the member's plan and the payment are saved together,
         // or not at all. Locking the member stops two sales at the same moment.
-        $membership = DB::transaction(function () use ($request, $validatedData, $plan, &$price) {
+        $membership = DB::transaction(function () use ($request, $validatedData, $plan, $goal, &$price, &$program) {
             Member::whereKey($validatedData['member_id'])->lockForUpdate()->first();
 
             // A member has one subscription record. If it is still going, this
@@ -183,12 +186,18 @@ class MembershipController extends Controller
                 'status' => 'Complete',
                 'reference_number' => $request->reference_number
             ]);
+            $program = $this->giveTrainingPlan($plan, $membership->member_id, $goal, $membership->start_date);
             $this->afterChange($membership->member_id);
 
             return $membership;
         });
 
-        return response()->json(['message' => 'Subscription and Transaction created', 'membership' => $membership, 'amount_charged' => $price], 201);
+        return response()->json([
+            'message' => 'Subscription and Transaction created',
+            'membership' => $membership,
+            'amount_charged' => $price,
+            'training_plan' => $this->trainingPlanSummary($program),
+        ], 201);
     }
 
     public function update(Request $request, $id)
@@ -207,6 +216,7 @@ class MembershipController extends Controller
             'notes' => 'nullable|string'
             ,'reference_number' => 'nullable|string'
         ], self::VALIDATION_MESSAGES);
+        $goal = $request->validate(WorkoutProgramService::rules());
 
         // A subscription belongs to one member for good (a wrong member is fixed
         // by deleting the sale and selling to the right member).
@@ -259,7 +269,7 @@ class MembershipController extends Controller
 
         if ($isRunning && $newPlan && $membership->plan_id !== $newPlan->id) {
             $this->pricing()->ensureSubscriptionPackage($newPlan);
-            return DB::transaction(function () use ($membership, $newPlan, $validatedData, $request, $oldPlan) {
+            return DB::transaction(function () use ($membership, $newPlan, $validatedData, $request, $oldPlan, $goal) {
                 $membership = Membership::whereKey($membership->id)->lockForUpdate()->firstOrFail();
                 $oldPlan = $membership->plan;
                 $oldPlanName = $oldPlan?->name ?: $membership->plan_type;
@@ -314,10 +324,12 @@ class MembershipController extends Controller
                     'status' => 'Complete',
                     'reference_number' => $request->reference_number,
                 ]);
+                $program = $this->giveTrainingPlan($newPlan, $membership->member_id, $goal, $membership->start_date);
                 $this->afterChange($membership->member_id);
                 return response()->json([
                     'message' => 'Subscription upgraded. The full price of ' . $newPlan->name . ' was charged.',
                     'amount_charged' => $difference,
+                    'training_plan' => $this->trainingPlanSummary($program),
                     'membership' => $membership->fresh()->load('plan'),
                 ]);
             });
@@ -333,7 +345,13 @@ class MembershipController extends Controller
         }
 
         DB::transaction(function () use ($membership, $validatedData, $request) {
+            // Only a subscription that has not begun can move: its 30-day plan moves with it.
+            $oldStart = substr((string) $membership->start_date, 0, 10);
             $membership->update($validatedData);
+            if ($membership->member_id && $membership->wasChanged('start_date') && $oldStart > today()->toDateString()) {
+                $moved = (int) Carbon::parse($oldStart)->diffInDays(Carbon::parse($membership->start_date), false);
+                app(WorkoutProgramService::class)->shift($membership->member_id, $oldStart, $moved);
+            }
 
             // The payment method and reference number belong to the payment
             // too: the one that started this period (the sale or the renewal).
@@ -381,9 +399,10 @@ class MembershipController extends Controller
             // Ignored: the price is decided here (see SubscriptionPricing).
             'amount' => 'nullable|numeric|min:0|max:9999999.99',
         ]);
+        $goal = $request->validate(WorkoutProgramService::rules());
         $validated['payment_method'] = $this->pricing()->paymentMethod($validated['payment_method']);
 
-        return DB::transaction(function () use ($id, $validated) {
+        return DB::transaction(function () use ($id, $validated, $goal) {
             $membership = Membership::whereKey($id)->lockForUpdate()->firstOrFail();
             $member = $membership->member_id ? Member::find($membership->member_id) : null;
             if ($member) {
@@ -474,6 +493,8 @@ class MembershipController extends Controller
                 'status' => 'Complete',
                 'reference_number' => $validated['reference_number'] ?? null,
             ]);
+            // Renewed early: the new 30-day plan waits until the current one is finished.
+            $program = $this->giveTrainingPlan($plan, $member->id, $goal, $periodStart->toDateString(), afterCurrent: $isActive);
             $this->afterChange($member->id);
 
             return response()->json([
@@ -483,6 +504,7 @@ class MembershipController extends Controller
                 'amount_charged' => (float) $amount,
                 'period_start' => $periodStart->toDateString(),
                 'period_end' => $periodEnd->toDateString(),
+                'training_plan' => $this->trainingPlanSummary($program),
                 'membership' => $target->fresh()->load('plan'),
             ]);
         });
@@ -567,6 +589,7 @@ class MembershipController extends Controller
             $member = $membership->member_id ? Member::find($membership->member_id) : null;
             if ($member) {
                 $member->forceFill(['status' => 'Active', 'status_updated_at' => Carbon::now()])->save();
+                app(WorkoutProgramService::class)->resume($member->id, $pausedOn->toDateString(), $days);
             }
             $this->afterChange($membership->member_id);
 
@@ -660,6 +683,36 @@ class MembershipController extends Controller
     }
 
     /**
+     * Paid for With Coach with a body goal chosen: the ready-made 30-day plan
+     * goes into the member's Training Plan. Without a goal (a page opened before
+     * this existed) nothing is made, and the coach plans by hand.
+     */
+    private function giveTrainingPlan(Plan $plan, ?int $memberId, array $goal, $from, bool $afterCurrent = false): ?WorkoutProgram
+    {
+        if (!$memberId || $plan->category !== 'with_coach' || empty($goal['body_goal'])) {
+            return null;
+        }
+
+        return app(WorkoutProgramService::class)->assign(
+            $memberId,
+            $goal['body_goal'],
+            $goal['days_per_week'] ?? null,
+            substr((string) $from, 0, 10),
+            $afterCurrent,
+        );
+    }
+
+    /** What the page tells staff about the new 30-day plan. */
+    private function trainingPlanSummary(?WorkoutProgram $program): ?array
+    {
+        return $program ? [
+            'goal' => WorkoutProgramService::GOALS[$program->goal],
+            'days_per_week' => $program->days_per_week,
+            'start_date' => substr((string) $program->start_date, 0, 10),
+        ] : null;
+    }
+
+    /**
      * After a subscription changes: today's check-in shows the new subscription,
      * and the member's training tasks follow it (tasks only while a With Coach
      * subscription runs; a pause or a delete removes the pending ones).
@@ -743,6 +796,11 @@ class MembershipController extends Controller
             $membership = Membership::whereKey($id)->lockForUpdate()->firstOrFail();
             $memberId = $membership->member_id;
             $previous = $membership->periods()->first();
+
+            // The 30-day plans that came with the deleted period go with it.
+            WorkoutProgram::where('member_id', $memberId)
+                ->when($membership->period_opened_at, fn ($query, $openedAt) => $query->where('created_at', '>=', $openedAt))
+                ->delete();
 
             $this->inCurrentPeriod($membership->transactions(), $membership)
                 ->where('status', 'Complete')
