@@ -8,6 +8,7 @@ from gallery_health import (
     look_alike_pairs,
     report_lines,
 )
+from monitoring import caption_left, exercise_names
 from pose_features import hidden_body_parts
 from smoothing import LandmarkSmoother, OneEuroFilter
 
@@ -15,6 +16,26 @@ from smoothing import LandmarkSmoother, OneEuroFilter
 def unit(angle):
     """A 2-D unit vector: stands in for a face encoding in the gallery tests."""
     return [np.cos(angle), np.sin(angle)]
+
+
+class CaptionTests(unittest.TestCase):
+    def test_names_the_exercises_while_they_fit(self):
+        self.assertEqual(exercise_names({'DUMBBELL ROW'}), 'DUMBBELL ROW')
+        self.assertEqual(exercise_names({'GOBLET SQUAT', 'DUMBBELL ROW'}), 'DUMBBELL ROW OR GOBLET SQUAT')
+
+    def test_counts_them_when_the_list_is_too_long(self):
+        plan = ['GOBLET SQUAT', 'FLAT BENCH DUMBBELL PRESS', 'DUMBBELL ROW', 'DUMBBELL STEP UP',
+                'DUMBBELL LATERAL RAISE', 'DUMBBELL STANDING CALF RAISE']
+        self.assertEqual(exercise_names(plan), 'ONE OF YOUR 6 EXERCISES')
+
+    def test_captions_stay_off_the_cropped_sides(self):
+        self.assertEqual(caption_left(0, 300, 1000), 70)
+        self.assertEqual(caption_left(950, 300, 1000), 630)
+        self.assertEqual(caption_left(400, 300, 1000), 400)
+
+    def test_a_caption_wider_than_the_space_is_centred(self):
+        self.assertEqual(caption_left(500, 900, 1000), 50)
+        self.assertEqual(caption_left(500, 1200, 1000), 0)
 
 
 class OneEuroTests(unittest.TestCase):

@@ -1,20 +1,20 @@
 import unittest
 
-from workout_prediction import select_assigned_prediction, stable_reading, strongest_exercise
+from workout_prediction import read_steadily, select_assigned_prediction, stable_reading, strongest_exercise
 
 
 class AssignedWorkoutPredictionTests(unittest.TestCase):
-    def test_selects_the_best_assigned_class_even_when_an_unassigned_class_ranks_first(self):
+    def test_the_strongest_answer_is_the_exercise_at_any_percentage(self):
         prediction, confidence = select_assigned_prediction(
-            [0.05, 0.48, 0.47],
-            ["GOBLET SQUAT", "DUMBBELL ROW", "DUMBBELL LUNGE"],
+            [0.20, 0.18, 0.17, 0.16, 0.15, 0.14],
+            ["GOBLET SQUAT", "DUMBBELL ROW", "DUMBBELL LUNGE", "DUMBBELL FLY", "DUMBBELL SHRUG", "IDLE"],
             {"GOBLET SQUAT", "DUMBBELL LUNGE"},
         )
 
-        self.assertEqual(prediction, "DUMBBELL LUNGE")
-        self.assertAlmostEqual(confidence, 0.47)
+        self.assertEqual(prediction, "GOBLET SQUAT")
+        self.assertAlmostEqual(confidence, 0.20)
 
-    def test_waits_when_no_assigned_class_has_enough_probability(self):
+    def test_waits_when_an_unassigned_exercise_is_stronger(self):
         prediction, confidence = select_assigned_prediction(
             [0.20, 0.72, 0.08],
             ["GOBLET SQUAT", "DUMBBELL ROW", "DUMBBELL LUNGE"],
@@ -24,14 +24,14 @@ class AssignedWorkoutPredictionTests(unittest.TestCase):
         self.assertEqual(prediction, "WAITING")
         self.assertAlmostEqual(confidence, 0.72)
 
-    def test_scans_when_overall_confidence_is_low(self):
+    def test_waits_when_an_unassigned_exercise_is_only_a_little_stronger(self):
         prediction, confidence = select_assigned_prediction(
             [0.31, 0.36, 0.33],
             ["GOBLET SQUAT", "DUMBBELL ROW", "DUMBBELL LUNGE"],
             {"GOBLET SQUAT"},
         )
 
-        self.assertEqual(prediction, "SCANNING")
+        self.assertEqual(prediction, "WAITING")
         self.assertAlmostEqual(confidence, 0.36)
 
     def test_rejects_probability_class_count_mismatch(self):
@@ -67,6 +67,13 @@ class SeenExerciseTests(unittest.TestCase):
         # the Deadlift from the little that is left.
         label, _ = strongest_exercise([0.1, 0.8, 0.05, 0.05], self.CLASSES, ruled_out={"DUMBBELL ROMANIAN DEADLIFT"})
         self.assertIsNone(label)
+
+    def test_a_task_without_repetitions_needs_five_readings_at_any_confidence(self):
+        unsure = [("DUMBBELL BICEPS CURL", 0.50)] * 5
+        self.assertTrue(read_steadily(unsure, "DUMBBELL BICEPS CURL"))
+        self.assertFalse(read_steadily(unsure[:4], "DUMBBELL BICEPS CURL"))
+        self.assertFalse(read_steadily(unsure + [("IDLE", 0.9)], "DUMBBELL BICEPS CURL"))
+        self.assertFalse(read_steadily([], "DUMBBELL BICEPS CURL"))
 
     def test_stable_reading_needs_five_of_seven_and_the_latest(self):
         steady = [("GOBLET SQUAT", 0.8)] * 5

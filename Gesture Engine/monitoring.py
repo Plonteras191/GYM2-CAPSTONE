@@ -34,6 +34,34 @@ def monitoring_status(member_id, workout_eligible, has_plan=True):
     return MONITORED if workout_eligible and has_plan else EXCLUDED
 
 
+# The website fills its video box, which hides a little of the left and right
+# of the picture (about 6% each side on a desktop).
+CROPPED_SIDE = 0.07
+# Longer lists of exercises do not fit over the video.
+NAMES_MAX_CHARACTERS = 45
+
+
+def exercise_names(exercises):
+    """The exercises a member can do now, short enough for the caption.
+
+    A 30-day plan has up to 7 exercises a day: naming them all ran off both
+    sides of the video (2026-12-15). The website lists them beside it.
+    """
+    exercises = sorted(exercises)
+    names = ' OR '.join(exercises)
+    if len(exercises) < 2 or len(names) <= NAMES_MAX_CHARACTERS:
+        return names
+    return f"ONE OF YOUR {len(exercises)} EXERCISES"
+
+
+def caption_left(wanted, caption_width, frame_width):
+    """Left edge for a caption, away from the sides the website hides."""
+    margin = int(frame_width * CROPPED_SIDE)
+    if caption_width > frame_width - 2 * margin:
+        return max(0, (frame_width - caption_width) // 2)
+    return min(max(margin, wanted), frame_width - margin - caption_width)
+
+
 class FocusLock:
     """Picks the one member whose exercises are checked, and keeps them.
 

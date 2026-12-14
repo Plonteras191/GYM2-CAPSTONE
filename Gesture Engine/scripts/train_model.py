@@ -19,7 +19,8 @@ reports/accuracy_report.csv and reports/confusion_matrix.csv:
   camera_%        the same, on the frames of the exercises the camera marks
                   done (and IDLE) only; at the gym every trained label
                   competes too (the stricter rule, 2026-12-13);
-  verified        recordings the gym would mark done (its rules, replayed);
+  verified        recordings the gym would identify and count (its rules,
+                  replayed);
   AVERAGE PER EXERCISE  every label counted once, however long its recordings.
 A side fewer than MIN_PEOPLE people recorded gets no % of its own: the model
 tested on that person has seen nobody else do it from that side.
@@ -49,10 +50,10 @@ from sklearn.metrics import confusion_matrix
 
 ENGINE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ENGINE_DIR)
-from exercise_session import MOVEMENT_SECONDS, possible_exercises  # noqa: E402
+from exercise_session import MOVEMENT_SECONDS, RepSession, possible_exercises  # noqa: E402
 from pose_features import (  # noqa: E402
     IDLE_LABEL, MODEL_INPUTS, MOVEMENT_FRAMES, NEW_CLASSES, RECORDED_CLASSES, SMALL_MOVEMENT_EXERCISES,
-    TRAINING_LABELS, VIEWS, WORKOUT_CLASSES, MotionTracker, confidence_needed, measured_angle, model_input_from_rows,
+    TRAINING_LABELS, VIEWS, WORKOUT_CLASSES, MotionTracker, measured_angle, model_input_from_rows,
 )
 from rep_counter import EXERCISE_ANGLES, LIFT_RULES, REP_LIMITS_PATH  # noqa: E402
 from workout_prediction import select_assigned_prediction  # noqa: E402
@@ -73,13 +74,11 @@ MIN_PEOPLE = 2
 MIN_REP_RANGE = 30.0
 # The exercises the camera marks done at the gym, and IDLE.
 CAMERA_LABELS = WORKOUT_CLASSES + (IDLE_LABEL,)
-# How gesture_engine.py marks a task done: a reading every 3rd frame (the
-# recordings are 10 frames a second), the last 7 readings kept, 5 of them on
-# the task, the average and the latest at least WORKOUT_CONFIDENCE_THRESHOLD.
+# How gesture_engine.py identifies a task: a reading every 3rd frame (the
+# recordings are 10 frames a second), the last 7 readings kept, the task being
+# the main reading and the latest one. Its repetitions count from then on.
 READ_EVERY = 3
 READINGS_KEPT = 7
-READINGS_AGREEING = 5
-CONFIDENCE = 0.70
 FRAME_SECONDS = 0.1
 # Movement below which the engine says "NOT MOVING" (its MOTION_MIN default).
 STILL_MOTION = 0.15
@@ -252,21 +251,21 @@ def predict_unseen(data, inputs=None, runs=None):
 
 
 def replay_recording(exercise, points, probabilities, classes, aspect=1.0):
-    """Would the gym mark this recording done for a member whose task is `exercise`?
+    """Would the gym count this recording for a member whose task is `exercise`?
 
     Plays it back the way gesture_engine.py reads a member: every READ_EVERY-th
     frame, the model's answer (probabilities: one row per frame, in `classes`
     order) with only the task possible: the task is taken out while the body
     cannot be doing it (possible_exercises, select_assigned_prediction). Every
     other trained exercise competes, the coach's ones too (the stricter rule,
-    2026-12-13). Done once READINGS_AGREEING of the last READINGS_KEPT
-    readings are the task, with the average and the latest reading at least
-    CONFIDENCE (confidence_needed). Repetitions, the "NOT MOVING" check and the member's face are
-    not replayed, so this is the best case for those.
+    2026-12-13). A recording is too short for a whole task, so it passes when
+    the task is identified and at least one repetition of it is counted: the
+    rest of the task then counts the same way. The "NOT MOVING" check and the
+    member's face are not replayed, so this is the best case for those.
     """
     expected = {exercise}
-    needed = confidence_needed(exercise, CONFIDENCE)
     readings = collections.deque(maxlen=READINGS_KEPT)
+    session = RepSession()
     history = []
     for step, body in enumerate(points):
         now = step * FRAME_SECONDS
@@ -280,11 +279,11 @@ def replay_recording(exercise, points, probabilities, classes, aspect=1.0):
         readings.append(select_assigned_prediction(
             probabilities[step], classes, candidates, ruled_out=expected - candidates))
         read = collections.Counter(label for label, _ in readings).most_common(1)[0][0]
-        on_task = [confidence for label, confidence in readings if label == exercise]
-        if (read == exercise and len(on_task) >= READINGS_AGREEING
-                and sum(on_task) / len(on_task) >= needed
-                and readings[-1][0] == exercise and readings[-1][1] >= needed):
-            return True
+        if read == exercise:
+            entry = session.step(exercise, readings[-1][0] == exercise, history, len(points),
+                                 aspect=aspect, lead_in=MOVEMENT_SECONDS, longest_replay=MOVEMENT_SECONDS)
+            if entry['counter'].count:
+                return True
     return False
 
 
@@ -409,8 +408,8 @@ def evaluate(data, inputs=None, runs=None):
     print(f"AVERAGE PER EXERCISE: {shown(average['all_views_%'])} (the camera's {len(WORKOUT_CLASSES)} and IDLE: "
           f"{shown(average['camera_%'])}; every exercise counted once)")
     if overall['verified']:
-        print(f"VERIFIED: {overall['verified']} recordings of the camera's exercises would be marked done "
-              f"at the gym (5 of 7 readings at {CONFIDENCE:.0%}; reps not replayed)")
+        print(f"VERIFIED: {overall['verified']} recordings of the camera's exercises would be identified "
+              f"and their repetitions counted at the gym")
 
     tested = guess.notna()
     truth, answered = data.loc[tested, 'class_label'], guess[tested]

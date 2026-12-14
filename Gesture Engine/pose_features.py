@@ -73,14 +73,10 @@ LOOK_ALIKE_PAIRS = (
 # Exercises that hardly move the body: a calf raise lifts it a few centimeters
 # (about 0.08 torso lengths) and a shrug only the shoulders (about 0.12). Both
 # stayed under MOTION_MIN, so the monitor said "NOT MOVING" and the model was
-# never asked. They have their own, lower limit, and a lower confidence is
-# enough for them: they are only marked done once every repetition is counted
-# (rep_counter.LIFT_RULES). Replayed 2026-12-14 on people
-# the model had not seen: each named in 5 of 9 recordings (0 before), and
-# named wrongly in none of the others.
+# never asked. They have their own, lower limit. Their repetitions are counted
+# by how far the body rises (rep_counter.LIFT_RULES).
 SMALL_MOVEMENT_EXERCISES = frozenset({'DUMBBELL STANDING CALF RAISE', 'DUMBBELL SHRUG'})
 SMALL_MOTION_MIN = 0.04
-SMALL_MOVEMENT_CONFIDENCE = 0.50
 
 
 def checkable_at_motion(exercises, motion, motion_min):
@@ -93,11 +89,6 @@ def checkable_at_motion(exercises, motion, motion_min):
     if motion >= SMALL_MOTION_MIN:
         return set(exercises) & SMALL_MOVEMENT_EXERCISES
     return set()
-
-
-def confidence_needed(exercise, default):
-    """Confidence a steady reading of this exercise must reach."""
-    return SMALL_MOVEMENT_CONFIDENCE if exercise in SMALL_MOVEMENT_EXERCISES else default
 
 
 # Sides a person is recorded from: the side of the body the camera sees.

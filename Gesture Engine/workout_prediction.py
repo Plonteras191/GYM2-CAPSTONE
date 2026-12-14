@@ -8,6 +8,11 @@ MIN_REMAINING_SHARE = 0.3
 def select_assigned_prediction(probabilities, classes, expected, ruled_out=()):
     """The assigned exercise the model sees, and its confidence.
 
+    It is the answer when it is the model's strongest one, at any percentage
+    (2026-12-14, asked by the user; it needed 45% before, and with 25 similar
+    exercises the right one often stays below that). "WAITING" when another
+    exercise is stronger.
+
     ruled_out: assigned exercises the body cannot be doing now (hidden
     joints, wrong position, wrong joint moving). Their share is taken out and
     the rest rescaled, so a misreading cannot hide the real exercise.
@@ -28,9 +33,6 @@ def select_assigned_prediction(probabilities, classes, expected, ruled_out=()):
         probabilities = [probability / remaining for probability in kept]
 
     overall_confidence = max(float(probability) for probability in probabilities)
-    if overall_confidence < 0.45:
-        return "SCANNING", overall_confidence
-
     assigned_predictions = [
         (float(probability), str(label).upper())
         for probability, label in zip(probabilities, classes)
@@ -40,7 +42,7 @@ def select_assigned_prediction(probabilities, classes, expected, ruled_out=()):
         return "WAITING", overall_confidence
 
     target_confidence, target_prediction = max(assigned_predictions, key=lambda item: item[0])
-    if target_confidence < 0.45:
+    if target_confidence < overall_confidence:
         return "WAITING", overall_confidence
 
     return target_prediction, target_confidence
@@ -68,10 +70,17 @@ def strongest_exercise(probabilities, classes, ruled_out=()):
     return str(classes[best]).upper(), kept[best] / remaining
 
 
+def read_steadily(readings, label, agreeing=5):
+    """True if `label` is held in (label, confidence) readings: at least
+    `agreeing` of them, the latest one included."""
+    labels = [reading_label for reading_label, _ in readings]
+    return labels.count(label) >= agreeing and labels[-1] == label
+
+
 def stable_reading(readings, threshold, agreeing=5):
     """The label held steadily in (label, confidence) readings, and its confidence.
 
-    The same rule as a match: at least `agreeing` of the readings are that
+    At least `agreeing` of the readings are that
     label, their average confidence and the latest reading's are at least
     `threshold`, and the latest reading is that label. (None, 0.0) otherwise.
     """

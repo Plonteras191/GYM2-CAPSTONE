@@ -34,6 +34,7 @@ from camera_tracking import body_match_score, recheck_needed
 from camera_tracking import clear_identity as clear_pose_identity
 from camera_tracking import duplicate_identity_losers
 from monitoring import EXCLUDED, IDENTIFYING, MONITORED, WAITING_TURN, FocusLock, monitoring_status, subscription_tag
+from monitoring import caption_left, exercise_names
 from pose_features import (
     FRAME_INPUTS,
     IDLE_LABEL,
@@ -42,7 +43,6 @@ from pose_features import (
     body_view,
     camera_classes_by_key,
     checkable_at_motion,
-    confidence_needed,
     joints_visible_for,
     landmarks_array,
     load_train_torso,
@@ -52,7 +52,7 @@ from pose_features import (
     posture_fits,
     static_exercises_from_env,
 )
-from workout_prediction import select_assigned_prediction, stable_reading, strongest_exercise
+from workout_prediction import read_steadily, select_assigned_prediction, stable_reading, strongest_exercise
 from rep_counter import countable_exercises_from_env, set_rest_seconds_from_env, uncounted_view_note
 from exercise_session import RepSession, possible_exercises
 from face_matching import IdentityVote, align_box, best_member_match, face_distances, still_matches, views_agree
@@ -84,6 +84,7 @@ from face_enrollment import (
     save_members_snapshot,
 )
 from face_encoder_pool import FaceEncoderPool
+from face_tracks import already_found, settle_overlaps
 from liveness import BlinkDetector, CheckedInToday, FaceMeshEyes, liveness_required_from_env
 from attendance_queue import SENT, AttendanceSender, EarlyArrivals
 from gym_clock import ServerClock
@@ -347,7 +348,10 @@ def prune_rep_counts(counts, targets):
     for key in stale:
         counts.pop(key, None)
     return len(stale)
-WORKOUT_CONFIDENCE_THRESHOLD = 0.70
+# Only for the message "LOOKS LIKE ... NOT IN TODAY'S PLAN", which counts and
+# verifies nothing. An exercise of the plan has no such limit since 2026-12-14
+# (asked by the user): its repetitions count as soon as it is identified.
+NOT_IN_PLAN_CONFIDENCE = 0.70
 # Gesture (workout) monitoring is a single-person module: exercises are
 # checked for one member at a time (monitoring.FocusLock), so attendance
 # keeps most of the CPU. GESTURE_ENABLED=false turns it off completely (no
@@ -1096,8 +1100,11 @@ def _face_ai_loop():
         aligned_boxes = {}
         now = time.time()
 
-        def add_detection(rel_xmin, rel_ymin, rel_width, rel_height):
-            """Add a face given in full-frame relative coordinates."""
+        def add_detection(rel_xmin, rel_ymin, rel_width, rel_height, extra=False):
+            """Add a face given in full-frame relative coordinates.
+
+            extra: from a second search, so it may be a face already found.
+            """
             xmin, ymin = int(rel_xmin * w), int(rel_ymin * h)
             box_w, box_h = int(rel_width * w), int(rel_height * h)
             # Asymmetric tight padding: more headroom above (forehead), minimal sides
@@ -1109,6 +1116,8 @@ def _face_ai_loop():
             bottom, right = min(h, ymin + box_h + pad_bot), min(w, xmin + box_w + pad_side)
             if (bottom - top) > 25 and (right - left) > 25:
                 box = (top, right, bottom, left)
+                if extra and already_found(box, detected_boxes):
+                    return
                 detected_boxes.append(box)
                 # Same framing as enrollment, used only for encoding.
                 aligned_boxes[box] = align_box(rel_xmin, rel_ymin, rel_width, rel_height, w, h)
@@ -1143,6 +1152,7 @@ def _face_ai_loop():
                 (r_top + bbox.ymin * crop_h) / h,
                 bbox.width * crop_w / w,
                 bbox.height * crop_h / h,
+                extra=True,
             )
 
         # Small-face sweep (small_face_sweep.py): MediaPipe misses faces under
@@ -1161,7 +1171,7 @@ def _face_ai_loop():
                     center_y = (rel_ymin + rel_height / 2) * h
                     if any(box[3] <= center_x <= box[1] and box[0] <= center_y <= box[2] for box in detected_boxes):
                         continue  # already found by MediaPipe or the head-region search
-                    add_detection(rel_xmin, rel_ymin, rel_width, rel_height)
+                    add_detection(rel_xmin, rel_ymin, rel_width, rel_height, extra=True)
             except cv2.error as error:
                 print(f"[FACE] Small-face search failed: {error}")
 
@@ -1260,6 +1270,7 @@ def _face_ai_loop():
                 'member_id': None,
                 'workout_eligible': False,
                 'color': (0, 0, 255),
+                'first_seen': now,
                 'last_seen': now,
                 'last_recon': 0.0,
                 'vote': IdentityVote(
@@ -1305,6 +1316,7 @@ def _face_ai_loop():
                     new_track['vote'].history.append((lost['member_id'], 1.0))
             next_track_id += 1
             updated_tracks.append(new_track)
+        updated_tracks = settle_overlaps(updated_tracks, now)
             
         # 3. Face recognition with multi-frame voting.
         # Unconfirmed tracks are sampled often; confirmed ones are re-verified
@@ -1471,7 +1483,7 @@ def _face_ai_loop():
                 'color': t['color'],
             }
             for t in tracked_faces
-            if (now - t['last_seen']) < 0.5
+            if (now - t['last_seen']) < 0.5 and not t['hidden']
         ]
         # FIX #11: Reduced from 0.04 → 0.02s. Face encoding itself takes >40ms so
         # the old sleep was additive. Let throughput pace naturally at lower latency.
@@ -2064,12 +2076,12 @@ def gesture_ai_worker():
                     gate('BODY NOT FULLY VISIBLE',
                          f"{' AND '.join(hidden).upper()} NOT VISIBLE - STEP INTO VIEW" if hidden else None)
                 elif not moving_enough:
-                    gate('NOT MOVING', f"NOT MOVING - START YOUR {' OR '.join(sorted(watched))}")
+                    gate('NOT MOVING', f"NOT MOVING - START {exercise_names(watched)}")
                 else:
                     try:
                         if not any(posture_fits(item, points, aspect) for item in watched):
                             look(movement_window(samples))
-                            gate('NOT IN POSITION', f"GET INTO POSITION FOR {' OR '.join(sorted(watched))}",
+                            gate('NOT IN POSITION', f"GET INTO POSITION FOR {exercise_names(watched)}",
                                  keep_seen=True)
                         else:
                             candidates = possible_exercises(moving, samples, aspect)
@@ -2084,24 +2096,20 @@ def gesture_ai_worker():
 
             exercise = state['exercise']
             confidence = state['confidence']
-            stable_predictions = sum(label == exercise for label, _ in state['buffer'])
-            needed = confidence_needed(exercise, WORKOUT_CONFIDENCE_THRESHOLD)
-            stable_target_match = (
-                exercise in watched
-                and confidence >= needed
-                and state['buffer'][-1][0] == exercise
-                and state['buffer'][-1][1] >= needed
-                and stable_predictions >= 5
-            )
+            # Identified: a planned exercise is both the main reading and the
+            # latest one. No further confidence is asked (2026-12-14): the
+            # repetitions, each a full movement of the right joint, are what
+            # marks a task done.
+            identified = exercise in watched and state['buffer'][-1][0] == exercise
             # The coach verifies a look-alike pair planned the same day and
             # the coach's own exercises (the camera only names those).
-            requires_confirmation = stable_target_match and (exercise in ambiguous or exercise in coach_named)
-            target_match = stable_target_match and exercise in expected and exercise not in ambiguous
+            requires_confirmation = identified and (exercise in ambiguous or exercise in coach_named)
+            target_match = identified and exercise in expected and exercise not in ambiguous
             # An exercise the member seems to be doing that is not in
-            # today's plan, held as steadily as a match (5 of the last 7
-            # readings, WORKOUT_CONFIDENCE_THRESHOLD).
+            # today's plan, held steadily (5 of the last 7 readings,
+            # NOT_IN_PLAN_CONFIDENCE).
             seen_label, seen_confidence = stable_reading(
-                state['seen'], WORKOUT_CONFIDENCE_THRESHOLD, agreeing=5)
+                state['seen'], NOT_IN_PLAN_CONFIDENCE, agreeing=5)
             if seen_label in watched or seen_label == IDLE_LABEL:
                 seen_label = None
             person.update({
@@ -2112,16 +2120,15 @@ def gesture_ai_worker():
                 'requires_confirmation': requires_confirmation,
                 'seen': seen_label,
                 'seen_confidence': seen_confidence,
-                # For the on-screen reason/progress (draw_athlete_overlay).
-                'stable_predictions': stable_predictions,
+                # For the on-screen reason (draw_athlete_overlay).
                 'hint': state.get('hint'),
             })
 
             # Repetition counting (rep_counter.py) for the selected
-            # exercises. Once the camera has confirmed the assigned exercise,
-            # every full bend-and-straighten of the joint is counted, and the
-            # task is verified only when the target (sets x reps) is reached.
-            # Other exercises are verified as soon as they are recognized.
+            # exercises. As soon as the camera identifies the assigned
+            # exercise, every full bend-and-straighten of the joint is counted,
+            # and the task is verified when the target (sets x reps) is reached.
+            # A task without sets and reps is verified once read steadily.
             target = current_targets.get(str(member_id), {}).get(exercise)
             target_total = (
                 int(target['sets']) * int(target['reps'])
@@ -2190,7 +2197,7 @@ def gesture_ai_worker():
                         args=(person['member_id'], person['name'], exercise, counted, False),
                         daemon=True,
                     ).start()
-            elif target_match:
+            elif target_match and read_steadily(state['buffer'], exercise):
                 cooldown_key = f"{person['member_id']}_{exercise}"
                 with workout_cooldowns_lock:
                     should_submit = time.time() - workout_cooldowns.get(cooldown_key, 0) >= 20
@@ -2254,7 +2261,7 @@ def draw_status_tag(frame, athlete, label):
     top, right, bottom, left = athlete['box']
     font, scale, thickness = cv2.FONT_HERSHEY_DUPLEX, 0.42, 1
     (text_w, text_h), _ = cv2.getTextSize(label, font, scale, thickness)
-    x = max(0, min((left + right) // 2 - text_w // 2 - 5, frame.shape[1] - text_w - 10))
+    x = caption_left((left + right) // 2 - text_w // 2 - 5, text_w + 10, frame.shape[1])
     y = max(0, top - text_h - 10)
     cv2.rectangle(frame, (x, y), (x + text_w + 10, y + text_h + 8), (90, 90, 90), cv2.FILLED)
     cv2.putText(frame, label, (x + 5, y + text_h + 3), font, scale, (235, 235, 235), thickness)
@@ -2320,21 +2327,18 @@ def draw_athlete_overlay(frame, athlete):
         elif seen_instead:
             exercise_label = seen_instead
         elif athlete['exercise'] == 'SCANNING':
-            exercise_label = "SCANNING TARGET: " + " OR ".join(athlete['expected'])
+            exercise_label = f"SCANNING TARGET: {exercise_names(athlete['expected'])}"
         elif athlete['exercise'] == 'WAITING':
-            exercise_label = "WAITING FOR: " + " OR ".join(athlete['expected'])
+            exercise_label = f"WAITING FOR: {exercise_names(athlete['expected'])}"
         elif athlete['exercise'] in ('NOT MOVING', 'BODY NOT FULLY VISIBLE', 'NOT IN POSITION'):
             # Say exactly why it is not counting (e.g. "LEGS AND FEET NOT
             # VISIBLE - STEP INTO VIEW").
-            exercise_label = athlete.get('hint') or f"{athlete['exercise']} ({' OR '.join(athlete['expected'])})"
+            exercise_label = athlete.get('hint') or f"{athlete['exercise']} ({exercise_names(athlete['expected'])})"
         elif athlete['target_match']:
             exercise_label = f"MATCH: {athlete['exercise']} ({int(athlete['confidence'] * 100)}%)"
         else:
-            # Progress towards verification: 5 agreeing checks are needed.
-            exercise_label = (
-                f"CHECKING {athlete['exercise']}: {min(5, athlete.get('stable_predictions', 0))}/5"
-                f" ({int(athlete['confidence'] * 100)}%)"
-            )
+            # Still the main reading; only the latest one differs.
+            exercise_label = f"{athlete['exercise']} ({int(athlete['confidence'] * 100)}%)"
     else:
         exercise_label = athlete['exercise']
 
@@ -2384,7 +2388,7 @@ def draw_athlete_overlay(frame, athlete):
         for line in caption_lines
     ) + 12
     caption_height = line_height * len(caption_lines) + 8
-    caption_x = min(max(0, left), max(0, width - caption_width))
+    caption_x = caption_left(left, caption_width, width)
     caption_y = top - caption_height if top >= caption_height else min(height - caption_height, bottom + 2)
     cv2.rectangle(
         frame,

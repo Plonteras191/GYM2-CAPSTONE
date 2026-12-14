@@ -95,8 +95,8 @@ seen). The table and confusion matrix are saved in `reports/`:
 - `total_accuracy` (column H, OVERALL row): every trained label competes.
 - `camera_%`: the same, on the frames of the exercises the camera marks done
   and IDLE only. Every trained exercise competes, as at the gym.
-- `verified`: recordings the gym would mark done, replaying the live rules
-  (5 of 7 readings at 70%; repetitions are not replayed).
+- `verified`: recordings the gym would identify and count, replaying the live
+  rules (the recordings are shorter than a whole task).
 - `AVERAGE PER EXERCISE` row: every exercise counted once.
 - Frames where the person stood still during an exercise recording are left out
   of training (`still_frames`); they stay in the dataset and are still tested.
@@ -229,10 +229,11 @@ detected exercise, and today's assigned exercise directly above that person rath
 in a shared floating HUD. The engine uses the recognized member's workout plan
 for today to rank only that member's assigned gesture classes, while retaining
 the model's original (un-normalized) class probabilities so the plan cannot
-force a low-confidence match. It only submits a workout for automatic
-verification when a recognized member's assigned exercise is detected in at
-least five of the last seven predictions and the latest and smoothed confidence
-are both at least 70%. Assigned plans are refreshed from the Laravel API every
+force a low-confidence match. As soon as a recognized member's assigned exercise
+is identified (the main reading of the last seven predictions and the latest
+one), its repetitions are counted; it is submitted for automatic verification
+when the planned sets and repetitions are reached. A task without sets and
+repetitions needs five of the last seven predictions. Assigned plans are refreshed from the Laravel API every
 15 seconds. A successful confirmation updates the assigned workout log, which
 is then available in that member's workout history and coach plan. If a member
 has multiple
@@ -265,10 +266,11 @@ A face is named only when all of these hold: its distance to an enrolled photo i
 
 * **Eligibility.** The Gesture Monitor tracks only members with an active With Coach subscription and a plan today with an exercise the camera checks or names. Since 2026-12-13 a recognized member without that (no coach membership, or no plan today) gets nothing on the Gesture Monitor: no skeleton, no box, no tag, and never the one-person turn. A body not recognized yet still shows "Identifying...". Laravel sends the eligible members with today's plans.
 * **Stricter rule (2026-12-13).** Every exercise the model has learned competes in every answer, the coach's ones too; only planned exercises the body cannot be doing right now are taken out. On the recordings: wrong exercises marked done fell from 6 to 1 of 1,831 test replays, right ones from 54 to 43 of 101.
-* **The camera names what it sees.** A coach's exercise in today's plan that the model has learned is shown as "COACH VERIFY: name (85%)"; the coach still presses Verify. An exercise done steadily that is not in today's plan is shown as "LOOKS LIKE name - NOT IN TODAY'S PLAN" (5 of 7 readings at 70%, like a match).
+* **The camera names what it sees.** A coach's exercise in today's plan that the model has learned is shown as "COACH VERIFY: name (85%)"; the coach still presses Verify. An exercise done steadily that is not in today's plan is shown as "LOOKS LIKE name - NOT IN TODAY'S PLAN" (5 of 7 readings at 70%).
 * **Rest between sets.** After every finished set the member must rest `SET_REST_SECONDS` (default 5; 0 = off) without a repetition before the next one counts. A repetition done during the rest does not count and the rest starts over, so a 9th repetition of an 8-repetition set never becomes the next set's first. The rest also holds before the next exercise, and while the member steps out of view. The monitor shows "SET 1 OF 3 DONE - REST 4 s" and "REST FIRST - THAT REP DID NOT COUNT".
 * **Exercises that hardly move the body (2026-12-14).** The Standing Calf Raise and the Shrug stay under `MOTION_MIN`, so they were always shown as "NOT MOVING". They now have their own lower limits (`SMALL_MOVEMENT_EXERCISES` in `pose_features.py`). They bend no joint, so their repetitions are counted by how far the body (or the shoulders) rises (`LIFT_RULES` in `rep_counter.py`).
-* **Every exercise is verified by the camera (2026-12-14).** A task is marked done only after the exercise is recognized and all its repetitions are counted. Whole tasks replayed on people the model had not seen (10 repetitions): 136 of 285 recordings marked done, 1 marked as another exercise. A task the camera misses stays pending and the coach can press Verify. A Hammer Curl and a Biceps Curl planned the same day still go to the coach.
+* **Every exercise is verified by the camera (2026-12-14).** A task is marked done once the exercise is identified and all its repetitions are counted. A task the camera misses stays pending and the coach can press Verify. A Hammer Curl and a Biceps Curl planned the same day still go to the coach.
+* **Counting starts at once (2026-12-14).** No percentage is needed any more (it was 70%, and 45% for a reading to be used at all): repetitions count as soon as the recognized member's planned exercise is the model's strongest answer (the main reading and the latest one). Recordings replayed through the engine loop, on people the model had not seen (10 repetitions, only that exercise planned): repetitions counted in 251 of 285, the task verified in 221; while resting, 2 of 300 replays counted a few repetitions and none was verified. The cost: more look-alikes are accepted (another exercise verified as the planned one 31 times, 10 of them a Biceps and a Hammer Curl mixed up; it was 12 with the 45% limit). `NOT_IN_PLAN_CONFIDENCE` (0.70) is only for the "NOT IN TODAY'S PLAN" message.
 * **Counted exercises.** For the exercises listed in `REP_EXERCISES` (default: all of them) the engine counts repetitions from the joint angle (elbow, shoulder, hip or knee) with smoothing and a down/up state change. The angle limits of each camera side come from the recordings (`models/rep_limits.json`); a side from which the joint hardly seems to move is recognized but not counted, and the coach is told (Training Plan and Gesture Monitor). The count is kept per member, so it continues if the pose track changes.
 * **Any order.** Every pending task of today is checked at the same time (`exercise_session.py`); the member may do them in any order or skip one. The moving joint decides which are possible (a curl bends the elbow, a lunge the knee), then the model must confirm one before it counts. Counts are kept per exercise.
 * **Progress and completion.** While counting, the engine sends `completed = false` with `counted_reps` every few seconds; Laravel keeps the highest value. When the target (sets × reps from the training plan) is reached it sends the final verification (`verified_by = ai`). Exercises that are not counted are verified when recognized, as described above.

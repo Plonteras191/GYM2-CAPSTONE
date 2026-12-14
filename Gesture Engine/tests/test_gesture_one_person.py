@@ -157,14 +157,16 @@ class NotCheckedYetTests(unittest.TestCase):
 
     def test_the_coachs_exercise_competes_with_the_camera_ones(self):
         # Split between the hammer curl and the coach's biceps curl: the
-        # camera is unsure, so the hammer curl task is not verified. (Until
-        # 2026-12-13 the biceps curl was taken out and the hammer curl won
-        # with 0.40 / 0.70: a biceps curl could be accepted as a hammer curl.)
+        # strongest answer wins at any percentage (since 2026-12-14; 40% was
+        # below the old limit of 45%).
         answer = select_assigned_prediction([0.30, 0.40, 0.10, 0.20], self.MODEL_CLASSES,
                                             {'DUMBBELL HAMMER CURL'})
-        self.assertEqual(answer[0], 'SCANNING')
+        self.assertEqual(answer[0], 'DUMBBELL HAMMER CURL')
         # Mostly sure it is the coach's exercise: the hammer curl task is not verified.
         answer = select_assigned_prediction([0.80, 0.10, 0.05, 0.05], self.MODEL_CLASSES,
+                                            {'DUMBBELL HAMMER CURL'})
+        self.assertEqual(answer[0], 'WAITING')
+        answer = select_assigned_prediction([0.40, 0.30, 0.10, 0.20], self.MODEL_CLASSES,
                                             {'DUMBBELL HAMMER CURL'})
         self.assertEqual(answer[0], 'WAITING')
         # Clearly the hammer curl: verified as before.

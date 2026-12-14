@@ -10,9 +10,7 @@ ENGINE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ENGINE_DIR)
 sys.path.insert(0, os.path.join(ENGINE_DIR, 'scripts'))
 import train_model  # noqa: E402
-from pose_features import (  # noqa: E402
-    SMALL_MOVEMENT_EXERCISES, checkable_at_motion, confidence_needed,
-)
+from pose_features import SMALL_MOVEMENT_EXERCISES, checkable_at_motion  # noqa: E402
 from rep_counter import LIFT_RULES, RepCounter, uncounted_view_note  # noqa: E402
 
 CALF, SQUAT = 'DUMBBELL STANDING CALF RAISE', 'GOBLET SQUAT'
@@ -32,9 +30,7 @@ class SmallMovementTests(unittest.TestCase):
         self.assertEqual(checkable_at_motion({CALF, SQUAT}, 0.5, 0.15), {CALF, SQUAT})
         self.assertEqual(checkable_at_motion({CALF, SQUAT}, None, 0.15), {CALF, SQUAT})
 
-    def test_only_they_get_the_lower_confidence_and_their_repetitions_are_counted(self):
-        self.assertEqual(confidence_needed(CALF, 0.7), 0.5)
-        self.assertEqual(confidence_needed(SQUAT, 0.7), 0.7)
+    def test_their_repetitions_are_counted_by_the_lift(self):
         self.assertEqual(SMALL_MOVEMENT_EXERCISES, set(LIFT_RULES))
 
 

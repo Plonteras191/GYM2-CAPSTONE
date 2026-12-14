@@ -264,21 +264,39 @@ def body_fits(expected, history, aspect=1.0):
     return set(expected)
 
 
+def squats(frames, moving=True, second=0.1):
+    """A body squatting seen from the side, 2 s a repetition (or standing still)."""
+    bodies = []
+    for step in range(frames):
+        bend = (0.5 - 0.5 * np.cos(step * second * np.pi)) if moving else 0.0
+        angle = np.radians(170 - 90 * bend)
+        points = standing(0.1, 0.0)
+        for hip, knee, ankle in ((23, 25, 27), (24, 26, 28)):
+            points[knee, :2] = points[hip, :2] + (0, 0.2)
+            points[ankle, :2] = points[knee, :2] + (0.2 * np.sin(angle), -0.2 * np.cos(angle))
+        bodies.append(points)
+    return np.array(bodies, dtype=np.float32)
+
+
 class VerifiedReplayTests(unittest.TestCase):
-    """replay_recording: would the gym mark a recording done (gesture_engine.py's rules)?"""
+    """replay_recording: would the gym identify and count a recording (gesture_engine.py's rules)?"""
     CLASSES = ['DUMBBELL SHRUG', 'GOBLET SQUAT', 'IDLE']
 
-    def replay(self, shares, fits=body_fits):
-        probabilities = np.array([shares] * 30)  # 3 s at 10 frames a second: 10 readings
-        points = np.zeros((30, 33, 4), dtype=np.float32)
+    def replay(self, shares, fits=body_fits, moving=True):
+        points = squats(60, moving)  # 6 s at 10 frames a second
+        probabilities = np.array([shares] * len(points))
         with mock.patch.object(train_model, 'possible_exercises', side_effect=fits):
             return train_model.replay_recording('GOBLET SQUAT', points, probabilities, self.CLASSES)
 
-    def test_done_once_five_readings_are_sure(self):
+    def test_counted_once_the_task_is_identified(self):
         self.assertTrue(self.replay([0.0, 0.8, 0.2]))
+        self.assertTrue(self.replay([0.1, 0.2, 0.15]))  # no percentage is needed, only the strongest answer
 
-    def test_not_done_when_the_model_is_unsure(self):
-        self.assertFalse(self.replay([0.0, 0.6, 0.4]))
+    def test_not_counted_when_the_task_is_not_identified(self):
+        self.assertFalse(self.replay([0.0, 0.4, 0.5]))
+
+    def test_identified_without_a_repetition_is_not_enough(self):
+        self.assertFalse(self.replay([0.0, 0.9, 0.1], moving=False))
 
     def test_the_coachs_exercises_compete_too(self):
         # The stricter rule (2026-12-13): the model leans to the coach's
@@ -315,8 +333,9 @@ class UnseenPeopleTests(unittest.TestCase):
         checked = data['class_label'] != 'DUMBBELL SHRUG'
         self.assertTrue((camera_guess[checked] == data.loc[checked, 'class_label']).all())
         self.assertTrue(camera_guess[~checked].isna().all())  # as if the coach checked the Shrug
-        self.assertEqual(sorted(verified), [('GOBLET SQUAT', 'ana', 'FRONT', True),
-                                            ('GOBLET SQUAT', 'ben', 'FRONT', True)])
+        # Recognized, but these bodies do no repetition.
+        self.assertEqual(sorted(verified), [('GOBLET SQUAT', 'ana', 'FRONT', False),
+                                            ('GOBLET SQUAT', 'ben', 'FRONT', False)])
 
 
 class RepLimitTests(unittest.TestCase):
