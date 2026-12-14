@@ -51,8 +51,8 @@ ENGINE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ENGINE_DIR)
 from exercise_session import MOVEMENT_SECONDS, possible_exercises  # noqa: E402
 from pose_features import (  # noqa: E402
-    IDLE_LABEL, MODEL_INPUTS, MOVEMENT_FRAMES, NEW_CLASSES, RECORDED_CLASSES, TRAINING_LABELS, VIEWS,
-    WORKOUT_CLASSES, measured_angle, model_input_from_rows,
+    IDLE_LABEL, MODEL_INPUTS, MOVEMENT_FRAMES, NEW_CLASSES, RECORDED_CLASSES, SMALL_MOVEMENT_EXERCISES,
+    TRAINING_LABELS, VIEWS, WORKOUT_CLASSES, MotionTracker, measured_angle, model_input_from_rows,
 )
 from rep_counter import EXERCISE_ANGLES, REP_LIMITS_PATH  # noqa: E402
 from workout_prediction import select_assigned_prediction  # noqa: E402
@@ -81,6 +81,8 @@ READINGS_KEPT = 7
 READINGS_AGREEING = 5
 CONFIDENCE = 0.70
 FRAME_SECONDS = 0.1
+# Movement below which the engine says "NOT MOVING" (its MOTION_MIN default).
+STILL_MOTION = 0.15
 
 
 def new_model():
@@ -179,6 +181,31 @@ def model_inputs(data):
     return inputs
 
 
+def still_frames(data, runs=None):
+    """True for the frames of an exercise recording where the person stood still.
+
+    Waiting for the countdown or resting between repetitions is saved under
+    the exercise's name, which teaches the model that standing still is that
+    exercise. These frames are left out of training (they stay in the dataset
+    and are still tested). IDLE is meant to be still, and the exercises that
+    hardly move the body are kept whole.
+    """
+    runs = recording_runs(data) if runs is None else runs
+    labels = data['class_label'].to_numpy()
+    points = data[FEATURES].to_numpy(np.float32).reshape(-1, 33, 4)
+    still = np.zeros(len(data), dtype=bool)
+    for run in np.unique(runs):
+        rows = np.flatnonzero(runs == run)
+        if labels[rows[0]] == IDLE_LABEL or labels[rows[0]] in SMALL_MOVEMENT_EXERCISES:
+            continue
+        tracker = MotionTracker()
+        for step, row in enumerate(rows):
+            tracker.add(points[row], step * FRAME_SECONDS)
+            motion = tracker.motion()
+            still[row] = motion is not None and motion < STILL_MOTION
+    return still
+
+
 def predict_unseen(data, inputs=None, runs=None):
     """What a model that never saw the person says about each of their frames.
 
@@ -195,10 +222,11 @@ def predict_unseen(data, inputs=None, runs=None):
     points = data[FEATURES].to_numpy(np.float32).reshape(-1, 33, 4)
     guess = pd.Series(index=data.index, dtype=object)
     camera_guess = pd.Series(index=data.index, dtype=object)
+    still = still_frames(data, runs)
     verified = []
     for person in sorted(data['person'].unique()):
         test = (data['person'] == person).to_numpy()
-        train = ~test
+        train = ~test & ~still
         if len(set(labels[train])) < 2:
             continue
         model = new_model().fit(inputs[train], labels[train])
@@ -518,14 +546,17 @@ def main():
     inputs = model_inputs(data)
     evaluate(data, inputs, recording_runs(data))
 
-    model = new_model().fit(inputs[trained], data.loc[trained, 'class_label'])
+    still = still_frames(data)
+    learned = trained & ~still
+    print(f"\nLeft out of training: {int((trained & still).sum())} frames where the person stood still.")
+    model = new_model().fit(inputs[learned], data.loc[learned, 'class_label'])
     if os.path.exists(MODEL_PATH):
         shutil.copy2(MODEL_PATH, BACKUP_PATH)
         print(f"\nPrevious model kept as {BACKUP_PATH}")
     # Compressed: about 5 times smaller with the same answers. Plain, the 25
     # exercises take 199 MB and GitHub refuses files over 100 MB.
     joblib.dump(model, MODEL_PATH, compress=('zlib', 3))
-    print(f"Model trained on {int(trained.sum())} frames ({', '.join(model.classes_)}) saved to {MODEL_PATH}")
+    print(f"Model trained on {int(learned.sum())} frames ({', '.join(model.classes_)}) saved to {MODEL_PATH}")
 
     limits = measure_rep_limits(data)
     with open(REP_LIMITS_PATH, 'w', encoding='utf-8') as limits_file:

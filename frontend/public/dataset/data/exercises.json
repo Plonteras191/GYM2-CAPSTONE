@@ -2513,7 +2513,7 @@
     "name": "dumbbell step up",
     "source_name": "dumbbell step-up",
     "label": "DUMBBELL STEP UP",
-    "gesture_class": null,
+    "gesture_class": "DUMBBELL STEP UP",
     "category": "legs",
     "body_part": "legs",
     "equipment": "dumbbell",

@@ -41,6 +41,8 @@ from pose_features import (
     MotionTracker,
     body_view,
     camera_classes_by_key,
+    checkable_at_motion,
+    confidence_needed,
     joints_visible_for,
     landmarks_array,
     load_train_torso,
@@ -97,6 +99,9 @@ app = Flask(__name__)
 CORS(app)
 
 LARAVEL_API = os.getenv("LARAVEL_API_URL", "http://127.0.0.1:8000/api")
+# Printed with every plan sync: a plan made on the other website is never seen
+# here, and "0 member(s)" alone did not say why (2026-12-13).
+WEBSITE_NAME = "LOCAL website" if ("127.0.0.1" in LARAVEL_API or "localhost" in LARAVEL_API) else "LIVE website"
 # Other backends whose admin logins the engine also accepts (comma-separated).
 # Only for a developer laptop: the local website (localhost:5173) logs in to
 # the local backend, while the engine reports to the hosted one.
@@ -1535,8 +1540,10 @@ def refresh_workout_plans():
             coach_workout_plans = dict(refreshed_coach)
             workout_targets = dict(refreshed_targets)
             workout_plans_loaded = True
-        print(f"[SYNC] Loaded today's workout targets for {len(set(workout_plans) | set(coach_workout_plans))} "
-              f"member(s).")
+        members_planned = len(set(workout_plans) | set(coach_workout_plans))
+        print(f"[SYNC] {WEBSITE_NAME}: loaded today's workout targets for {members_planned} member(s)."
+              + ("" if members_planned else " No exercise is checked until a With Coach member has a plan today"
+                                            " on this website."))
     except (requests.RequestException, ValueError) as e:
         print(f"[ERROR] Could not refresh assigned workout targets: {e}")
 
@@ -2025,7 +2032,10 @@ def gesture_ai_worker():
 
             motion = state['motion'].motion()
             checks_static = bool(watched & STATIC_EXERCISES)
-            moving_enough = checks_static or motion is None or motion >= MOTION_MIN
+            # What can be checked at this much movement: below MOTION_MIN only
+            # the exercises that hardly move the body (calf raise, shrug).
+            moving = set(watched) if checks_static else checkable_at_motion(watched, motion, MOTION_MIN)
+            moving_enough = bool(moving)
 
             # First frame after identification: classify the recent history
             # (every 3rd frame, like the live loop), so a member who was
@@ -2040,7 +2050,7 @@ def gesture_ai_worker():
                         if frame_time - samples[index][0] <= PRE_ID_HISTORY_SECONDS
                     ][:SEED_PREDICTIONS]
                     for index in reversed(earlier):
-                        fitting = possible_exercises(watched, samples[:index + 1], aspect)
+                        fitting = possible_exercises(moving, samples[:index + 1], aspect)
                         if fitting:
                             classify(movement_window(samples[:index + 1]), fitting)
                 except (ValueError, RuntimeError) as e:
@@ -2062,7 +2072,7 @@ def gesture_ai_worker():
                             gate('NOT IN POSITION', f"GET INTO POSITION FOR {' OR '.join(sorted(watched))}",
                                  keep_seen=True)
                         else:
-                            candidates = possible_exercises(watched, samples, aspect)
+                            candidates = possible_exercises(moving, samples, aspect)
                             if candidates:
                                 classify(movement_window(samples), candidates)
                             else:
@@ -2075,11 +2085,12 @@ def gesture_ai_worker():
             exercise = state['exercise']
             confidence = state['confidence']
             stable_predictions = sum(label == exercise for label, _ in state['buffer'])
+            needed = confidence_needed(exercise, WORKOUT_CONFIDENCE_THRESHOLD)
             stable_target_match = (
                 exercise in watched
-                and confidence >= WORKOUT_CONFIDENCE_THRESHOLD
+                and confidence >= needed
                 and state['buffer'][-1][0] == exercise
-                and state['buffer'][-1][1] >= WORKOUT_CONFIDENCE_THRESHOLD
+                and state['buffer'][-1][1] >= needed
                 and stable_predictions >= 5
             )
             # The coach verifies a look-alike pair planned the same day and

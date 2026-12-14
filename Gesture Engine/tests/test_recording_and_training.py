@@ -298,7 +298,10 @@ class UnseenPeopleTests(unittest.TestCase):
                     rows.append(dict(zip(train_model.FEATURES, points.flatten()),
                                      class_label=label, person=person, view='FRONT', aspect=1.0))
         data = pd.DataFrame(rows)
-        with mock.patch.object(train_model, 'possible_exercises', side_effect=body_fits):
+        # These made-up bodies never move; still_frames has its own test (test_small_movement.py).
+        nobody_still = np.zeros(len(data), dtype=bool)
+        with mock.patch.object(train_model, 'possible_exercises', side_effect=body_fits), \
+                mock.patch.object(train_model, 'still_frames', return_value=nobody_still):
             guess, camera_guess, verified = train_model.predict_unseen(data)
         self.assertTrue((guess == data['class_label']).all())
         checked = data['class_label'] != 'DUMBBELL SHRUG'

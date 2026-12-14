@@ -104,8 +104,8 @@ class PostureTests(unittest.TestCase):
         self.assertTrue(posture_fits('DUMBBELL HAMMER CURL', no_feet))
 
     def test_training_labels(self):
-        self.assertEqual(len(WORKOUT_CLASSES), 12)  # the first 11 + Front Raise
-        self.assertEqual(len(NEW_CLASSES), 13)
+        self.assertEqual(len(WORKOUT_CLASSES), 13)  # the first 11 + Front Raise + Step Up
+        self.assertEqual(len(NEW_CLASSES), 12)
         self.assertFalse(set(WORKOUT_CLASSES) & set(NEW_CLASSES))
         self.assertEqual(len(set(RECORDED_CLASSES)), 25)  # 5 per body part
         # Every exercise that can be recorded can be checked and counted once it goes live.

@@ -41,6 +41,7 @@ class WorkoutController extends Controller
         'DUMBBELL LUNGE',
         'DUMBBELL LATERAL RAISE',
         'DUMBBELL FRONT RAISE',
+        'DUMBBELL STEP UP',
     ];
 
     private static function gestureClassRule(): string

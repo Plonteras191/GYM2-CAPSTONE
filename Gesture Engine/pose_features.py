@@ -38,6 +38,8 @@ WORKOUT_CLASSES = (
     'DUMBBELL LUNGE', 'DUMBBELL LATERAL RAISE',
     # Switched on 2026-12-12 after 3 people (and the Lateral Raise re-recorded).
     'DUMBBELL FRONT RAISE',
+    # Switched on 2026-12-14: 4 people, 10 of 12 recordings named, none wrongly.
+    'DUMBBELL STEP UP',
 )
 # The library's other exercises (their labels in exercises.json, which have no
 # gesture_class yet). They can be recorded (scripts/collect_data.py) and
@@ -56,8 +58,7 @@ NEW_CLASSES = (
     'DUMBBELL DEADLIFT', 'DUMBBELL SHRUG', 'DUMBBELL REAR LATERAL RAISE',
     'DUMBBELL UPRIGHT ROW',
     'DUMBBELL ARNOLD PRESS', 'DUMBBELL CONCENTRATION CURL', 'DUMBBELL BICEPS CURL',
-    'DUMBBELL STANDING TRICEPS EXTENSION', 'DUMBBELL STEP UP',
-    'DUMBBELL STANDING CALF RAISE',
+    'DUMBBELL STANDING TRICEPS EXTENSION', 'DUMBBELL STANDING CALF RAISE',
 )
 # Every exercise that can be recorded and trained.
 RECORDED_CLASSES = WORKOUT_CLASSES + NEW_CLASSES
@@ -67,6 +68,36 @@ RECORDED_CLASSES = WORKOUT_CLASSES + NEW_CLASSES
 LOOK_ALIKE_PAIRS = (
     ('DUMBBELL HAMMER CURL', 'DUMBBELL BICEPS CURL'),  # palms in vs palms up
 )
+# Exercises that hardly move the body: a calf raise lifts it a few centimeters
+# (about 0.08 torso lengths) and a shrug only the shoulders (about 0.12). Both
+# stayed under MOTION_MIN, so the monitor said "NOT MOVING" and the model was
+# never asked. They have their own, lower limit, and a lower confidence is
+# enough to name them because the coach still presses Verify: never move one
+# to WORKOUT_CLASSES without testing that again. Replayed 2026-12-14 on people
+# the model had not seen: each named in 5 of 9 recordings (0 before), and
+# named wrongly in none of the others.
+SMALL_MOVEMENT_EXERCISES = frozenset({'DUMBBELL STANDING CALF RAISE', 'DUMBBELL SHRUG'})
+SMALL_MOTION_MIN = 0.04
+SMALL_MOVEMENT_CONFIDENCE = 0.50
+
+
+def checkable_at_motion(exercises, motion, motion_min):
+    """The exercises worth checking while the body moves this much.
+
+    motion: MotionTracker.motion() (None: not enough history yet, so all).
+    """
+    if motion is None or motion >= motion_min:
+        return set(exercises)
+    if motion >= SMALL_MOTION_MIN:
+        return set(exercises) & SMALL_MOVEMENT_EXERCISES
+    return set()
+
+
+def confidence_needed(exercise, default):
+    """Confidence a steady reading of this exercise must reach."""
+    return SMALL_MOVEMENT_CONFIDENCE if exercise in SMALL_MOVEMENT_EXERCISES else default
+
+
 # Sides a person is recorded from: the side of the body the camera sees.
 VIEWS = ('FRONT', 'LEFT', 'RIGHT')
 # Recorded "not exercising" frames (standing, walking, resting). Never

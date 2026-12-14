@@ -1,30 +1,30 @@
 {
   "INCLINE DUMBBELL PRESS": {
     "FRONT": [
-      85.8,
-      133.8
+      70.4,
+      139.5
     ],
     "LEFT": [
-      75.6,
-      143.7
+      62.3,
+      139.2
     ],
     "RIGHT": [
-      48.6,
-      134.9
+      67.8,
+      138.2
     ]
   },
   "FLAT BENCH DUMBBELL PRESS": {
     "FRONT": [
-      79.5,
-      134.9
+      80.1,
+      137.2
     ],
     "LEFT": [
-      80.6,
-      142.8
+      49.6,
+      133.3
     ],
     "RIGHT": [
-      68.6,
-      140.0
+      63.1,
+      138.6
     ]
   },
   "DUMBBELL PULLOVER": {
@@ -34,7 +34,7 @@
     ],
     "LEFT": [
       51.2,
-      128.4
+      128.3
     ],
     "RIGHT": [
       50.9,
@@ -43,41 +43,41 @@
   },
   "DUMBBELL ROW": {
     "FRONT": [
-      111.7,
-      153.4
+      125.2,
+      155.4
     ],
     "LEFT": [
-      93.3,
-      143.4
+      103.8,
+      143.6
     ],
     "RIGHT": [
-      86.2,
-      142.0
+      94.9,
+      142.3
     ]
   },
   "DUMBBELL ROMANIAN DEADLIFT": {
     "FRONT": null,
     "LEFT": [
-      110.9,
-      155.6
+      108.1,
+      154.0
     ],
     "RIGHT": [
-      114.4,
-      154.7
+      107.1,
+      153.1
     ]
   },
   "STANDING OVERHEAD PRESS": {
     "FRONT": [
-      83.0,
-      142.9
+      86.8,
+      141.0
     ],
     "LEFT": [
-      55.6,
-      133.4
+      52.9,
+      135.3
     ],
     "RIGHT": [
-      73.5,
-      142.8
+      74.4,
+      142.4
     ]
   },
   "DUMBBELL KICKBACK": {
@@ -93,16 +93,16 @@
   },
   "DUMBBELL HAMMER CURL": {
     "FRONT": [
-      50.9,
+      47.8,
       134.3
     ],
     "LEFT": [
-      76.8,
-      135.5
+      77.2,
+      135.7
     ],
     "RIGHT": [
-      74.2,
-      133.6
+      79.3,
+      133.7
     ]
   },
   "GOBLET SQUAT": {
@@ -156,6 +156,17 @@
     "RIGHT": [
       18.5,
       53.8
+    ]
+  },
+  "DUMBBELL STEP UP": {
+    "FRONT": null,
+    "LEFT": [
+      132.7,
+      160.5
+    ],
+    "RIGHT": [
+      115.5,
+      151.9
     ]
   },
   "DUMBBELL FLY": {
@@ -232,16 +243,16 @@
   },
   "DUMBBELL UPRIGHT ROW": {
     "FRONT": [
-      57.8,
-      127.6
+      52.2,
+      123.8
     ],
     "LEFT": [
-      105.1,
-      145.7
+      111.2,
+      145.1
     ],
     "RIGHT": [
-      88.9,
-      141.6
+      72.0,
+      136.6
     ]
   },
   "DUMBBELL ARNOLD PRESS": {
@@ -271,16 +282,16 @@
   },
   "DUMBBELL BICEPS CURL": {
     "FRONT": [
-      49.2,
-      134.6
+      49.1,
+      134.4
     ],
     "LEFT": [
-      72.8,
-      135.8
+      77.2,
+      137.2
     ],
     "RIGHT": [
-      70.6,
-      136.4
+      76.6,
+      132.1
     ]
   },
   "DUMBBELL STANDING TRICEPS EXTENSION": {
@@ -295,17 +306,6 @@
     "RIGHT": [
       100.8,
       139.8
-    ]
-  },
-  "DUMBBELL STEP UP": {
-    "FRONT": null,
-    "LEFT": [
-      132.7,
-      160.5
-    ],
-    "RIGHT": [
-      115.5,
-      151.9
     ]
   },
   "DUMBBELL STANDING CALF RAISE": {
