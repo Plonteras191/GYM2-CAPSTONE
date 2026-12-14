@@ -67,7 +67,7 @@
 <text x="863" y="863" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">recognition, 200 trees)</text>
 <text x="1231" y="638" font-size="29" font-weight="700" fill="#111" font-family="'Times New Roman', Times, serif">Training (exercise model):</text>
 <text x="1237" y="678" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">-</text>
-<text x="1255" y="678" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">7 people, 47,385 frames</text>
+<text x="1255" y="678" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">7 people, 50,969 frames</text>
 <text x="1237" y="715" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">-</text>
 <text x="1255" y="715" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">Split rule: Gini impurity</text>
 <text x="1237" y="752" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">-</text>
@@ -93,5 +93,5 @@
 <text x="1255" y="863" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">all 7 people after testing</text>
 <text x="1237" y="900" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">-</text>
 <text x="1255" y="900" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">Face models: pre-trained</text>
-<text x="1000" y="1094" font-size="29" text-anchor="middle" fill="#111" font-family="'Times New Roman', Times, serif">Exercise model: Accuracy 77.1%, Precision 79.7%, Recall 76.4%, F1-score 77.5%</text>
+<text x="1000" y="1094" font-size="29" text-anchor="middle" fill="#111" font-family="'Times New Roman', Times, serif">Exercise model: Accuracy 80.3%, Precision 82.0%, Recall 80.5%, F1-score 81.0%</text>
 </svg>

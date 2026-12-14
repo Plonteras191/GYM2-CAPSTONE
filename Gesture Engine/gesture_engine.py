@@ -46,7 +46,6 @@ from pose_features import (
     joints_visible_for,
     landmarks_array,
     load_train_torso,
-    look_alike_conflicts,
     model_input,
     not_checked_classes,
     posture_fits,
@@ -1512,13 +1511,10 @@ def refresh_workout_plans():
         refreshed_counts = collections.defaultdict(collections.Counter)
         refreshed_coach = collections.defaultdict(set)
         refreshed_targets = collections.defaultdict(dict)
-        planned = collections.defaultdict(set)  # every task's exercise, the coach's ones too
         for task in tasks:
             member_id = task.get('member_id')
             assigned_class = task.get('gesture_class') or task.get('exercise', '')
             assigned_class = str(assigned_class).replace('ASSIGNED:', '').strip()
-            if member_id is not None:
-                planned[str(member_id)].add(assigned_class)
             class_key = ''.join(character for character in assigned_class.upper() if character.isalnum())
             if member_id is not None and class_key in coach_classes_by_key:
                 refreshed_coach[str(member_id)].add(coach_classes_by_key[class_key])
@@ -1539,13 +1535,13 @@ def refresh_workout_plans():
                 member_id: set(class_counts)
                 for member_id, class_counts in refreshed_counts.items()
             }
-            # The coach verifies an exercise planned twice, or planned with a
-            # look-alike the camera cannot tell apart (pose_features.LOOK_ALIKE_PAIRS).
+            # An exercise planned twice goes to the coach: Laravel cannot tell
+            # which of the two tasks was done. The website refuses such a plan.
             ambiguous_workout_plans = {
                 member_id: {
                     model_class
                     for model_class, count in class_counts.items()
-                    if count > 1 or model_class in look_alike_conflicts(planned[member_id])
+                    if count > 1
                 }
                 for member_id, class_counts in refreshed_counts.items()
             }
@@ -2101,8 +2097,8 @@ def gesture_ai_worker():
             # repetitions, each a full movement of the right joint, are what
             # marks a task done.
             identified = exercise in watched and state['buffer'][-1][0] == exercise
-            # The coach verifies a look-alike pair planned the same day and
-            # the coach's own exercises (the camera only names those).
+            # The coach verifies an exercise planned twice and the coach's
+            # own exercises (the camera only names those; none today).
             requires_confirmation = identified and (exercise in ambiguous or exercise in coach_named)
             target_match = identified and exercise in expected and exercise not in ambiguous
             # An exercise the member seems to be doing that is not in

@@ -64,12 +64,6 @@ WORKOUT_CLASSES = (
 NEW_CLASSES = ()
 # Every exercise that can be recorded and trained.
 RECORDED_CLASSES = WORKOUT_CLASSES + NEW_CLASSES
-# Exercises that differ only in what body points cannot show: the grip. When
-# a member has both today, the camera leaves them to the coach (COACH VERIFY)
-# instead of guessing which one it saw.
-LOOK_ALIKE_PAIRS = (
-    ('DUMBBELL HAMMER CURL', 'DUMBBELL BICEPS CURL'),  # palms in vs palms up
-)
 # Exercises that hardly move the body: a calf raise lifts it a few centimeters
 # (about 0.08 torso lengths) and a shrug only the shoulders (about 0.12). Both
 # stayed under MOTION_MIN, so the monitor said "NOT MOVING" and the model was
@@ -127,18 +121,6 @@ def not_checked_classes(model_classes):
     labels = {str(label).upper() for label in (model_classes if model_classes is not None else [])}
     return labels - set(WORKOUT_CLASSES) - {IDLE_LABEL}
 
-
-def look_alike_conflicts(planned):
-    """The exercises in `planned` (task names, any spelling) whose look-alike
-    in LOOK_ALIKE_PAIRS is planned too: the camera cannot tell which of the
-    two a member is doing, so the coach verifies both."""
-    keys = {_class_key(label) for label in planned}
-    return {
-        label
-        for pair in LOOK_ALIKE_PAIRS
-        if all(_class_key(item) in keys for item in pair)
-        for label in pair
-    }
 
 # Torso length (mid-shoulder to mid-hip, normalized image units) the rows
 # recorded by scripts/collect_data.py are rescaled to.

@@ -1,9 +1,8 @@
-"""Exercises the camera cannot tell apart (2026-12-13).
+"""Who verifies what in today's plan (2026-12-15).
 
-A Hammer Curl and a Biceps Curl differ only in the grip, which body points
-cannot show. When a member has both today, the camera must not guess which
-one it saw: the coach verifies them (COACH VERIFY), like an exercise planned
-twice.
+The camera verifies every exercise, also a Hammer Curl and a Biceps Curl
+planned the same day (they went to the coach until 2026-12-15). Only an
+exercise planned twice still shows COACH VERIFY.
 """
 
 import os
@@ -15,33 +14,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from pose_features import LOOK_ALIKE_PAIRS, TRAINING_LABELS, WORKOUT_CLASSES, look_alike_conflicts  # noqa: E402
 import gesture_engine as ge  # noqa: E402  (importing opens no camera and starts no thread)
-
-
-class LookAlikeConflictTests(unittest.TestCase):
-    def test_both_planned(self):
-        self.assertEqual(look_alike_conflicts({'DUMBBELL HAMMER CURL', 'DUMBBELL BICEPS CURL', 'GOBLET SQUAT'}),
-                         {'DUMBBELL HAMMER CURL', 'DUMBBELL BICEPS CURL'})
-
-    def test_one_of_them_alone_is_no_conflict(self):
-        self.assertEqual(look_alike_conflicts({'DUMBBELL HAMMER CURL', 'GOBLET SQUAT'}), set())
-        self.assertEqual(look_alike_conflicts(set()), set())
-
-    def test_any_spelling_of_the_task_name(self):
-        self.assertEqual(look_alike_conflicts(['dumbbell hammer curl', 'Dumbbell Biceps-Curl']),
-                         {'DUMBBELL HAMMER CURL', 'DUMBBELL BICEPS CURL'})
-
-    def test_the_row_has_no_look_alike_since_the_palm_rotational_row_left(self):
-        # 2026-12-13: the Palm Rotational Row, which only turns the palms, left the library.
-        self.assertEqual(look_alike_conflicts({'DUMBBELL ROW', 'DUMBBELL SINGLE LEG DEADLIFT'}), set())
-        self.assertNotIn('DUMBBELL PALM ROTATIONAL ROW', TRAINING_LABELS)
-
-    def test_every_pair_is_in_the_library_and_has_a_camera_exercise(self):
-        # A swapped-out exercise must leave this list too.
-        for pair in LOOK_ALIKE_PAIRS:
-            self.assertTrue(set(pair) <= set(TRAINING_LABELS), pair)
-            self.assertTrue(set(pair) & set(WORKOUT_CLASSES), pair)
 
 
 class FakeResponse:
@@ -84,18 +57,11 @@ class TodaysPlanTests(unittest.TestCase):
             ge.refresh_workout_plans()
         return ge.workout_plans.get('7', set()), ge.ambiguous_workout_plans.get('7', set())
 
-    def test_the_coach_verifies_a_hammer_curl_planned_with_a_biceps_curl(self):
+    def test_the_camera_verifies_a_hammer_curl_planned_with_a_biceps_curl(self):
         plan, coach_verifies = self.load(('DUMBBELL HAMMER CURL', 'DUMBBELL HAMMER CURL'),
                                          ('DUMBBELL BICEPS CURL', None),  # planned before the camera checked it
                                          ('GOBLET SQUAT', 'GOBLET SQUAT'))
         self.assertEqual(plan, {'DUMBBELL HAMMER CURL', 'DUMBBELL BICEPS CURL', 'GOBLET SQUAT'})
-        # The Goblet Squat is still checked by the camera.
-        self.assertEqual(coach_verifies, {'DUMBBELL HAMMER CURL', 'DUMBBELL BICEPS CURL'})
-
-    def test_without_its_look_alike_the_camera_checks_it(self):
-        plan, coach_verifies = self.load(('DUMBBELL HAMMER CURL', 'DUMBBELL HAMMER CURL'),
-                                         ('GOBLET SQUAT', 'GOBLET SQUAT'))
-        self.assertEqual(plan, {'DUMBBELL HAMMER CURL', 'GOBLET SQUAT'})
         self.assertEqual(coach_verifies, set())
 
     def test_an_exercise_planned_twice_still_goes_to_the_coach(self):
