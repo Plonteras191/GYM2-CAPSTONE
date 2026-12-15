@@ -19,13 +19,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        // Auto-insert the default gym plans so the database isn't empty!
-        \Illuminate\Support\Facades\DB::table('plans')->insert([
-            ['name' => 'Daily', 'price' => 50, 'duration_days' => 1],
-            ['name' => 'Monthly', 'price' => 600, 'duration_days' => 30],
-            ['name' => 'Annual', 'price' => 6000, 'duration_days' => 365],
-            ['name' => 'With Coach', 'price' => 2500, 'duration_days' => 30],
-        ]);
+        // The gym's packages are added by PlanSeeder.
 
         // memberships (created by the previous migration) links each
         // membership to its plan. The link can only be added now that plans

@@ -13,7 +13,9 @@ class DatabaseSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * Seed the application's database.
+     * Only what the system needs to work: the first admin login, the gym's
+     * packages and the exercise library. No sample members, attendance or
+     * payments. Safe to run again.
      */
     public function run(): void
     {
@@ -35,5 +37,7 @@ class DatabaseSeeder extends Seeder
                 'password' => Hash::make($password),
             ]);
         }
+
+        $this->call([PlanSeeder::class, ExerciseSeeder::class]);
     }
 }
