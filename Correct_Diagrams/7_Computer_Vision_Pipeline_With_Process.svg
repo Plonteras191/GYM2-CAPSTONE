@@ -67,12 +67,12 @@
 <text x="863" y="863" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">recognition, 200 trees)</text>
 <text x="1231" y="638" font-size="29" font-weight="700" fill="#111" font-family="'Times New Roman', Times, serif">Training (exercise model):</text>
 <text x="1237" y="678" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">-</text>
-<text x="1255" y="678" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">7 people, 50,969 frames</text>
+<text x="1255" y="678" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">9 people, 58,169 frames</text>
 <text x="1237" y="715" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">-</text>
 <text x="1255" y="715" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">Split rule: Gini impurity</text>
 <text x="1237" y="752" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">-</text>
-<text x="1255" y="752" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">Train on 6, test on 1,</text>
-<text x="1255" y="789" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">repeated for all 7 people</text>
+<text x="1255" y="752" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">Train on 8, test on 1,</text>
+<text x="1255" y="789" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">repeated for all 9 people</text>
 <text x="1237" y="826" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">-</text>
 <text x="1255" y="826" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">Final model: trained on</text>
 <text x="1633" y="638" font-size="29" font-weight="700" fill="#111" font-family="'Times New Roman', Times, serif">Types:</text>
@@ -90,8 +90,8 @@
 <text x="845" y="900" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">-</text>
 <text x="863" y="900" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">Input: 33 body points and</text>
 <text x="863" y="937" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">1.5 seconds of movement</text>
-<text x="1255" y="863" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">all 7 people after testing</text>
+<text x="1255" y="863" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">all 9 people after testing</text>
 <text x="1237" y="900" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">-</text>
 <text x="1255" y="900" font-size="28" fill="#111" font-family="'Times New Roman', Times, serif">Face models: pre-trained</text>
-<text x="1000" y="1094" font-size="29" text-anchor="middle" fill="#111" font-family="'Times New Roman', Times, serif">Exercise model: Accuracy 80.3%, Precision 82.0%, Recall 80.5%, F1-score 81.0%</text>
+<text x="1000" y="1094" font-size="29" text-anchor="middle" fill="#111" font-family="'Times New Roman', Times, serif">Exercise model: Accuracy 78.1%, Precision 82.2%, Recall 79.5%, F1-score 80.5%</text>
 </svg>

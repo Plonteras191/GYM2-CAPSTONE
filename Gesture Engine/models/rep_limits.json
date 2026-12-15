@@ -5,8 +5,8 @@
       139.5
     ],
     "LEFT": [
-      62.3,
-      139.2
+      54.1,
+      135.8
     ],
     "RIGHT": [
       67.8,
@@ -58,12 +58,12 @@
   "DUMBBELL ROMANIAN DEADLIFT": {
     "FRONT": null,
     "LEFT": [
-      108.1,
-      154.0
+      103.0,
+      152.3
     ],
     "RIGHT": [
-      107.1,
-      153.1
+      105.2,
+      153.8
     ]
   },
   "STANDING OVERHEAD PRESS": {
@@ -83,26 +83,26 @@
   "DUMBBELL KICKBACK": {
     "FRONT": null,
     "LEFT": [
-      103.0,
-      151.4
+      80.3,
+      143.5
     ],
     "RIGHT": [
-      123.6,
-      158.2
+      81.8,
+      143.0
     ]
   },
   "DUMBBELL HAMMER CURL": {
     "FRONT": [
-      47.8,
-      134.3
+      53.9,
+      136.4
     ],
     "LEFT": [
-      77.2,
-      135.7
+      78.0,
+      137.6
     ],
     "RIGHT": [
-      79.3,
-      133.7
+      80.7,
+      137.9
     ]
   },
   "GOBLET SQUAT": {
@@ -122,12 +122,12 @@
   "DUMBBELL LUNGE": {
     "FRONT": null,
     "LEFT": [
-      106.9,
-      151.9
+      104.8,
+      149.9
     ],
     "RIGHT": [
-      105.8,
-      150.1
+      103.1,
+      148.9
     ]
   },
   "DUMBBELL LATERAL RAISE": {
@@ -185,27 +185,27 @@
   },
   "DUMBBELL INCLINE FLY": {
     "FRONT": [
-      113.5,
-      150.5
+      110.0,
+      152.2
     ],
     "LEFT": [
       93.9,
       121.5
     ],
     "RIGHT": [
-      41.7,
-      76.9
+      42.7,
+      79.9
     ]
   },
   "DUMBBELL SINGLE LEG DEADLIFT": {
     "FRONT": null,
     "LEFT": [
-      13.0,
-      33.6
+      18.6,
+      50.5
     ],
     "RIGHT": [
-      19.2,
-      35.4
+      23.5,
+      48.3
     ]
   },
   "DUMBBELL DEADLIFT": {
@@ -224,16 +224,16 @@
   },
   "DUMBBELL REAR LATERAL RAISE": {
     "FRONT": [
-      50.5,
-      110.7
+      43.3,
+      96.5
     ],
     "LEFT": [
-      20.6,
-      36.7
+      24.1,
+      45.9
     ],
     "RIGHT": [
-      22.9,
-      42.1
+      24.7,
+      56.5
     ]
   },
   "DUMBBELL UPRIGHT ROW": {
@@ -265,14 +265,14 @@
     ]
   },
   "DUMBBELL CONCENTRATION CURL": {
-    "FRONT": null,
-    "LEFT": [
-      123.3,
-      146.5
+    "FRONT": [
+      131.0,
+      153.7
     ],
+    "LEFT": null,
     "RIGHT": [
-      73.4,
-      124.3
+      70.4,
+      128.1
     ]
   },
   "DUMBBELL BICEPS CURL": {
@@ -281,12 +281,12 @@
       134.4
     ],
     "LEFT": [
-      77.2,
-      137.2
+      75.4,
+      137.4
     ],
     "RIGHT": [
-      76.6,
-      132.1
+      72.9,
+      131.1
     ]
   },
   "DUMBBELL STANDING TRICEPS EXTENSION": {
